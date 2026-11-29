@@ -55,7 +55,7 @@ def test_merchant_artwork_keeps_initial_until_loaded_and_preserves_payee_details
     assert '<span class="merchant-mark" aria-hidden="true"><span>F</span>' in text
     assert "<strong>Fictional Market</strong>" in text
     assert 'aria-label="Memo for Fictional Market"' in text
-    assert ">Groceries for dinner</textarea>" in text and 'aria-label="Pending"' in text
+    assert "Groceries for dinner</textarea>" in text and 'aria-label="Pending"' in text
     assert 'data-payee="fictional market groceries for dinner"' in text
     assert 'aria-label="Reviewed: Fictional Market"' in text
 

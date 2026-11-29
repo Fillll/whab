@@ -24,7 +24,7 @@ export function gridDestination(rows, cell, key, shift = false) {
 }
 
 export function initTransactionGrid(table) {
-  if (!table) return {focus() {}, dispose() {}};
+  if (!table) return {focus() {}, moveFrom() {}, dispose() {}};
   let active = null, editing = null, nativeArrows = false;
   const controller = new AbortController();
   const listen = (event, callback) => table.addEventListener(event, callback, {capture: true, signal: controller.signal});
@@ -112,5 +112,6 @@ export function initTransactionGrid(table) {
     event.preventDefault(); event.stopPropagation(); focus(target || cell);
   });
   return {focus(control) {focus(control.closest('td')); edit(control.closest('td'));},
+    moveFrom(cell, key, shift) {focus(gridDestination(rows(), cell, key, shift) || cell);},
     dispose() {controller.abort();}};
 }
