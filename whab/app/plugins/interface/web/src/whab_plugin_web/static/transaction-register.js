@@ -3,6 +3,7 @@ import {api, apiUrl, getContext, notify, pagePath, pageUrl, parsePageRoute, upda
 import {initAccountPicker} from './account-picker.js';
 import {initPeriodPicker} from './period-picker.js';
 import {initTransactionGrid, parseRegisterAmount} from './transaction-grid.js';
+import {initTransactionMemos} from './transaction-memos.js';
 import {initTransactionStream} from './transaction-stream.js';
 import {initTransactionColumns} from './transaction-columns.js';
 import {bindLogos} from './logo-images.js';
@@ -218,6 +219,12 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
   if (paged) updateContext({transactionSearch: search.value, transactionPage: Number(root.dataset.transactionPage), transactionRequestedPage: root.dataset.transactionRequestedPage});
   const editors = new Map();
   const timers = new Map();
+  const memos = initTransactionMemos(root, grid, (row, changed) => {
+    if (disposed) return;
+    if (changed && timers.has(row)) void row.saveMemo();
+    if (refreshNeeded) refreshAfterMutation();
+    stream?.check();
+  });
   const listeners = [];
   let disposed = false;
   let pendingFilters = {};
@@ -355,7 +362,7 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
           search.value === displayedSearch && !searchPicker?.open && accountPopup?.hidden !== false && periodPopup?.hidden !== false &&
           document.activeElement?.matches?.('[data-transaction-field="note"]') !== true &&
           !document.activeElement?.closest?.('td.grid-current') && (!draft || draft.hidden) &&
-          !transfers.open && !receiptDialog.open && !receiptBusy && !bulkBusy &&
+          !memos?.open && !transfers.open && !receiptDialog.open && !receiptBusy && !bulkBusy &&
           ![...editors.values()].some(writer => writer.dirty)) {
         void go(new URL(location.href), false, true, true);
       }
@@ -514,6 +521,7 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
   });
   function bindRow(row) {
     const memo = row.querySelector('[data-transaction-field="note"]');
+    memos?.sync(row);
     const category = row.querySelector('[data-transaction-field="categoryId"]');
     const reviewed = row.querySelector('[data-transaction-reviewed]');
     const detailFields = [...row.querySelectorAll('[data-transaction-detail]')];
@@ -537,7 +545,7 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
           delete row.dataset.suggestionId;
           row.querySelector('.ml-suggestion')?.remove();
         }
-        if ('merchant' in patch) row.dataset.merchant = patch.merchant;
+        if ('merchant' in patch) {row.dataset.merchant = patch.merchant; memos?.sync(row);}
         if ('accountId' in patch) row.dataset.account = patch.accountId;
         if ('date' in patch) row.dataset.transactionDate = patch.date;
         if ('amount' in patch) row.dataset.amount = String(patch.amount);
@@ -571,6 +579,7 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
     };
     row.resetLocalDraft = () => {
       memo.value = committed.note;
+      memos?.sync(row);
       row.restoreCategory();
       for (const control of detailFields) {
         const field = control.dataset.transactionDetail;
@@ -864,6 +873,7 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
   if (createForm && draft) {
     listen(root.querySelector('[data-add-transaction]'), 'click', () => {
       editStarted(); draft.hidden = false; createRequestId ||= crypto.randomUUID();
+      memos?.sync(draft);
       const empty = root.querySelector('.empty-state'); if (empty) empty.hidden = true;
       grid.focus(draft.querySelector('[name="merchant"]'));
     });
@@ -916,7 +926,7 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
     if (transfers.dirty || categoryBatch.dirty || creating || draft && !draft.hidden || rows.some(row => row.hasDraft()) || bulkBusy || [...editors.values()].some(writer => writer.dirty) || timers.size || receiptBusy) { event.preventDefault(); event.returnValue = ''; }
   }
   stream = initTransactionStream({root, context: {...getContext()},
-    ready: () => !transfers.open && !transfers.dirty && !categoryBatch.dirty && !streamPaused && !disposed && !filterNavigationPending && !pendingDestination() && !searchTimer &&
+    ready: () => !memos?.open && !transfers.open && !transfers.dirty && !categoryBatch.dirty && !streamPaused && !disposed && !filterNavigationPending && !pendingDestination() && !searchTimer &&
       search.value === displayedSearch && !searchPicker?.open && accountPopup?.hidden !== false && periodPopup?.hidden !== false &&
       !creating && (!draft || draft.hidden) && !bulkBusy && !receiptBusy && !timers.size &&
       !rows.some(row => row.hasDraft()) && ![...editors.values()].some(writer => writer.dirty),
@@ -946,6 +956,7 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
     clearTimeout(searchTimer);
     clearTimeout(refreshTimer);
     stream?.dispose();
+    memos?.dispose();
     grid.dispose();
     columns.dispose();
     transfers.dispose();

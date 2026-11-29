@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.73.0 — 2026-11-28
+
+PR: [#232](https://github.com/Fillll/whab/pull/232)
+
+- Show a single-line memo preview in Transactions. Click or tap to read and copy the full memo, or use Edit or F2 to change it.
+
 ## 1.72.4 — 2026-11-28
 
 PR: [#231](https://github.com/Fillll/whab/pull/231)

@@ -53,9 +53,20 @@ function harness(count = 5, options = {}) {
     controls['[data-transaction-reviewed]'].setAttribute('aria-pressed', 'false');
     controls['[data-transaction-receipt]'].disabled = true;
     controls['[data-transaction-receipt]'].title = 'Receipt';
-    return element({dataset: {transactionId: options.transactionIds?.[index] || `transaction-${index}`, merchant: `Payee ${index}`,
+    const row = element({dataset: {transactionId: options.transactionIds?.[index] || `transaction-${index}`, merchant: `Payee ${index}`,
       payee: `payee ${index}`, reviewed: 'false', pending: 'false', transfer: 'false'},
     querySelector: selector => controls[selector], querySelectorAll: selector => selector === '[data-transaction-detail]' ? details : [], controls, details});
+    if (options.memoReader) {
+      const field = controls['[data-transaction-field="note"]'];
+      field.value = options.memoReader[index] || '';
+      field.dispatchEvent = event => field.emit(event.type);
+      const cell = element({querySelector: selector => selector === 'textarea' ? field : controls[selector]});
+      const preview = element({isConnected: true, parentElement: cell, hidden: true,
+        getBoundingClientRect: () => ({left: 40, right: 130, top: 80, bottom: 114}),
+        closest: selector => selector === 'tr' ? row : selector === '[data-memo-preview]' ? preview : cell});
+      controls['[data-memo-preview]'] = preview;
+    }
+    return row;
   };
   const rowList = Array.from({length: count}, (_, index) => makeRow(index));
   const body = {querySelector: () => rowList[0], append(row) {rowList.push(row);}, insertBefore(row, anchor) {rowList.splice(rowList.indexOf(anchor), 0, row);}};
@@ -78,6 +89,13 @@ function harness(count = 5, options = {}) {
     '#transaction-count', '[data-select-all]', '[data-transaction-save-status]', '#all-dates-filter',
     '[data-navigation="month"]', '[data-transaction-retry]', '[data-transaction-discard]'].map(selector => [selector, element()]));
   controls['#transaction-search'].value = options.search || '';
+  if (options.memoReader) {
+    const parts = Object.fromEntries(['h2', '.transaction-memo-text', 'textarea', '[data-memo-edit]', '[data-memo-close]']
+      .map(selector => [selector, element({focus() {}})]));
+    controls['#transaction-memo-reader'] = element({hidden: true, style: {}, offsetWidth: 300, offsetHeight: 120,
+      querySelector: selector => parts[selector]});
+    controls['.transactions-scroll'] = element({getBoundingClientRect: () => ({left: 0, right: 640, top: 40, bottom: 480})});
+  }
   const controlLinks = ['sort', 'month'].map(kind => element({href: `https://localhost:5173/budgets/home/transactions/2026-10/usd?sort=date:asc`, dataset: {transactionSort: 'date'}, hasAttribute: name => name === 'data-transaction-sort' && kind === 'sort'}));
   const searchForm = element(), pageLink = element({href: 'https://localhost:5173/budgets/home/transactions/2026-10/usd?tx_page=2'});
   controls['#transaction-count'].dataset.period = 'All dates';
@@ -96,7 +114,7 @@ function harness(count = 5, options = {}) {
     static createObjectURL(blob) {const url = `blob:fixture-${objectUrls.length + 1}`; objectUrls.push({url, blob}); return url;}
     static revokeObjectURL(url) {revokedUrls.push(url);}
   }
-  const context = {Event, document: {...element(), querySelector: () => root}, window, setTimeout, clearTimeout, queueMicrotask, URL: ReceiptURL,
+  const context = {Event, AbortController, document: {...element(), documentElement: {clientWidth: 640, clientHeight: 480}, querySelector: () => root}, window, setTimeout, clearTimeout, queueMicrotask, URL: ReceiptURL,
     crypto: {randomUUID: () => `review-request-${++requestId}`},
     getContext: () => ({bulkReview: options.bulkReview === true, receiptIndexScoped: options.receiptIndexScoped, ...options.context}),
     encodeURIComponent, location: {href: options.href || 'https://localhost:5173/budgets/home/transactions/2026-10/usd', assign() {throw new Error('Unexpected full navigation.');}, reload() {reloads.push(true);}},
@@ -143,6 +161,7 @@ function harness(count = 5, options = {}) {
   const routeSource = fs.readFileSync(path.join(__dirname, '../src/whab_plugin_web/static/client.js'), 'utf8');
   vm.runInNewContext(routeSource.slice(routeSource.indexOf('export function parsePageRoute'), routeSource.indexOf('export function apiUrl')).replaceAll('export function ', 'function '), context);
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/whab_plugin_web/static/transaction-grid.js'), 'utf8').replaceAll('export function ', 'function '), context);
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/whab_plugin_web/static/transaction-memos.js'), 'utf8').replaceAll('export function ', 'function '), context);
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/whab_plugin_web/static/transaction-stream.js'), 'utf8').replaceAll('export function ', 'function '), context);
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/whab_plugin_web/static/transaction-category-batch.js'), 'utf8').replaceAll('export function ', 'function '), context);
   vm.runInNewContext(source.replace(/^import .*$/gm, '').replaceAll('export function ', 'function '), context);
@@ -171,6 +190,53 @@ function selectRow(state, index, shiftKey = false) {
 function selectedRows(state) {
   return state.rows.flatMap((row, index) => row.controls['[data-select-transaction]'].checked ? [index] : []);
 }
+
+test('reading the first line or the full imported memo leaves the row clean and sends no write', () => {
+  const original = '\nFictional order\n\n  [Imported] <text> & punctuation  \n';
+  const state = harness(2, {memoReader: [original, ''], stream: true});
+  const button = state.rows[0].querySelector('[data-memo-preview]');
+  const panel = state.root.querySelector('#transaction-memo-reader');
+  assert.equal(button.textContent, 'Fictional order…');
+  assert.equal(state.rows[1].querySelector('[data-memo-preview]').textContent, '—');
+  state.root.emit('click', {target: button});
+  assert.equal(panel.hidden, false);
+  assert.equal(panel.querySelector('.transaction-memo-text').textContent, original);
+  assert.equal(panel.querySelector('textarea').hidden, true);
+  assert.equal(button.getAttribute('aria-expanded'), 'true');
+  assert.equal(state.stream.ready(), false, 'the displayed row stays in the register while its reader is open');
+  panel.emit('keydown', {key: 'Escape'});
+  assert.equal(button.getAttribute('aria-expanded'), 'false');
+  assert.equal(panel.hidden, true);
+  assert.equal(state.register.dirty, false);
+  assert.deepEqual(state.requests, []);
+  state.register.dispose();
+});
+
+test('F2 edits a memo on a streamed row and Done flushes the exact value once', async () => {
+  const state = harness(1, {memoReader: ['', 'Imported text'], stream: true});
+  const row = state.makeRow(1);
+  state.stream.append([row], 'next');
+  const button = row.querySelector('[data-memo-preview]');
+  const panel = state.root.querySelector('#transaction-memo-reader');
+  state.root.emit('keydown', {target: button, key: 'F2', stopPropagation() {}});
+  const editor = panel.querySelector('textarea');
+  assert.equal(editor.hidden, false);
+  assert.equal(editor.value, 'Imported text');
+  const updated = 'Imported text\n\n  Another line & <tag>.  ';
+  editor.value = updated;
+  editor.emit('input');
+  assert.equal(row.querySelector('[data-transaction-field="note"]').value, updated);
+  assert.equal(button.textContent, 'Imported text…');
+  panel.querySelector('[data-memo-edit]').emit('click');
+  await tick();
+  assert.equal(state.requests.length, 1);
+  const request = state.requests[0];
+  assert.equal(request.path, '/transactions/transaction-1');
+  assert.deepEqual(request.body, {workspace: 'personal', note: updated});
+  request.resolve({}); await tick();
+  assert.equal(state.register.dirty, false);
+  state.register.dispose();
+});
 
 test('Shift-click selects the inclusive displayed range and keeps selections outside it without saves', () => {
   const state = harness(6, {transactionIds: ['z', 'b', 'y', 'a', 'x', 'c']});

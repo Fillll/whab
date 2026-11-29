@@ -475,6 +475,12 @@ Focus styling uses existing control borders, text underlines and icon weight ins
 Open the **?** button in the Transactions toolbar for table help and keyboard
 shortcuts. Close the help with its Close button or Escape.
 
+The Memo column shows one line per transaction. An ellipsis marks more text.
+Click or tap a memo, or focus its cell and press Enter, to read and copy the full
+note with its original line breaks. Choose **Edit** or press **F2** to edit.
+Shift+Enter adds a line. Done or Escape returns to the cell. Changes to a saved
+transaction use the register's usual autosave. A new row saves with the transaction.
+
 Add transaction opens a blank row in the register. The date column reserves room for the full date and native picker. A single selected account is prefilled; the account column stays visible and editable in every register. Negative displayed amounts record spending and positive amounts record income. Save commits the row, Cancel discards it, and Ctrl+Enter saves from the keyboard. An unfinished row blocks navigation and remains available after validation or save errors.
 
 Click a field to edit it immediately. Up/Down move within a text column; Left/Right move between fields at text boundaries. F2 or double-click keeps native arrows inside the editor. Native date and account pickers keep their usual controls. Enter finishes the edit and moves down, Tab moves between cells, and Escape finishes editing. Date, payee, amount and account corrections require WHAB 2.47 and a supporting backend. Category, memo, review and receipt controls keep their existing behavior. Account currency remains derived from its account; moves between currencies are rejected.

@@ -1528,6 +1528,36 @@ strong {
 .transaction-memo-cell textarea:focus-visible {
   border-color: var(--focus);
 }
+.transactions-table td.transaction-memo-cell { padding: 0; }
+.transaction-memo-preview {
+  display: block; width: 100%; height: calc(var(--transaction-row-height) - 1px);
+  padding: 0 10px; border: 0; border-radius: 0; background: transparent; color: inherit;
+  font: inherit; text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.transaction-memo-preview:hover { background: var(--input-hover); }
+.transaction-memo-preview[aria-expanded="true"] { background: var(--accent); }
+.transaction-memo-preview:focus-visible { outline-offset: -2px; }
+.transaction-memo-reader {
+  position: fixed; inset: auto; z-index: 5; box-sizing: border-box; display: flex; flex-direction: column;
+  width: 23rem; max-width: calc(100vw - 16px); margin: 0; padding: 0; overflow: hidden;
+  border: 1px solid var(--control-border); border-radius: 8px; background: var(--surface);
+  color: var(--ink); box-shadow: 0 5px 18px var(--shadow-inspector);
+}
+.transaction-memo-reader header { flex: none; display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 13px; border-bottom: 1px solid var(--line); }
+.transaction-memo-reader h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; }
+.transaction-memo-reader .icon-button { width: 30px; height: 30px; }
+.transaction-memo-text, .transaction-memo-editor {
+  box-sizing: border-box; width: 100%; min-height: 0; max-height: 18rem; margin: 0; padding: 12px 14px;
+  overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 15px; line-height: 1.5;
+}
+.transaction-memo-text { user-select: text; }
+.transaction-memo-editor { border: 0; border-radius: 0; resize: none; color: var(--ink); background: var(--field); }
+.transaction-memo-editor:focus-visible { outline-offset: -2px; }
+.transaction-memo-cell > [hidden], .transaction-memo-reader[hidden], .transaction-memo-reader > [hidden] { display: none; }
+@media (pointer: coarse) {
+  .transaction-memo-reader header button { min-width: 44px; min-height: 44px; }
+  .transaction-memo-editor { font-size: 16px; }
+}
 .transaction-receipt-button {
   display: flex;
   margin-inline: auto;
