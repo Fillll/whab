@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.72.4 — 2026-11-28
+
+PR: [#231](https://github.com/Fillll/whab/pull/231)
+
+- Keep the Transactions account picker open when using Select all or Select none in Safari.
+
 ## 1.72.3 — 2026-11-24
 
 PR: [#230](https://github.com/Fillll/whab/pull/230)

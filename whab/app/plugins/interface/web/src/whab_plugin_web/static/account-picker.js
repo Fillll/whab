@@ -113,6 +113,12 @@ export function initAccountPicker(root, onChoose) {
   listen(picker, 'keydown', event => {
     if (event.key === 'Escape' && !popup.hidden) { event.preventDefault(); close(false, true); }
   });
+  listen(picker, 'mousedown', event => {
+    // Safari can blur the search field before a picker control receives its click.
+    if (!popup.hidden && event.button === 0 && event.target.closest('button, [data-account-option]')) {
+      event.preventDefault();
+    }
+  });
   listen(picker, 'focusout', event => { if (!picker.contains(event.relatedTarget)) close(true); });
   listen(search, 'keydown', event => {
     if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;

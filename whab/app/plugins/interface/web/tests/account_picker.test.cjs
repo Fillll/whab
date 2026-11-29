@@ -44,6 +44,8 @@ function harness(selected = ['checking']) {
   value.querySelector = () => value.childNodes[1];
   const button = element({id: 'account-filter-toggle'});
   const apply = element(), search = element({value: ''}), selectAll = element(), selectNone = element();
+  for (const control of [button, apply, selectAll, selectNone]) control.closest = () => control;
+  search.closest = () => null;
   const count = element(), empty = element({hidden: true});
   const popup = element({hidden: true});
   button.setAttribute('aria-expanded', 'false');
@@ -256,6 +258,7 @@ test('disposal restores the native filter and releases document and control list
   assert.equal(state.search.listenerCount('keydown'), 0);
   assert.equal(state.selectAll.listenerCount('click'), 0);
   assert.equal(state.selectNone.listenerCount('click'), 0);
+  assert.equal(state.picker.listenerCount('mousedown'), 0);
   assert.equal(state.picker.listenerCount('focusout'), 0);
   assert.equal(state.picker.listenerCount('keydown'), 0);
   state.choose(2);
@@ -334,6 +337,29 @@ test('case-insensitive search preserves hidden selections and bulk actions affec
   assert.equal(state.apply.disabled, false);
   state.apply.emit('click');
   assert.deepEqual(state.chosen, [['cash']]);
+});
+
+test('pointer actions work when the browser would blur search without focusing the clicked button', () => {
+  const state = harness();
+  state.button.emit('click');
+  assert.equal(state.picker.emit('mousedown', {button: 0, target: state.search}).prevented, false);
+  function click(target) {
+    const press = state.picker.emit('mousedown', {button: 0, target});
+    if (!press.prevented) state.leave(null);
+    if (!state.popup.hidden) target.emit('click');
+  }
+  click(state.selectNone);
+  assert.equal(state.popup.hidden, false);
+  assert.ok(state.options.every(option => option.getAttribute('aria-selected') === 'false'));
+  assert.equal(state.apply.disabled, true);
+  click(state.selectAll);
+  assert.equal(state.popup.hidden, false);
+  assert.equal(state.count.textContent, '4 of 4 selected');
+  assert.deepEqual(state.chosen, []);
+  click(state.apply);
+  assert.equal(state.popup.hidden, true);
+  assert.equal(state.button.focused, true);
+  assert.deepEqual(state.chosen, [[]]);
 });
 
 test('search typing and editing stay native while arrows and Enter choose visible matches', () => {
