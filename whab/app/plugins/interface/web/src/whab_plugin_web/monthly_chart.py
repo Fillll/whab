@@ -1,5 +1,6 @@
 """Geometry and stable series colors for the typed monthly chart presentation."""
 
+from calendar import monthrange
 from hashlib import sha256
 
 from whab.plugins import currency_minor_units
@@ -71,3 +72,29 @@ def stacked_monthly_plot(months, vectors, currency):
         "ticks": [{"amount": amount, "y": y(amount)} for amount in range(bottom, top + step, step)],
         "columns": columns,
     }
+
+
+def daily_spending_plot(month, focus, references, currency):
+    """Position cumulative lines on the same calendar, including a zero baseline."""
+    days = monthrange(int(month[:4]), int(month[5:]))[1]
+    curves = [focus, *references]
+    low = min(0, *(min(values) for values in curves))
+    high = max(0, *(max(values) for values in curves))
+    step = _tick_step(high - low, currency_minor_units(currency))
+    bottom = low // step * step
+    top = max(0, (high + step - 1) // step * step, bottom + step)
+
+    def x(day):
+        return round(100 * day / days, 3)
+
+    def y(amount):
+        return round(100 * (top - amount) / (top - bottom), 3)
+
+    lines = []
+    for values in curves:
+        points = [(0, y(0)), *((x(day), y(amount)) for day, amount in enumerate(values, 1))]
+        lines.append({"points": " ".join(f"{a},{b}" for a, b in points), "x": points[-1][0], "y": points[-1][1]})
+    return {"lines": lines, "baseline": y(0), "through": min(map(len, curves)),
+            "days": range(1, max(map(len, curves)) + 1),
+            "labels": [(day, x(day)) for day in (1, 7, 14, 21, days)],
+            "ticks": [(amount, y(amount)) for amount in range(bottom, top + step, step)]}

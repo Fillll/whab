@@ -1840,3 +1840,9 @@ ownership, before/after backup and resumable publication. CLI owns argument
 handling, explicit scope, help and presentation. The macOS launcher owns local
 process diagnostics and the bounded native log viewer. Financial-domain and
 concrete storage/provider behavior are unchanged.
+
+## Daily spending comparisons
+
+A report can declare `reporting.insights` version 4 on WHAB 2.92 or later. Its read-only `BudgetSnapshot.daily_spending` contains a focus month, up to 24 distinct reference months, a comparison label and a flag for individual lines. Each `DailySpendingMonth.values` tuple starts on day one and contains signed daily net expense activity in the snapshot currency's minor units. The current month ends at the household's local date. Snapshots without a comparison have `daily_spending=None`, including lifecycle probes.
+
+Return an `Insight` with a `DailyComparisonChart(currency, month, focus, comparisons)`. The focus and up to six labeled `DailyComparisonLine` records hold cumulative amounts by calendar day. The same records cross the report worker boundary. The visual interface renders the chart, totals, daily table and privacy mask. Earlier report versions receive their original snapshot and chart formats. See the [Spending pace plugin](../app/plugins/insight/spending-pace/README.md).

@@ -167,4 +167,7 @@ def test_packaged_example_matches_the_real_report():
         )
         for row in raw["spending"]
     )
-    assert json.loads(json.dumps([asdict(item) for item in insights(BudgetSnapshot(**raw))])) == example["output"]
+    # Optional chart types absent from this contract are omitted on the wire.
+    records = [{key: value for key, value in asdict(item).items() if value is not None}
+               for item in insights(BudgetSnapshot(**raw))]
+    assert json.loads(json.dumps(records)) == example["output"]

@@ -19,6 +19,10 @@ from .sdk import (
     BudgetSnapshot,
     CategorySnapshot,
     ChartSeries,
+    DailyComparisonChart,
+    DailyComparisonLine,
+    DailySpendingComparison,
+    DailySpendingMonth,
     ExportTable,
     Insight,
     LogoImage,
@@ -52,7 +56,7 @@ def _copy_record(value: object, record_type: type):
     return record_type(**{field.name: getattr(value, field.name) for field in fields(record_type)})
 
 
-def copy_snapshot(snapshot: BudgetSnapshot, *, include_spending: bool = False, include_contributors: bool = False) -> BudgetSnapshot:
+def copy_snapshot(snapshot: BudgetSnapshot, *, include_spending: bool = False, include_contributors: bool = False, include_daily: bool = False) -> BudgetSnapshot:
     """Copy the single-month records and any opted-in monthly spending aggregates."""
     if type(snapshot) is not BudgetSnapshot:
         raise ValueError("Plugin snapshot must be a BudgetSnapshot.")
@@ -69,11 +73,23 @@ def copy_snapshot(snapshot: BudgetSnapshot, *, include_spending: bool = False, i
             tuple(_copy_record(item, SpendingContributor) for item in row.contributors) if include_contributors else (),
         ) for row in snapshot.spending) if include_spending else (),
         spending_by=snapshot.spending_by if include_spending else "group",
+        daily_spending=DailySpendingComparison(
+            _copy_record(snapshot.daily_spending.focus, DailySpendingMonth),
+            tuple(_copy_record(row, DailySpendingMonth) for row in snapshot.daily_spending.references),
+            snapshot.daily_spending.label, snapshot.daily_spending.individual,
+        ) if include_daily and snapshot.daily_spending is not None else None,
     )
 
 
-def _copy_insight(value, *, include_chart=False, include_contributors=False):
+def _copy_insight(value, *, include_chart=False, include_contributors=False, include_daily=False):
     insight = _copy_record(value, Insight)
+    if insight.daily_chart is not None:
+        if not include_daily:
+            raise ValueError("Daily charts require reporting.insights version 4.")
+        daily = insight.daily_chart
+        return Insight(insight.title, insight.value, insight.detail, daily_chart=DailyComparisonChart(
+            daily.currency, daily.month, daily.focus, tuple(_copy_record(line, DailyComparisonLine) for line in daily.comparisons),
+        ))
     chart = insight.chart
     if chart is None:
         return insight
@@ -442,12 +458,18 @@ class PluginRegistry:
                 versions = {row.version for row in contract_for(plugin).provides if row.name == "reporting.insights"}
                 visual = bool(versions & {2, 3})
                 contributors = 3 in versions
-                output = plugin.insights(copy_snapshot(snapshot, include_spending=visual, include_contributors=contributors))
+                daily = 4 in versions
+                output = plugin.insights(copy_snapshot(snapshot, include_spending=visual, include_contributors=contributors, include_daily=daily))
                 if type(output) is not tuple or len(output) > 50:
                     raise ValueError("Insight output must be a tuple of at most 50 records.")
-                insights = tuple(_copy_insight(row, include_chart=visual, include_contributors=contributors) for row in output)
-                if sum(row.chart is not None for row in insights) > 1:
+                insights = tuple(_copy_insight(row, include_chart=visual, include_contributors=contributors, include_daily=daily) for row in output)
+                if sum(row.chart is not None or row.daily_chart is not None for row in insights) > 1:
                     raise ValueError("Each Insights plugin may return at most one chart.")
+                for row in insights:
+                    if row.daily_chart and (snapshot.daily_spending is None or row.daily_chart.currency != snapshot.currency
+                                            or row.daily_chart.month != snapshot.daily_spending.focus.month
+                                            or len(row.daily_chart.focus) != len(snapshot.daily_spending.focus.values)):
+                        raise ValueError("The daily chart must match the requested currency and focus month.")
                 chart = next((row.chart for row in insights if row.chart is not None), None)
                 if chart is not None and (chart.currency != snapshot.currency or chart.months != tuple(row.month for row in snapshot.spending)):
                     raise ValueError("The chart must match the snapshot's currency and spending months.")

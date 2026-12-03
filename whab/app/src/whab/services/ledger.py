@@ -1067,6 +1067,38 @@ class LedgerService:
     def insight_spending(self, workspace, start_month, end_month, currency, *,
                          account_ids=(), category_ids=(), group_ids=(), include_contributors=False):
         """Return aggregates for any selected value in each active filter."""
+        rows, _ = self._insight_spending(workspace, start_month, end_month, currency, account_ids=account_ids,
+                                         category_ids=category_ids, group_ids=group_ids, include_contributors=include_contributors)
+        return rows
+
+    def insight_daily_spending(self, workspace, months, currency, through_date):
+        """Read only the requested months under one lock and one shared register limit."""
+        from whab.plugins.sdk import MAX_INSIGHT_MONTHS, _insight_month
+
+        validate_date(through_date)
+        if type(months) not in (tuple, list) or not 1 <= len(months) <= MAX_INSIGHT_MONTHS + 1:
+            raise StoreError("Choose a focus month and up to 24 comparison months.")
+        for month in months:
+            _insight_month(month)
+            if month > through_date[:7]:
+                raise StoreError("Choose an observed month.")
+        windows = []
+        for month in sorted(set(months)):
+            if windows and shift_month(windows[-1][-1], 1) == month and len(windows[-1]) < MAX_INSIGHT_MONTHS:
+                windows[-1].append(month)
+            else:
+                windows.append([month])
+        remaining = 30_000
+        result = {}
+        with self._lock:
+            for window in windows:
+                rows, remaining = self._insight_spending(workspace, window[0], window[-1], currency,
+                                                         through_date=through_date, remaining=remaining)
+                result.update((row.month, row) for row in rows)
+        return result
+
+    def _insight_spending(self, workspace, start_month, end_month, currency, *, account_ids=(), category_ids=(),
+                          group_ids=(), include_contributors=False, through_date=None, remaining=30_000):
         from whab.domain.accounts import is_on_budget
         from whab.domain.budget import posted_expense_amount
         from whab.domain.categories import category_group_id
@@ -1074,6 +1106,7 @@ class LedgerService:
             MAX_CONTRIBUTOR_PAYEE,
             MAX_INSIGHT_CONTRIBUTORS,
             MAX_INSIGHT_MONTHS,
+            DailySpendingMonth,
             SpendingCategory,
             SpendingContributor,
             SpendingMonth,
@@ -1104,17 +1137,22 @@ class LedgerService:
             return {"start_date": first + "-01", "end_date": f"{last}-{monthrange(year, number)[1]:02d}"}
 
         bounds = dates(start_month, end_month)
+        if through_date:
+            bounds["end_date"] = min(bounds["end_date"], through_date)
         totals = {month: defaultdict(int) for month in months}
         contributors = {month: defaultdict(list) for month in months}
-        limit = 30_000
-        remaining = limit
+        days = {}
+        if through_date:
+            for month in months:
+                last_day = int(through_date[8:]) if month == through_date[:7] else monthrange(int(month[:4]), int(month[5:]))[1]
+                days[month] = [0] * last_day
         seen_ids = set()
 
         def collect(data):
             nonlocal remaining
             remaining -= len(data["transactions"])
             if remaining < 0:
-                raise InsightRangeTooLarge(f"More than {limit:,} transactions in this range. Choose fewer months.")
+                raise InsightRangeTooLarge("More than 30,000 transactions in this range. Choose fewer months.")
             eligible = {row["id"] for row in data["accounts"] if is_on_budget(row)}
             if not selected_accounts <= eligible:
                 raise StoreError("A spending account is unavailable for this budget and currency.")
@@ -1146,6 +1184,10 @@ class LedgerService:
                 if not amount:
                     continue
                 month = row["date"][:7]
+                if through_date:
+                    if row["date"] <= through_date:
+                        days[month][int(row["date"][8:]) - 1] += amount
+                    continue
                 totals[month][identifier] += amount
                 if include_contributors:
                     account_id = row["accountId"]
@@ -1164,8 +1206,8 @@ class LedgerService:
                 size = 1000
                 first = self._transaction_page(workspace, None, currency, account_ids=account_ids, page_size=size, **bounds)
                 window = first["transactionPage"]
-                if window["total"] > limit:
-                    raise InsightRangeTooLarge(f"More than {limit:,} transactions in this range. Choose fewer months.")
+                if window["total"] > remaining:
+                    raise InsightRangeTooLarge("More than 30,000 transactions in this range. Choose fewer months.")
                 collect(first)
                 for page in range(2, window["pages"] + 1):
                     data = self._transaction_page(workspace, None, currency, account_ids=account_ids,
@@ -1177,12 +1219,14 @@ class LedgerService:
                 for month in months:
                     scope = {"account_ids": account_ids, **dates(month, month)} if account_ids else {}
                     collect(self.transaction_register(workspace, month, currency, **scope))
+        if through_date:
+            return tuple(DailySpendingMonth(month, tuple(values)) for month, values in days.items()), remaining
         return tuple(SpendingMonth(
             month, amounts.get(None, 0),
             tuple(SpendingCategory(identifier, amount) for identifier, amount in amounts.items()
                   if identifier is not None and amount),
             tuple(row for bucket in contributors[month].values() for _, row in bucket),
-        ) for month, amounts in totals.items())
+        ) for month, amounts in totals.items()), remaining
 
     def _transaction_page(
         self, workspace, month, currency, account_id=None, *, account_ids=None,

@@ -1,0 +1,61 @@
+{% set opts = daily_insight_options %}
+{% set entries = selection.result.insights if selection.result else [] %}
+{% set daily = entries|selectattr('daily_chart')|map(attribute='daily_chart')|first|default(none) %}
+<form id="pace-month-entry" hidden></form>
+<form class="pace-controls" data-pace-controls action="{{ request.url.path }}" method="get">
+  <input type="hidden" name="insight_report" value="{{ selection.report }}">
+  <label>Focus month <input type="month" name="pace_focus" min="1900-01" max="{{ opts.latest }}" value="{{ opts.focus }}" required></label>
+  <label>Compare with
+    <select name="pace_mode">
+      {% for key, label in [('previous', 'Previous month'), ('month', 'A specific month'), ('months', 'Selected months · separate lines'), ('average3', 'Previous 3 months · average'), ('average6', 'Previous 6 months · average'), ('average12', 'Previous 12 months · average'), ('range', 'Average over a date range'), ('selected', 'Average of selected months')] %}
+        <option value="{{ key }}"{% if key == opts.mode %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="pace-option pace-single">Comparison month <input type="month" name="pace_reference" value="{{ opts.reference }}" min="1900-01" max="{{ opts.latest }}"></label>
+  <label class="pace-option pace-from">From <input type="month" name="pace_from" value="{{ opts.start }}" min="1900-01" max="{{ opts.latest }}"></label>
+  <label class="pace-option pace-to">Through <input type="month" name="pace_to" value="{{ opts.end }}" min="1900-01" max="{{ opts.latest }}"></label>
+  <div class="pace-option pace-selected">
+    <label data-pace-fallback>Months, separated by commas
+      <input name="pace_selected" placeholder="2025-01, 2025-04" value="{{ opts.selected }}" maxlength="240" autocomplete="off" spellcheck="false">
+    </label>
+    <div data-pace-picker hidden>
+      <label>Comparison months <input type="month" form="pace-month-entry" data-pace-new min="1900-01" max="{{ opts.latest }}"></label>
+      <button class="button secondary" type="button" data-pace-add>Add month</button>
+      <ul data-pace-chips aria-label="Selected comparison months"></ul>
+    </div>
+  </div>
+  <button class="button secondary" type="submit">Apply</button>
+</form>
+{% if opts.error or (selection.result and selection.result.error) %}
+  <p class="field-error" role="status">{{ opts.error or selection.result.error }}</p>
+{% elif daily %}
+  {% set plot = daily_spending_plot(daily.month, daily.focus, daily.comparisons|map(attribute='values'), daily.currency) %}
+  {% set focal_total = daily.focus[plot.through - 1] %}
+  <section class="pace-report" data-private-content="Chart and amounts hidden" aria-label="Daily spending comparison">
+    <h2>Spending through day {{ plot.through }}</h2>
+    <dl class="pace-totals">
+      <div class="pace-focus"><dt>{{ month_label(daily.month) }}</dt><dd>{{ currency_money(focal_total, daily.currency) }}</dd></div>
+      {% for ref in daily.comparisons %}
+        {% set ref_total = ref['values'][plot.through - 1] %}
+        {% set gap = focal_total - ref_total %}
+        <div class="pace-ref-{{ loop.index }}"><dt>{{ ref.label }}</dt><dd>{{ currency_money(ref_total, daily.currency) }}</dd>
+          <dd class="pace-difference">{% if gap %}{{ currency_money(gap|abs, daily.currency) }} {{ 'more' if gap > 0 else 'less' }} in {{ month_label(daily.month, true) }}{% else %}Same spending{% endif %}</dd>
+        </div>
+      {% endfor %}
+    </dl>
+    {% set preview = false %}
+    {% include 'daily-insight-plot.html' %}
+    <details class="pace-breakdown"><summary>Day-by-day totals</summary>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Cumulative spending by day">
+        <table><thead><tr><th scope="col">Day</th><th scope="col">{{ month_label(daily.month) }}</th>
+          {% for ref in daily.comparisons %}<th scope="col">{{ ref.label }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for day in plot.days %}<tr><th scope="row">{{ day }}</th>
+          <td>{{ currency_money(daily.focus[day-1], daily.currency) if day <= daily.focus|length else '—' }}</td>
+          {% for ref in daily.comparisons %}<td>{{ currency_money(ref['values'][day-1], daily.currency) if day <= ref['values']|length else '—' }}</td>{% endfor %}
+        </tr>{% endfor %}</tbody></table>
+      </div>
+    </details>
+    <p class="subtle-label">Posted on-budget spending, net of refunds. Completed shorter months carry their final total forward.</p>
+  </section>
+{% endif %}

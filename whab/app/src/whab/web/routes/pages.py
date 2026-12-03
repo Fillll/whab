@@ -12,6 +12,7 @@ from whab.domain.dates import current_month
 from whab.plugins import PluginError
 from whab.plugins.sdk import valid_merchant_logo_key
 from whab.services.ledger import LedgerService
+from whab.web.daily_insight import daily_insight_snapshot
 from whab.web.insight_options import insight_selections, visual_insight_snapshot
 from whab.web.navigation import PAGES, budget_key, page_url
 from whab.web.plugin_snapshot import build_snapshot
@@ -357,12 +358,17 @@ def create_router(
         context["plugin_insights"] = ()
         if insight_plugins:
             snapshot = build_snapshot(workspace, data)
-            versions = {capability.version for plugin in insight_plugins for capability in plugin.capabilities
+            selected_report = request.query_params.get("insight_report")
+            versions = {capability.version for plugin in insight_plugins
+                        if not selected_report or selected_report == "plugin:" + plugin.id
+                        for capability in plugin.capabilities
                         if capability.name == "reporting.insights"}
             if versions & {2, 3}:
                 snapshot, context["insight_options"] = visual_insight_snapshot(
                     snapshot, request.query_params, service, include_contributors=3 in versions,
                 )
+            if 4 in versions:
+                snapshot, context["daily_insight_options"] = daily_insight_snapshot(snapshot, request.query_params, service)
             context["plugin_insights"] = plugins.insights(snapshot)
         try:
             response = templates.TemplateResponse(request=request, name="base.html", context=context)

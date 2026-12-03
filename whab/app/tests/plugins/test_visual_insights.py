@@ -443,3 +443,48 @@ def test_report_rejects_repeated_transactions_across_pages(monkeypatch):
     monkeypatch.setattr(service, "_transaction_page", register)
     with pytest.raises(StoreError, match="Transaction data changed"):
         service.insight_spending("personal", "2026-01", "2026-01", "USD")
+
+
+def test_daily_projection_reconciles_with_monthly_spending_and_stops_at_today(insight_ledger):
+    service = insight_ledger
+    cash = service.add_account("personal", {"name": "Fictional wallet", "type": "depository", "balance": 0})
+    foreign = service.add_account("personal", {"name": "Euro wallet", "type": "depository", "currency": "EUR", "balance": 0})
+    tracked = service.add_account("personal", {"name": "Tracking", "type": "depository", "onBudget": False, "balance": 0})
+    food = service.add_category("personal", {"name": "Groceries", "group": "Home", "target": 0})
+    income = service.add_category("personal", {"name": "Salary", "group": "Work", "target": 0, "kind": "income"})
+    for day, account, category, amount in (
+        (1, cash, food, 500), (2, cash, food, -150), (2, cash, None, 25), (2, cash, None, -80),
+        (2, cash, income, -900), (1, foreign, None, 650), (1, tracked, None, 800), (30, cash, food, 70),
+    ):
+        service.add_transaction("personal", {"accountId": account, "amount": amount, "categoryId": category,
+                                            "date": f"2026-04-{day:02d}", "merchant": "Fictional"})
+    revision = service.revision
+    months = ("2024-02", "2026-04")
+    partial = service.insight_daily_spending("personal", months, "USD", "2026-04-02")
+    assert partial["2024-02"].values == (0,) * 29
+    assert partial["2026-04"].values == (500, -125)
+    full = service.insight_daily_spending("personal", months, "USD", "2026-05-03")["2026-04"]
+    monthly, = service.insight_spending("personal", "2026-04", "2026-04", "USD")
+    assert sum(full.values) == monthly.uncategorized_cents + sum(row.amount_cents for row in monthly.categories) == 445
+    assert service.revision == revision
+
+
+def test_daily_worker_and_legacy_contracts(snapshot):
+    from whab.plugins import DailySpendingComparison, DailySpendingMonth
+
+    request = DailySpendingComparison(DailySpendingMonth("2026-10", (1200, -300)),
+                                      (DailySpendingMonth("2026-09", (200, 100)),), "September 2026")
+    data = replace(snapshot, daily_spending=request)
+    assert _snapshot(_snapshot_data(data, include_daily=True)) == replace(data, spending=(), spending_by="group")
+    assert "daily_spending" not in _snapshot_data(data, include_spending=True)
+    worker = ReportWorker("spending-pace")
+    try:
+        insight, = worker.insights(data)
+        assert insight.daily_chart.focus == (1200, 900)
+        assert insight.daily_chart.comparisons[0].values == (200, 300)
+        assert read_insight(insight_data(insight), include_daily=True) == insight
+        with pytest.raises(WireError):
+            read_insight(insight_data(insight), include_chart=True, include_contributors=True)
+        assert worker.insights(snapshot) == ()
+    finally:
+        worker.close()

@@ -37,6 +37,8 @@ from .sdk import (
     AccountSnapshot,
     BudgetSnapshot,
     CategorySnapshot,
+    DailySpendingComparison,
+    DailySpendingMonth,
     ExportTable,
     LogoImage,
     SpendingCategory,
@@ -81,13 +83,24 @@ def _error(code, plugin_id):
 
 def _snapshot(value):
     fields = {"workspace", "month", "currency", "accounts", "categories", "transactions"}
-    if type(value) is not dict or set(value) not in (fields, fields | {"spending", "spending_by"}):
+    if type(value) is not dict or set(value) not in (fields, fields | {"spending", "spending_by"}, fields | {"daily_spending"}):
         raise WireError()
     values = dict(value)
     for name, record in (("accounts", AccountSnapshot), ("categories", CategorySnapshot), ("transactions", TransactionSnapshot)):
         if type(values[name]) is not list or any(type(row) is not dict for row in values[name]):
             raise WireError()
         values[name] = tuple(record(**row) for row in values[name])
+    if "daily_spending" in values:
+        daily = values["daily_spending"]
+        if type(daily) is not dict or daily.keys() != {"focus", "references", "label", "individual"} or type(daily["references"]) is not list or len(daily["references"]) > MAX_INSIGHT_MONTHS:
+            raise WireError()
+
+        def read_month(row):
+            if type(row) is not dict or row.keys() != {"month", "values"} or type(row["values"]) is not list or len(row["values"]) > 31:
+                raise WireError()
+            return DailySpendingMonth(row["month"], tuple(row["values"]))
+
+        values["daily_spending"] = DailySpendingComparison(read_month(daily["focus"]), tuple(map(read_month, daily["references"])), daily["label"], daily["individual"])
     if "spending" in values:
         months = values["spending"]
         if type(months) is not list or len(months) > MAX_INSIGHT_MONTHS:
@@ -107,7 +120,7 @@ def _snapshot(value):
     return BudgetSnapshot(**values)
 
 
-def _snapshot_data(snapshot, *, include_spending=False, include_contributors=False):
+def _snapshot_data(snapshot, *, include_spending=False, include_contributors=False, include_daily=False):
     if type(snapshot) is not BudgetSnapshot:
         raise WireError()
     value = {"workspace": snapshot.workspace, "month": snapshot.month, "currency": snapshot.currency}
@@ -119,6 +132,11 @@ def _snapshot_data(snapshot, *, include_spending=False, include_contributors=Fal
             "categories": [asdict(category) for category in row.categories],
             **({"contributors": [asdict(item) for item in row.contributors]} if include_contributors and row.contributors else {}),
         } for row in snapshot.spending])
+    if include_daily and snapshot.daily_spending is not None:
+        daily = snapshot.daily_spending
+        def day_data(row):
+            return {"month": row.month, "values": list(row.values)}
+        value["daily_spending"] = {"focus": day_data(daily.focus), "references": [day_data(row) for row in daily.references], "label": daily.label, "individual": daily.individual}
     _snapshot(value)
     return value
 
@@ -447,7 +465,8 @@ class ReportWorker:
                     request["arguments"] = {} if arguments is None else arguments
                 else:
                     request["snapshot"] = (_snapshot_data(
-                        snapshot, include_spending=operation == "insights" and self._insight_version >= 2,
+                        snapshot, include_spending=operation == "insights" and self._insight_version in (2, 3),
+                        include_daily=operation == "insights" and self._insight_version == 4,
                         include_contributors=self._insight_version == 3,
                     ) if snapshot is not None else None)
                     if snapshot is not None and Version(self.info['host']) < Version('2.79'):
@@ -503,7 +522,8 @@ class ReportWorker:
             if type(value) is not list or len(value) > 50 or any(type(row) is not dict for row in value):
                 raise WireError()
             return tuple(read_insight(
-                row, include_chart=self._insight_version >= 2, include_contributors=self._insight_version == 3,
+                row, include_chart=self._insight_version in (2, 3), include_contributors=self._insight_version == 3,
+                include_daily=self._insight_version == 4,
             ) for row in value)
         except Exception:
             self._stop()

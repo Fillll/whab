@@ -444,7 +444,8 @@ def test_authored_native_refusal_remains_definitive_and_history_readable(proxy):
     service.add_account('personal', {'name':'Fictional cash','type':'depository','balance':1000})
     identifier = service.command('add_category','personal',{'name':'Fictional protected','group':'Goals','target':0},
         request_id='protected-child',expected_revision=service.revision)['data']
-    service.command('assign','personal',{'categoryId':identifier,'month':'2026-11','assigned':100},
+    start_month = service.query('portable', 'personal')['data']['budgetStartMonth']
+    service.command('assign','personal',{'categoryId':identifier,'month':start_month,'assigned':100},
         request_id='zero-row',expected_revision=service.revision)
     before = proxy.commit_evidence()
     with pytest.raises(StoreError, match='1 nonzero monthly assignments.*0 zero-valued'):
@@ -455,4 +456,4 @@ def test_authored_native_refusal_remains_definitive_and_history_readable(proxy):
     with pytest.raises(StoreError, match='History cursor not found'):
         service.query('history','personal',parameters={'before':'fictional-missing'})
     assert proxy.budget_history('personal',limit=1)['total'] == 3
-    assert proxy.category_deletion_status('personal',identifier)['assignments']['nonzeroMonths'] == ['2026-11']
+    assert proxy.category_deletion_status('personal',identifier)['assignments']['nonzeroMonths'] == [start_month]

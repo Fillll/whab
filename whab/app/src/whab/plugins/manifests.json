@@ -1,5 +1,5 @@
 {
-  "source_ref": "35f745aadf1a21fb682a55679e41d0ecd002aef6",
+  "source_ref": "083eab3d108bef67427d81e9207a508099cc56f3",
   "plugins": [
     {
       "schema_version": 1,
@@ -122,6 +122,12 @@
       "schema_version": 1,
       "id": "server",
       "category": "interface",
+      "dependencies": []
+    },
+    {
+      "schema_version": 1,
+      "id": "spending-pace",
+      "category": "insight",
       "dependencies": []
     },
     {

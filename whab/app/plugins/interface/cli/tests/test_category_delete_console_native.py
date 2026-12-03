@@ -11,6 +11,7 @@ from uuid import uuid4
 
 import pytest
 
+from whab.domain.dates import shift_month
 from whab.plugins.local import local_connection
 
 
@@ -60,15 +61,17 @@ def test_real_console_safe_deletion_history_and_reopen(tmp_path, storage):
         advanced('add_transaction', {'accountId': cash, 'date': '2026-08-01', 'merchant': 'Fictional invoice',
                                     'amount': 100, 'categoryId': protected['id'], 'note': 'Preserve annotation'})
         assigned = run('default', 'category', 'create', 'Fictional assigned', '--parent', 'Goals')['data']
-        advanced('assign', {'categoryId': assigned['id'], 'month': '2026-11', 'assigned': 100})
-        advanced('assign', {'categoryId': assigned['id'], 'month': '2026-12', 'assigned': 0})
-        for month in ['2026-11','2026-12','2027-01']:
+        start = run('api', '--budget', 'default', 'query', 'portable')['data']['budgetStartMonth']
+        following = shift_month(start, 1)
+        advanced('assign', {'categoryId': assigned['id'], 'month': start, 'assigned': 100})
+        advanced('assign', {'categoryId': assigned['id'], 'month': following, 'assigned': 0})
+        for month in (start, following, shift_month(start, 2)):
             advanced('assign', {'categoryId': leaf['id'], 'month': month, 'assigned': 0})
         status = run('My budget', 'category', 'show', assigned['id'])['data']['deletion']
         assert status == {'categoryId': assigned['id'], 'deletable': False,
                           'transactions': {'total': 0, 'live': 0, 'deleted': 0},
-                          'assignments': {'count': 2, 'months': ['2026-11','2026-12'], 'zeroMonths': ['2026-12'],
-                                          'nonzeroCount':1,'nonzeroMonths':['2026-11']}}
+                          'assignments': {'count': 2, 'months': [start, following], 'zeroMonths': [following],
+                                          'nonzeroCount':1,'nonzeroMonths':[start]}}
         assert run('default','category','show',leaf['id'])['data']['deletion']['deletable'] is True
         before = run('api', '--budget', 'default', 'query', 'portable')['data']
         assert 'children' in run('My budget', 'category', 'group', 'delete', parent['id'], ok=False)['error']

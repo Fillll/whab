@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from calendar import monthrange
 from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
@@ -319,6 +320,68 @@ class StackedMonthlyChart:
             _insight_amount(sum(min(0, value) for value in values))
 
 
+def _daily_amounts(values, maximum):
+    if type(values) is not tuple or not 1 <= len(values) <= maximum:
+        raise ValueError("Daily values must cover consecutive observed days starting on day one.")
+    for amount in values:
+        _insight_amount(amount)
+
+
+@dataclass(frozen=True, slots=True)
+class DailySpendingMonth:
+    month: str
+    values: tuple[int, ...]
+
+    def __post_init__(self):
+        _insight_month(self.month)
+        _daily_amounts(self.values, monthrange(int(self.month[:4]), int(self.month[5:]))[1])
+
+
+@dataclass(frozen=True, slots=True)
+class DailySpendingComparison:
+    focus: DailySpendingMonth
+    references: tuple[DailySpendingMonth, ...]
+    label: str
+    individual: bool = False
+
+    def __post_init__(self):
+        if type(self.focus) is not DailySpendingMonth or type(self.references) is not tuple or not 1 <= len(self.references) <= MAX_INSIGHT_MONTHS:
+            raise ValueError("Choose a focus month and one to 24 comparison months.")
+        if any(type(row) is not DailySpendingMonth for row in self.references) or len({row.month for row in self.references}) != len(self.references):
+            raise ValueError("Choose distinct comparison months.")
+        _text(self.label, "Comparison label", limit=120, empty=False)
+        _boolean(self.individual, "Separate comparison lines")
+        if self.individual and len(self.references) > 6:
+            raise ValueError("Choose up to six separate comparison lines.")
+
+
+@dataclass(frozen=True, slots=True)
+class DailyComparisonLine:
+    label: str
+    values: tuple[int, ...]
+
+    def __post_init__(self):
+        _text(self.label, "Comparison label", limit=120, empty=False)
+        _daily_amounts(self.values, 31)
+
+
+@dataclass(frozen=True, slots=True)
+class DailyComparisonChart:
+    currency: str
+    month: str
+    focus: tuple[int, ...]
+    comparisons: tuple[DailyComparisonLine, ...]
+
+    def __post_init__(self):
+        currency_code(self.currency)
+        DailySpendingMonth(self.month, self.focus)
+        if type(self.comparisons) is not tuple or not 1 <= len(self.comparisons) <= 6:
+            raise ValueError("A daily chart needs one to six comparison lines.")
+        maximum = monthrange(int(self.month[:4]), int(self.month[5:]))[1]
+        if any(type(line) is not DailyComparisonLine or len(line.values) > maximum for line in self.comparisons):
+            raise ValueError("Comparison lines must fit the focus calendar month.")
+
+
 @dataclass(frozen=True, slots=True)
 class BudgetSnapshot:
     workspace: str
@@ -329,6 +392,7 @@ class BudgetSnapshot:
     currency: str = "USD"
     spending: tuple[SpendingMonth, ...] = ()
     spending_by: str = "group"
+    daily_spending: DailySpendingComparison | None = None
 
     def __post_init__(self) -> None:
         if type(self.workspace) is not str or self.workspace not in {"demo", "personal"}:
@@ -353,6 +417,8 @@ class BudgetSnapshot:
                 raise ValueError("Snapshot transaction account must belong to its workspace.")
             if transaction.category_id is not None and transaction.category_id not in category_ids:
                 raise ValueError("Snapshot transaction category must belong to its workspace.")
+        if self.daily_spending is not None and type(self.daily_spending) is not DailySpendingComparison:
+            raise ValueError("Use the documented daily spending comparison record.")
         if type(self.spending_by) is not str or self.spending_by not in {"category", "group"}:
             raise ValueError("Spending breakdown must be by category or group.")
         if type(self.spending) is not tuple or len(self.spending) > MAX_INSIGHT_MONTHS or any(type(row) is not SpendingMonth for row in self.spending):
@@ -376,11 +442,16 @@ class Insight:
     value: str
     detail: str = ""
     chart: StackedMonthlyChart | None = None
+    daily_chart: DailyComparisonChart | None = None
 
     def __post_init__(self) -> None:
         _text(self.title, "Insight title", limit=120, empty=False)
         _text(self.value, "Insight value", limit=160)
         _text(self.detail, "Insight detail", limit=2000)
+        if self.daily_chart is not None:
+            if type(self.daily_chart) is not DailyComparisonChart or self.chart is not None:
+                raise ValueError("Supply one documented chart per insight.")
+            self.daily_chart.__post_init__()
         if self.chart is not None:
             if type(self.chart) is not StackedMonthlyChart:
                 raise ValueError("Insight chart must use the documented chart record.")

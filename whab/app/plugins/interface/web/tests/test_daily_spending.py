@@ -1,0 +1,34 @@
+"""The live Insights gallery, full report and fragment use the same daily data."""
+
+from whab.plugins import load_plugins
+
+
+def test_gallery_and_day_aligned_full_page_and_fragment(store, tmp_path, client_for, monkeypatch):
+    monkeypatch.setattr("whab.web.daily_insight.today", lambda: "2026-10-09")
+    with client_for(store, tmp_path, *load_plugins(('spending-pace',)).descriptors()) as client:
+        url = "/budgets/demo/insights/2026-10/usd"
+        gallery = client.get(url)
+        assert gallery.status_code == 200 and 'data-insight-tile="plugin:spending-pace"' in gallery.text
+        assert "pace-preview" in gallery.text
+        options = {"insight_report": "plugin:spending-pace", "pace_mode": "range", "pace_from": "2026-06", "pace_to": "2026-09"}
+        page = client.get(url, params=options)
+        assert page.status_code == 200 and "Spending through day 9" in page.text
+        assert "4-month average" in page.text and "Day-by-day totals" in page.text
+        assert 'aria-label="Insights month"' not in page.text
+        assert 'form="pace-month-entry" data-pace-new' in page.text
+        assert 'class="pace-report" data-private-content=' in page.text
+        options.update(pace_mode="months", pace_selected="2025-06,2025-08", pace_focus="2025-04")
+        detail = client.get(url, params=options, headers={"X-WHAB-Page-Fragment": "1"})
+        assert detail.status_code == 200 and "Spending through day 30" in detail.text
+        assert "June 2025" in detail.text and "August 2025" in detail.text
+
+
+def test_daily_geometry_keeps_calendar_width_and_both_sides_of_zero():
+    from whab_plugin_web.monthly_chart import daily_spending_plot
+
+    plot = daily_spending_plot("2024-02", [0, -500], [[100, 800] + [800] * 27], "EUR")
+    assert plot["through"] == 2 and plot["labels"][-1] == (29, 100)
+    assert 0 < plot["baseline"] < 100
+    assert plot["lines"][0]["x"] < 10 and plot["lines"][1]["x"] == 100
+    assert len(plot["days"]) == 29
+    assert all(0 <= position <= 100 for _, position in plot["ticks"])

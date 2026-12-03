@@ -1,0 +1,17 @@
+<div class="pace-chart{% if preview %} is-preview{% endif %}" role="img" aria-label="Cumulative spending by day for {{ month_label(daily.month) }}">
+  <div class="pace-plot">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      {% for amount, y in plot.ticks %}<line class="pace-grid{% if not amount %} is-zero{% endif %}" x1="0" x2="100" y1="{{ y }}" y2="{{ y }}"/>{% endfor %}
+      {% set lead = plot.lines[0] %}
+      <polygon class="pace-area" points="0,{{ plot.baseline }} {{ lead.points }} {{ lead.x }},{{ plot.baseline }}"/>
+      {% for line in plot.lines[1:] %}<polyline class="pace-line pace-ref-{{ loop.index }}" points="{{ line.points }}"/>{% endfor %}
+      <polyline class="pace-line pace-focus" points="{{ lead.points }}"/>
+    </svg>
+    {% for line in plot.lines %}<i aria-hidden="true" class="pace-dot {{ 'pace-focus' if loop.first else 'pace-ref-' ~ loop.index0 }}" style="left:{{ line.x }}%;top:{{ line.y }}%"></i>{% endfor %}
+  </div>
+  {% if not preview %}
+    <div class="pace-values" aria-hidden="true">{% for amount, y in plot.ticks %}<span style="top:{{ y }}%">{{ currency_money(amount, daily.currency) }}</span>{% endfor %}</div>
+    <div class="pace-days" aria-hidden="true">{% for day, x in plot.labels %}<span style="left:{{ x }}%">{{ day }}</span>{% endfor %}</div>
+    <span class="pace-axis-label" aria-hidden="true">Day of month</span>
+  {% endif %}
+</div>

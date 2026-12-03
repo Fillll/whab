@@ -12,6 +12,7 @@ import {initAccountList} from './account-list.js';
 import {initSidebarOrder} from './sidebar-order.js';
 import {bindLogos} from './logo-images.js';
 import {initAiCredentials} from './ai-credentials-settings.js';
+import {initPaceControls} from './spending-pace.js';
 import {initMonthlyInsights} from './monthly-insights.js';
 import {initSubscriptions} from './subscriptions.js';
 import {initCategorizationSettings} from './categorization-settings.js';
@@ -620,6 +621,7 @@ for (const dialog of document.querySelectorAll('[data-settings-page][data-plugin
 
 const pageControls = new WeakSet();
 function initPageControls(root = document) {
+  initPaceControls(root);
   initMonthlyInsights({root, navigate: url => accountNavigation.navigate(url, {
     focus: '[data-monthly-insight-filters] button[type="submit"]',
   })});
