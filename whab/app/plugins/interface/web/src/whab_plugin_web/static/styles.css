@@ -5523,8 +5523,8 @@ html[data-amounts='hidden'] [data-money-display] { display: none !important; }
 .amount-privacy-toggle[hidden], .amount-privacy-mask[hidden] { display: none !important; }
 
 /* Cumulative day-by-day comparison in Insights */
-.pace-controls { display: flex; flex-wrap: wrap; align-items: end; gap: .7rem 1rem; margin-block: 1.5rem; }
-.pace-controls label { display: grid; gap: .35rem; color: var(--muted); font-size: .85rem; font-weight: 600; }
+.insight-page .pace-controls { display: flex; flex-wrap: wrap; align-items: end; gap: .7rem 1rem; margin-block: 1.5rem; }
+.pace-controls label { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: .35rem; color: var(--muted); font-size: .85rem; font-weight: 600; }
 .pace-controls :is(select, input) { width: 100%; min-width: 0; }
 .pace-controls .pace-option { display: none; }
 .pace-controls:has([value="month"]:checked) .pace-single,
@@ -5565,8 +5565,8 @@ html[data-amounts='hidden'] [data-money-display] { display: none !important; }
 .pace-preview .pace-chart { display: block; margin: .8rem .3rem; }
 .pace-preview .pace-plot { height: 6rem; }
 @media (max-width: 600px) {
-  .pace-controls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: end; }
-  .pace-controls .pace-selected { grid-column: 1 / -1; }
+  .insight-page .pace-controls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: end; }
+  .pace-controls .pace-selected, .pace-controls label:has(select) { grid-column: 1 / -1; }
   .pace-totals { gap: .75rem 1rem; }
 }
 

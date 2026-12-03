@@ -8,6 +8,7 @@ export function initPaceControls(root) {
     const picker = form.querySelector('[data-pace-picker]');
     const input = picker.querySelector('[data-pace-new]');
     const chips = picker.querySelector('[data-pace-chips]');
+    const addButton = picker.querySelector('[data-pace-add]');
     const months = new Set(field.value.split(',').map(month => month.trim()).filter(Boolean));
     form.querySelector('[data-pace-fallback]').hidden = true;
     picker.hidden = false;
@@ -24,25 +25,33 @@ export function initPaceControls(root) {
         remove.addEventListener('click', () => {
           months.delete(month);
           render();
-          input.focus();
+          (chips.querySelector('button') || addButton).focus();
         });
         item.append(remove);
         chips.append(item);
       }
     }
     function add() {
-      if (!input.value || !input.reportValidity()) return;
+      if (!input.reportValidity()) return false;
+      if (!input.value) return true;
       months.add(input.value);
       input.value = '';
       render();
+      return true;
     }
     function activate() {
       form.elements.pace_reference.disabled = mode.value !== 'month';
       form.elements.pace_from.disabled = form.elements.pace_to.disabled = mode.value !== 'range';
       field.disabled = input.disabled = !['months', 'selected'].includes(mode.value);
     }
-    picker.querySelector('[data-pace-add]').addEventListener('click', add);
-    form.addEventListener('submit', () => { if (!input.disabled) add(); });
+    addButton.addEventListener('click', add);
+    input.form.addEventListener('submit', event => {
+      event.preventDefault();
+      add();
+    });
+    form.addEventListener('submit', event => {
+      if (!input.disabled && input.value && !add()) event.preventDefault();
+    });
     mode.addEventListener('change', activate);
     render();
     activate();

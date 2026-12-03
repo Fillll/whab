@@ -15,6 +15,7 @@ def test_gallery_and_day_aligned_full_page_and_fragment(store, tmp_path, client_
         assert page.status_code == 200 and "Spending through day 9" in page.text
         assert "4-month average" in page.text and "Day-by-day totals" in page.text
         assert 'aria-label="Insights month"' not in page.text
+        assert 'form="pace-month-entry" data-pace-new' in page.text
         assert 'class="pace-report" data-private-content=' in page.text
         options.update(pace_mode="months", pace_selected="2025-06,2025-08", pace_focus="2025-04")
         detail = client.get(url, params=options, headers={"X-WHAB-Page-Fragment": "1"})

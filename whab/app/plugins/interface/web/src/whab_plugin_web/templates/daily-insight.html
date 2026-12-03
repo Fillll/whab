@@ -1,6 +1,7 @@
 {% set opts = daily_insight_options %}
 {% set entries = selection.result.insights if selection.result else [] %}
 {% set daily = entries|selectattr('daily_chart')|map(attribute='daily_chart')|first|default(none) %}
+<form id="pace-month-entry" hidden></form>
 <form class="pace-controls" data-pace-controls action="{{ request.url.path }}" method="get">
   <input type="hidden" name="insight_report" value="{{ selection.report }}">
   <label>Focus month <input type="month" name="pace_focus" min="1900-01" max="{{ opts.latest }}" value="{{ opts.focus }}" required></label>
@@ -19,7 +20,7 @@
       <input name="pace_selected" placeholder="2025-01, 2025-04" value="{{ opts.selected }}" maxlength="240" autocomplete="off" spellcheck="false">
     </label>
     <div data-pace-picker hidden>
-      <label>Comparison months <input type="month" data-pace-new min="1900-01" max="{{ opts.latest }}"></label>
+      <label>Comparison months <input type="month" form="pace-month-entry" data-pace-new min="1900-01" max="{{ opts.latest }}"></label>
       <button class="button secondary" type="button" data-pace-add>Add month</button>
       <ul data-pace-chips aria-label="Selected comparison months"></ul>
     </div>
