@@ -2,6 +2,7 @@
 
 const contributorTrigger = '[data-monthly-contributor-trigger]';
 let dismissPreview;
+let dismissFilter;
 
 function initContributorPreview(plot, categoryLabels) {
   const preview = plot.querySelector('[data-monthly-contributor-preview]');
@@ -183,11 +184,38 @@ function initMonthlyFilter(picker) {
 
   picker.setAttribute('data-monthly-filter-enhanced', '');
   picker.querySelector('[data-monthly-filter-tools]').hidden = false;
+  let pointerActive = false;
+  function dismiss() {
+    picker.open = false;
+    picker.ownerDocument.removeEventListener('pointerdown', startPointer, true);
+    picker.ownerDocument.removeEventListener('click', outside, true);
+    if (dismissFilter === dismiss) dismissFilter = undefined;
+  }
+  function startPointer() { pointerActive = true; }
+  function outside(event) {
+    pointerActive = false;
+    if (!picker.contains(event.target)) dismiss();
+  }
   picker.addEventListener('toggle', () => {
-    if (!picker.open) return;
+    if (!picker.open) {
+      if (dismissFilter === dismiss) dismiss();
+      return;
+    }
+    if (dismissFilter !== dismiss) dismissFilter?.();
+    dismissFilter = dismiss;
+    pointerActive = false;
+    picker.ownerDocument.addEventListener('pointerdown', startPointer, true);
+    // Closing on click lets the outside target receive pointerup even if closing
+    // a panel at the bottom of a page changes the document's scroll position.
+    picker.ownerDocument.addEventListener('click', outside, true);
     search.value = '';
     filter();
     picker.removeAttribute('data-monthly-filter-align-end');
+    if (picker.dataset.compactSelection !== undefined) {
+      const bounds = picker.getBoundingClientRect();
+      const below = picker.ownerDocument.documentElement.clientHeight - bounds.bottom;
+      picker.toggleAttribute('data-filter-above', below < panel.offsetHeight + 6 && bounds.top > below);
+    }
     const viewport = picker.ownerDocument.documentElement.clientWidth;
     picker.toggleAttribute('data-monthly-filter-align-end', panel.getBoundingClientRect().right > viewport - 12);
   });
@@ -196,9 +224,11 @@ function initMonthlyFilter(picker) {
     updateLabel();
   });
   picker.addEventListener('focusout', event => {
-    if (!picker.contains(event.relatedTarget)) picker.open = false;
+    // WebKit blurs the search box to null before a label or button click.
+    if (!pointerActive && event.relatedTarget && !picker.contains(event.relatedTarget)) picker.open = false;
   });
   picker.addEventListener('keydown', event => {
+    pointerActive = false;
     if (event.isComposing) return;
     if (event.key === 'Escape' && picker.open) {
       event.preventDefault();
@@ -215,11 +245,6 @@ function initMonthlyFilter(picker) {
     });
     return;
   }
-  // Safari does not focus buttons on a pointer click. Keep focus inside until
-  // the click updates the checkboxes, including when the search box has focus.
-  for (const button of picker.querySelectorAll('[data-monthly-filter-select-all], [data-monthly-filter-deselect-all]')) {
-    button.addEventListener('mousedown', event => event.preventDefault());
-  }
   picker.querySelector('[data-monthly-filter-select-all]').addEventListener('click', () => selectEvery(true));
   picker.querySelector('[data-monthly-filter-deselect-all]').addEventListener('click', () => selectEvery(false));
   if (picker.dataset.monthlyFilterAll !== undefined) selectEvery(true);
@@ -229,6 +254,11 @@ function initMonthlyFilter(picker) {
     const count = selectedCount();
     const noneName = `${name}_none`;
     filters.delete(noneName);
+    if (picker.dataset.compactSelection !== undefined) {
+      // DOMParser exposes noscript inputs in an enhanced navigation fragment.
+      filters.delete(name + '_set');
+      filters.delete(name + '_except');
+    }
     if (noneSelected(count)) filters.set(noneName, '1');
     else if (!keepGroupScope && count === checkboxes.length) filters.delete(name);
     else if (picker.dataset.compactSelection !== undefined && count > checkboxes.length / 2) {
@@ -242,6 +272,7 @@ function initMonthlyFilter(picker) {
 
 export function initMonthlyInsights({root, navigate}) {
   dismissPreview?.();
+  dismissFilter?.();
   const report = root.querySelector('[data-monthly-chart]');
   const form = report ? report.querySelector('[data-monthly-insight-filters]')
     : root.querySelector('[data-pace-controls][data-monthly-filter-max-fields]');

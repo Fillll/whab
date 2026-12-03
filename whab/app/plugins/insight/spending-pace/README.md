@@ -7,3 +7,7 @@ The chart compares posted on-budget expenses in one currency. Uncategorized outf
 ## Operation documentation
 
 Read the [packaged operation contract](src/whab_plugin_spending_pace/operations.json) for the read-only Insights hook.
+
+Hover or tap the chart to see cumulative spending for the same calendar day on every line, including cents for USD. Keyboard users can focus the chart, use the arrow keys to change days, and press Home or End to jump. Days beyond a month’s observed activity show **No data yet**.
+
+With WHAB 2.93 and Web 1.75, use **Accounts** and **Categories** below the chart, then **Apply filters**. All on-budget accounts and expense categories are selected by default, including **Uncategorized**. Uncheck a category to exclude it, or use **Deselect all** and choose the ones to include. Selections apply to the focus and comparison months before any average is calculated. A link to the report preserves the selections.

@@ -1,3 +1,5 @@
+let dismissTrackedDay;
+
 // The plot, tooltip and accessible table share a single set of daily values.
 function initDayTracker(form) {
   const plot = form.querySelector('[data-pace-track]');
@@ -11,6 +13,7 @@ function initDayTracker(form) {
   const rows = form.querySelector('.pace-breakdown tbody').rows;
   const days = Number(plot.dataset.paceTrack);
   let day = 1;
+  let observers;
 
   plot.tabIndex = 0;
   plot.setAttribute('role', 'slider');
@@ -21,10 +24,30 @@ function initDayTracker(form) {
 
   function hide() {
     tooltip.hidden = guide.hidden = true;
+    plot.removeAttribute('aria-valuetext');
+    observers?.abort();
+    observers = undefined;
+    if (dismissTrackedDay === hide) dismissTrackedDay = undefined;
   }
   function show(next) {
     if (document.documentElement.dataset.amounts === 'hidden') return hide();
-    day = Math.max(1, Math.min(days, next));
+    const bounded = Math.max(1, Math.min(days, next));
+    if (bounded === day && !tooltip.hidden) return;
+    day = bounded;
+    if (tooltip.hidden) {
+      dismissTrackedDay?.();
+      dismissTrackedDay = hide;
+      observers = new AbortController();
+      const privacy = new MutationObserver(() => {
+        if (document.documentElement.dataset.amounts === 'hidden') hide();
+      });
+      privacy.observe(document.documentElement, {attributes: true, attributeFilter: ['data-amounts']});
+      observers.signal.addEventListener('abort', () => privacy.disconnect());
+      document.addEventListener('pointerdown', event => {
+        if (!plot.contains(event.target)) hide();
+      }, {capture: true, signal: observers.signal});
+      window.addEventListener('resize', hide, {signal: observers.signal});
+    }
     const label = 'Day ' + day;
     const row = rows[day - 1];
     heading.textContent = label;
@@ -66,6 +89,7 @@ function initDayTracker(form) {
 
 // Keep the plain GET form and its shareable query usable without JavaScript.
 export function initPaceControls(root) {
+  dismissTrackedDay?.();
   for (const form of root.querySelectorAll('[data-pace-controls]')) {
     if (form.dataset.ready) continue;
     form.dataset.ready = '1';

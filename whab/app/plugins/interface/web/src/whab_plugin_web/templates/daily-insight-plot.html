@@ -15,7 +15,7 @@
   {% if not preview %}
     <div class="pace-values" aria-hidden="true">{% for amount, y in plot.ticks %}<span style="top:{{ y }}%">{{ currency_money(amount, daily.currency) }}</span>{% endfor %}</div>
     <div class="pace-days" aria-hidden="true">{% for day, x in plot.labels %}<span style="left:{{ x }}%">{{ day }}</span>{% endfor %}</div>
-    <span class="pace-axis-label" aria-hidden="true">Day of month</span>
+    <span class="pace-axis-label" aria-hidden="true">Day of month · Hover, tap or use arrow keys</span>
     <div class="pace-tooltip" data-pace-tooltip aria-hidden="true" hidden>
       <strong data-pace-day></strong>
       <dl>{% for series in plot.lines %}<div class="{{ 'pace-focus' if loop.first else 'pace-ref-' ~ loop.index0 }}">

@@ -103,7 +103,7 @@ test('search preserves selections and the picker clears to All without submittin
   };
   const attrs = new Set();
   const picker = control({
-    open: true, ownerDocument: {documentElement: {clientWidth: 400}}, dataset: {allLabel: 'All categories'},
+    open: true, ownerDocument: {documentElement: {clientWidth: 400}, addEventListener() {}, removeEventListener() {}}, dataset: {allLabel: 'All categories'},
     querySelector: selector => children[selector],
     querySelectorAll: () => options,
     contains: target => Object.values(children).includes(target),
@@ -116,6 +116,8 @@ test('search preserves selections and the picker clears to All without submittin
   assert.equal(tools.hidden, false);
   assert.equal(search.value, '');
   assert.equal(attrs.has('data-monthly-filter-align-end'), true);
+  picker.events.focusout({relatedTarget: null});
+  assert.equal(picker.open, true);
   search.value = 'CAFE';
   search.events.input();
   assert.deepEqual(options.map(option => option.hidden), [false, true]);
@@ -226,6 +228,21 @@ test('bulk picker actions include hidden rows and distinguish all, subsets and e
     ['insight_report', 'plugin:monthly-spending'], ['insight_account_none', '1'],
     ['insight_category_group_none', '1'], ['insight_category_none', '1'],
   ]);
+
+  const pace = facet('pace_category', 'All categories', 150);
+  pace.dataset.compactSelection = '';
+  const writePace = initMonthlyFilter(pace);
+  for (const count of [150, 149, 0, 2]) {
+    const params = new URLSearchParams([['pace_category_set', '1']]);
+    pace.options.forEach(({input}, i) => {
+      input.checked = i < count;
+      if (input.checked) params.append('pace_category', input.value);
+    });
+    writePace(params);
+    const expected = count === 150 ? [] : count === 149 ? [['pace_category_except', 'choice-149']]
+      : count === 0 ? [['pace_category_none', '1']] : [['pace_category', 'choice-0'], ['pace_category', 'choice-1']];
+    assert.deepEqual([...params], expected);
+  }
 
   const savedGroup = facet('insight_category_group', 'All groups', 2);
   delete savedGroup.dataset.monthlyFilterAll;

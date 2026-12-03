@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.93.0 — 2026-12-03
+
+PR: [#234](https://github.com/Fillll/whab/pull/234)
+
+- Spending pace can filter posted spending by account and expense category across the focus month and every comparison.
+
 ## 2.92.0 — 2026-12-02
 
 PR: [#233](https://github.com/Fillll/whab/pull/233)

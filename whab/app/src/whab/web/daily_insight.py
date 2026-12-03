@@ -51,18 +51,18 @@ def _filters(snapshot, query):
         options[plural] = choices[plural]
         options[key + "_ids"] = [value for value in available if value in include or (exclude and value not in exclude)]
         options[key + "_none"] = bool(none or (exclude and not options[key + "_ids"]))
-        if sum(map(bool, (include, exclude, none))) > 1 or (none and none != ["1"]):
+        if (sum(map(bool, (include, exclude, none))) > 1 or (none and none != ["1"])
+                or (native and (native != ["1"] or exclude))):
             options["error"] = f"Choose {plural} to include, exclude, or deselect all."
         elif (include | exclude).difference(available):
             options["error"] = f"Choose {plural} available for this budget and currency."
-        elif none:
+        elif options[key + "_none"]:
             ledger_filters["match_none"] = True
         elif include or exclude:
-            values = sorted(include or exclude)
+            values = options[key + "_ids"]
             if key == "category":
                 values = [None if value == "uncategorized" else value.removeprefix("category:") for value in values]
-            field = ("excluded_" if exclude else "") + key + "_ids"
-            ledger_filters[field] = tuple(values)
+            ledger_filters[key + "_ids"] = tuple(values)
     return options, ledger_filters
 
 

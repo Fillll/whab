@@ -5557,6 +5557,9 @@ html[data-amounts='hidden'] [data-money-display] { display: none !important; }
 .pace-tooltip dt { border-inline-start: 3px solid var(--pace-color); padding-inline-start: .45rem; overflow-wrap: anywhere; }
 .pace-tooltip dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 650; }
 .pace-filters { margin-block: 1.25rem; }
+.pace-filters [data-filter-above] > .monthly-insight-filter-panel {
+  inset-block-start: auto; inset-block-end: calc(100% + 5px);
+}
 .pace-plot svg { overflow: visible; width: 100%; height: 100%; }
 .pace-grid { stroke: var(--line); stroke-dasharray: 3 5; vector-effect: non-scaling-stroke; }
 .pace-grid.is-zero { stroke: var(--muted); stroke-dasharray: none; }

@@ -9,10 +9,14 @@ def test_gallery_and_day_aligned_full_page_and_fragment(store, tmp_path, client_
         url = "/budgets/demo/insights/2026-10/usd"
         gallery = client.get(url)
         assert gallery.status_code == 200 and 'data-insight-tile="plugin:spending-pace"' in gallery.text
-        assert "pace-preview" in gallery.text
+        assert "pace-preview" in gallery.text and "data-pace-track=" not in gallery.text
         options = {"insight_report": "plugin:spending-pace", "pace_mode": "range", "pace_from": "2026-06", "pace_to": "2026-09"}
         page = client.get(url, params=options)
         assert page.status_code == 200 and "Spending through day 9" in page.text
+        assert 'data-pace-track="31"' in page.text and 'data-pace-tooltip' in page.text
+        assert page.text.index('data-pace-track=') < page.text.index('data-monthly-filter="pace_account"')
+        assert 'data-monthly-filter="pace_category"' in page.text
+        assert 'data-pace-value="$0.00"' in page.text
         assert "4-month average" in page.text and "Day-by-day totals" in page.text
         assert 'aria-label="Insights month"' not in page.text
         assert 'form="pace-month-entry" data-pace-new' in page.text
@@ -21,6 +25,9 @@ def test_gallery_and_day_aligned_full_page_and_fragment(store, tmp_path, client_
         detail = client.get(url, params=options, headers={"X-WHAB-Page-Fragment": "1"})
         assert detail.status_code == 200 and "Spending through day 30" in detail.text
         assert "June 2025" in detail.text and "August 2025" in detail.text
+        empty = client.get(url, params={**options, "pace_category_none": "1"}, headers={"X-WHAB-Page-Fragment": "1"})
+        assert empty.status_code == 200 and 'data-monthly-filter-none="1"' in empty.text
+        assert empty.text.count('data-pace-value="$0.00"') == 3 * 30
 
 
 def test_daily_geometry_keeps_calendar_width_and_both_sides_of_zero():
