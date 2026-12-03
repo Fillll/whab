@@ -64,7 +64,7 @@
 {% if opts.accounts is defined %}
   <div class="monthly-insight-filters pace-filters" aria-label="Spending filters" role="group">
     {{ monthly_multiselect('Accounts', 'pace_account', opts.accounts, opts.account_ids, 'All accounts', true, opts.account_none, true) }}
-    {{ monthly_multiselect('Categories', 'pace_category', opts.categories, opts.category_ids, 'All categories', true, opts.category_none, true) }}
+    {{ monthly_multiselect('Categories', 'pace_category', opts.categories, opts.category_ids, 'All categories', true, opts.category_none, true, expense_groups) }}
     <button class="button secondary" type="submit" data-pace-apply-filters>Apply filters</button>
     <p class="field-error monthly-insight-filter-limit" data-monthly-filter-limit-error role="alert" hidden>
       Too many choices for one link. Select or exclude fewer accounts or categories.

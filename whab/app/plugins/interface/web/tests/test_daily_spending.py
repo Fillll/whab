@@ -39,3 +39,28 @@ def test_daily_geometry_keeps_calendar_width_and_both_sides_of_zero():
     assert plot["lines"][0]["x"] < 10 and plot["lines"][1]["x"] == 100
     assert len(plot["days"]) == 29
     assert all(0 <= position <= 100 for _, position in plot["ticks"])
+
+
+def test_pace_picker_groups_expense_leaves_and_restores_an_exclusion(store, tmp_path, client_for):
+    def category(name, group, **fields):
+        return store.add_category("personal", {"name": name, "group": group, "target": 0, **fields})
+
+    first = category("Pass / fare", "Food & travel")
+    second = category("Café", "Food & travel")
+    other = category("Café", "Work / trips")
+    category("Salary", "Income only", kind="income")
+    category("Train", "Other currency", currency="EUR")
+    with client_for(store, tmp_path, *load_plugins(("spending-pace",)).descriptors()) as client:
+        report = {"insight_report": "plugin:spending-pace", "pace_category_except": f"category:{second}"}
+        response = client.get("/budgets/home/insights/2026-10/usd", params=report)
+        assert response.status_code == 200
+        picker = response.text.split('data-monthly-filter="pace_category"', 1)[1].split("</fieldset>", 1)[0]
+        assert 'aria-label="Categories in Food &amp; travel"' in picker
+        assert 'aria-label="Categories in Work / trips"' in picker
+        assert 'data-search-label="Food &amp; travel / Pass / fare"' in picker
+        assert 'data-search-label="Work / trips / Café"' in picker
+        assert 'Income only' not in picker and 'Other currency' not in picker
+        assert f'name="pace_category" value="category:{first}" checked' in picker
+        assert f'name="pace_category" value="category:{second}">' in picker
+        assert f'name="pace_category" value="category:{other}" checked' in picker
+        assert 'name="pace_category" value="uncategorized" checked' in picker

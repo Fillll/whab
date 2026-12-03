@@ -741,4 +741,4 @@ category, create/classify and review `--help` work offline.
 
 ## Spending pace
 
-In **Insights → Spending pace**, hover, tap or focus the chart and use the arrow keys to read each line’s cumulative amount on the same day. WHAB 2.93 adds account and expense category selections below the chart. Choose **Apply filters** to update the focus and all comparisons together. See the [Spending pace guide](../../insight/spending-pace/README.md).
+In **Insights → Spending pace**, hover, tap or focus the chart and use the arrow keys to read each line’s cumulative amount on the same day. Use **Accounts** and **Categories** below the chart to filter every comparison. In **Categories**, check or clear a group to change all its categories. Open its arrow to choose individual categories. A dash marks a partly selected group. **Select all** and **Select none** work across the entire list, including **Uncategorized**. Choose **Apply filters** to update the chart. See the [Spending pace guide](../../insight/spending-pace/README.md).

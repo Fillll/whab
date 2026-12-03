@@ -1,8 +1,15 @@
-{% macro monthly_multiselect(label, name, choices, selected, all_label, explicit_empty, none_selected, compact=false) -%}
+{% macro filter_option(name, value, label, checked, search_label='') -%}
+  <label data-monthly-filter-option{% if search_label %} data-search-label="{{ search_label }}"{% endif %}>
+    <input type="checkbox" name="{{ name }}" value="{{ value }}"{% if checked %} checked{% endif %}>
+    <span>{{ label }}</span>
+  </label>
+{%- endmacro %}
+
+{% macro monthly_multiselect(label, name, choices, selected, all_label, explicit_empty, none_selected, compact=false, groups=none) -%}
   {% set implicit_all = explicit_empty and not none_selected and not selected %}
   <fieldset class="monthly-insight-select monthly-insight-multiselect">
     <legend id="{{ name }}-label">{{ label }}</legend>
-    <details name="monthly-spending-picker" data-monthly-filter="{{ name }}" data-all-label="{{ all_label }}"{% if compact %} data-compact-selection{% endif %}{% if explicit_empty %} data-monthly-filter-none="{{ '1' if none_selected else '0' }}"{% endif %}{% if implicit_all %} data-monthly-filter-all{% endif %}>
+    <details name="monthly-spending-picker" data-monthly-filter="{{ name }}" data-all-label="{{ all_label }}"{% if groups is not none %} data-category-tree{% endif %}{% if compact %} data-compact-selection{% endif %}{% if explicit_empty %} data-monthly-filter-none="{{ '1' if none_selected else '0' }}"{% endif %}{% if implicit_all %} data-monthly-filter-all{% endif %}>
       <summary aria-labelledby="{{ name }}-label {{ name }}-value">
         <span id="{{ name }}-value" aria-live="polite" data-monthly-filter-label>{{ 'None selected' if none_selected else (selected|length ~ ' selected') if selected else all_label }}</span>
         {{ icon('chevron-down', 12) }}
@@ -18,18 +25,38 @@
           {% if explicit_empty %}
           <div class="monthly-insight-filter-actions">
             <button class="text-link" type="button" aria-label="Select all {{ label|lower }}" data-monthly-filter-select-all{% if not choices %} disabled{% endif %}>Select all</button>
-            <button class="text-link" type="button" aria-label="Deselect all {{ label|lower }}" data-monthly-filter-deselect-all{% if not choices %} disabled{% endif %}>Deselect all</button>
+            <button class="text-link" type="button" aria-label="{{ 'Select none of the' if compact else 'Deselect all' }} {{ label|lower }}" data-monthly-filter-deselect-all{% if not choices %} disabled{% endif %}>{{ 'Select none' if compact else 'Deselect all' }}</button>
           </div>
           {% else %}
           <button class="text-link" type="button" aria-label="Use all {{ label|lower }}" data-monthly-filter-clear>Use all</button>
           {% endif %}
         </div>
         <div class="monthly-insight-filter-options">
-          {% for choice in choices %}
-          <label data-monthly-filter-option>
-            <input type="checkbox" name="{{ name }}" value="{{ choice.id }}"{% if choice.id in selected or (compact and implicit_all) %} checked{% endif %}>
-            <span>{{ choice.label }}</span>
-          </label>
+          {% if groups is not none %}
+          {% for group in groups|sort(attribute='name') %}
+          {% set group_key = name ~ '-group-' ~ loop.index %}
+          <div class="pace-category-group" role="group" aria-labelledby="{{ group_key }}-label" data-pace-category-group>
+            <div class="pace-category-heading">
+              <label>
+                <input type="checkbox" data-pace-group-check aria-describedby="{{ group_key }}-count" hidden>
+                <span id="{{ group_key }}-label">{{ group.name }}</span>
+              </label>
+              <span class="subtle-label" id="{{ group_key }}-count" data-pace-group-count></span>
+              <button class="icon-button" type="button" data-pace-group-disclosure aria-label="Categories in {{ group.name }}"
+                      aria-expanded="true" aria-controls="{{ group_key }}-children" hidden>{{ icon('chevron-down', 14) }}</button>
+            </div>
+            <div id="{{ group_key }}-children" class="pace-category-children" data-pace-group-children>
+            {% for row in group.rows|sort(attribute='category.name') %}
+              {% set child = row.category %}
+              {% set value = 'category:' ~ child.id %}
+              {{ filter_option(name, value, child.name, value in selected or implicit_all, group.name ~ ' / ' ~ child.name) }}
+            {% endfor %}
+            </div>
+          </div>
+          {% endfor %}
+          {% endif %}
+          {% for choice in choices if groups is none or not choice.group_id %}
+            {{ filter_option(name, choice.id, choice.label, choice.id in selected or (compact and implicit_all)) }}
           {% endfor %}
           <p class="empty-inline" data-monthly-filter-empty{% if choices %} hidden{% endif %}>No options available.</p>
         </div>

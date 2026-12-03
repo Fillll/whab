@@ -141,6 +141,46 @@ function initContributorPreview(plot, categoryLabels) {
   });
 }
 
+function initCategoryGroup(group) {
+  const check = group.querySelector('[data-pace-group-check]');
+  const count = group.querySelector('[data-pace-group-count]');
+  const disclosure = group.querySelector('[data-pace-group-disclosure]');
+  const children = group.querySelector('[data-pace-group-children]');
+  const options = [...children.querySelectorAll('[data-monthly-filter-option]')];
+  const inputs = options.map(option => option.querySelector('input'));
+
+  function sync() {
+    const selected = inputs.filter(input => input.checked).length;
+    check.checked = selected === inputs.length;
+    check.indeterminate = selected > 0 && selected < inputs.length;
+    count.textContent = `${selected}/${inputs.length}`;
+  }
+  function showChildren(open) {
+    children.hidden = !open;
+    disclosure.setAttribute('aria-expanded', String(open));
+  }
+
+  sync();
+  let expanded = check.indeterminate;
+  showChildren(expanded);
+  check.hidden = false;
+  disclosure.hidden = false;
+  disclosure.addEventListener('click', () => {
+    expanded = children.hidden;
+    showChildren(expanded);
+  });
+  check.addEventListener('change', () => {
+    inputs.forEach(input => { input.checked = check.checked; });
+  });
+  return {
+    sync,
+    filter(query) {
+      group.hidden = options.every(option => option.hidden);
+      showChildren(Boolean(query) || expanded);
+    },
+  };
+}
+
 function initMonthlyFilter(picker) {
   const summary = picker.querySelector('summary');
   const label = picker.querySelector('[data-monthly-filter-label]');
@@ -149,6 +189,8 @@ function initMonthlyFilter(picker) {
   const empty = picker.querySelector('[data-monthly-filter-empty]');
   const options = [...picker.querySelectorAll('[data-monthly-filter-option]')];
   const checkboxes = options.map(option => option.querySelector('input'));
+  const groups = picker.dataset.categoryTree === undefined ? []
+    : Array.from(picker.querySelectorAll('[data-pace-category-group]'), initCategoryGroup);
   const initialNone = picker.dataset.monthlyFilterNone;
   const explicitEmpty = initialNone !== undefined;
   const name = picker.dataset.monthlyFilter;
@@ -158,15 +200,17 @@ function initMonthlyFilter(picker) {
   let keepGroupScope = explicitEmpty && name === 'insight_category_group'
     && checkboxes.length > 0 && selectedCount() === checkboxes.length;
   const searchKey = text => text.toLocaleLowerCase().normalize('NFKD').replace(/\p{Mark}/gu, '');
-  const names = options.map(option => searchKey(option.textContent));
+  const names = options.map(option => searchKey(option.dataset?.searchLabel ?? option.textContent));
 
   function filter() {
     const query = searchKey(search.value.trim());
     options.forEach((option, index) => { option.hidden = !names[index].includes(query); });
+    groups.forEach(group => group.filter(query));
     empty.hidden = options.some(option => !option.hidden);
     empty.textContent = query ? 'No matching options.' : 'No options available.';
   }
   function updateLabel() {
+    groups.forEach(group => group.sync());
     const count = selectedCount();
     if (explicitEmpty && noneSelected(count)) label.textContent = 'None selected';
     else if (!count || (explicitEmpty && !keepGroupScope && count === checkboxes.length)) label.textContent = picker.dataset.allLabel;
