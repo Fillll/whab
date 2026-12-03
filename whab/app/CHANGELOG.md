@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.92.0 — 2026-12-02
+
+PR: [#233](https://github.com/Fillll/whab/pull/233)
+
+- Add a read-only daily spending projection and version 4 Insights worker contract for day-aligned comparisons within a budget and currency.
+
 ## 2.91.0 — 2026-11-21
 
 PR: [#227](https://github.com/Fillll/whab/pull/227)

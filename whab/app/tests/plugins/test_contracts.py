@@ -129,7 +129,7 @@ def test_explicit_contract_preserves_lifecycle_and_authority():
 ])
 def test_host_consumed_contracts_cannot_override_the_hosts_supported_version(name):
     composition = "singleton" if name == "ledger.mutate" else "additive"
-    unsupported = 4 if name == "reporting.insights" else 2
+    unsupported = 5 if name == "reporting.insights" else 2
     descriptor = plugin("future", provides=(Capability(name, unsupported, composition),))
     with pytest.raises(CapabilityError, match="supports version") as raised:
         resolve_plugins((descriptor,))

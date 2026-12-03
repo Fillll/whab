@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.74.0 — 2026-12-02
+
+PR: [#233](https://github.com/Fillll/whab/pull/233)
+
+- Preview Spending pace in the Insights gallery and compare cumulative curves, same-day totals and a daily table with amount privacy support.
+
 ## 1.73.0 — 2026-11-28
 
 PR: [#232](https://github.com/Fillll/whab/pull/232)

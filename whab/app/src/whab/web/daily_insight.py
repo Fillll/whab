@@ -58,11 +58,16 @@ def daily_insight_snapshot(snapshot, query, service):
             label = f"Average of {len(months)} selected months"
         else:
             label = f"{len(months)}-month average · {_label(months[0])} – {_label(months[-1])}"
+    except ValueError as error:
+        options["error"] = str(error)
+        return snapshot, options
+
+    try:
         rows = service.insight_daily_spending(snapshot.workspace, (focus, *months), snapshot.currency, observed)
         daily = DailySpendingComparison(rows[focus], tuple(rows[month] for month in months), label, individual=options["mode"] == "months")
         return replace(snapshot, daily_spending=daily), options
     except InsightRangeTooLarge as error:
         options["error"] = str(error)
-    except ValueError as error:
-        options["error"] = str(error)
+    except ValueError:
+        options["error"] = "Could not read this spending comparison. Refresh Insights or choose fewer months."
     return snapshot, options

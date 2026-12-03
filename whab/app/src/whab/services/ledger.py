@@ -1137,6 +1137,8 @@ class LedgerService:
             return {"start_date": first + "-01", "end_date": f"{last}-{monthrange(year, number)[1]:02d}"}
 
         bounds = dates(start_month, end_month)
+        if through_date:
+            bounds["end_date"] = min(bounds["end_date"], through_date)
         totals = {month: defaultdict(int) for month in months}
         contributors = {month: defaultdict(list) for month in months}
         days = {}
