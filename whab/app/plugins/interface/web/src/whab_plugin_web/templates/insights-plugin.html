@@ -12,43 +12,7 @@
     </select>
   </label>
 {%- endmacro %}
-{% macro monthly_multiselect(label, name, choices, selected, all_label, explicit_empty, none_selected) -%}
-  {% set implicit_all = explicit_empty and not none_selected and not selected %}
-  <fieldset class="monthly-insight-select monthly-insight-multiselect">
-    <legend id="{{ name }}-label">{{ label }}</legend>
-    <details name="monthly-spending-picker" data-monthly-filter="{{ name }}" data-all-label="{{ all_label }}"{% if explicit_empty %} data-monthly-filter-none="{{ '1' if none_selected else '0' }}"{% endif %}{% if implicit_all %} data-monthly-filter-all{% endif %}>
-      <summary aria-labelledby="{{ name }}-label {{ name }}-value">
-        <span id="{{ name }}-value" aria-live="polite" data-monthly-filter-label>{{ 'None selected' if none_selected else (selected|length ~ ' selected') if selected else all_label }}</span>
-        {{ icon('chevron-down', 12) }}
-      </summary>
-      <div class="monthly-insight-filter-panel" data-monthly-filter-panel>
-        {% if explicit_empty and none_selected %}
-        <noscript><label><input type="checkbox" name="{{ name }}_none" value="1" checked> Match none</label></noscript>
-        {% endif %}
-        <div class="monthly-insight-filter-tools" data-monthly-filter-tools hidden>
-          <input type="search" aria-label="Search {{ label|lower }}" placeholder="Search" autocomplete="off" data-monthly-filter-search>
-          {% if explicit_empty %}
-          <div class="monthly-insight-filter-actions">
-            <button class="text-link" type="button" aria-label="Select all {{ label|lower }}" data-monthly-filter-select-all{% if not choices %} disabled{% endif %}>Select all</button>
-            <button class="text-link" type="button" aria-label="Deselect all {{ label|lower }}" data-monthly-filter-deselect-all{% if not choices %} disabled{% endif %}>Deselect all</button>
-          </div>
-          {% else %}
-          <button class="text-link" type="button" aria-label="Use all {{ label|lower }}" data-monthly-filter-clear>Use all</button>
-          {% endif %}
-        </div>
-        <div class="monthly-insight-filter-options">
-          {% for choice in choices %}
-          <label data-monthly-filter-option>
-            <input type="checkbox" name="{{ name }}" value="{{ choice.id }}"{% if choice.id in selected %} checked{% endif %}>
-            <span>{{ choice.label }}</span>
-          </label>
-          {% endfor %}
-          <p class="empty-inline" data-monthly-filter-empty{% if choices %} hidden{% endif %}>No options available.</p>
-        </div>
-      </div>
-    </details>
-  </fieldset>
-{%- endmacro %}
+{% from 'insight-filter.html' import monthly_multiselect with context %}
 {% if selection.visual %}
 <section class="monthly-insights" data-monthly-chart aria-labelledby="insight-report-title">
   {% if insight_options %}

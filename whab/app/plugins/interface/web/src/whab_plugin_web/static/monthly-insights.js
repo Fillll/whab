@@ -215,6 +215,11 @@ function initMonthlyFilter(picker) {
     });
     return;
   }
+  // Safari does not focus buttons on a pointer click. Keep focus inside until
+  // the click updates the checkboxes, including when the search box has focus.
+  for (const button of picker.querySelectorAll('[data-monthly-filter-select-all], [data-monthly-filter-deselect-all]')) {
+    button.addEventListener('mousedown', event => event.preventDefault());
+  }
   picker.querySelector('[data-monthly-filter-select-all]').addEventListener('click', () => selectEvery(true));
   picker.querySelector('[data-monthly-filter-deselect-all]').addEventListener('click', () => selectEvery(false));
   if (picker.dataset.monthlyFilterAll !== undefined) selectEvery(true);
@@ -226,19 +231,26 @@ function initMonthlyFilter(picker) {
     filters.delete(noneName);
     if (noneSelected(count)) filters.set(noneName, '1');
     else if (!keepGroupScope && count === checkboxes.length) filters.delete(name);
+    else if (picker.dataset.compactSelection !== undefined && count > checkboxes.length / 2) {
+      filters.delete(name);
+      for (const input of checkboxes) {
+        if (!input.checked) filters.append(name + '_except', input.value);
+      }
+    }
   };
 }
 
 export function initMonthlyInsights({root, navigate}) {
   dismissPreview?.();
   const report = root.querySelector('[data-monthly-chart]');
-  if (!report) return;
-  const form = report.querySelector('[data-monthly-insight-filters]');
+  const form = report ? report.querySelector('[data-monthly-insight-filters]')
+    : root.querySelector('[data-pace-controls][data-monthly-filter-max-fields]');
   if (form) {
     const maxFields = Number(form.dataset?.monthlyFilterMaxFields);
     const limitError = maxFields && form.querySelector('[data-monthly-filter-limit-error]');
-    const writeSelections = Array.from(report.querySelectorAll('[data-monthly-filter]'), initMonthlyFilter).filter(Boolean);
+    const writeSelections = Array.from((report || form).querySelectorAll('[data-monthly-filter]'), initMonthlyFilter).filter(Boolean);
     form.addEventListener('submit', async event => {
+      if (event.defaultPrevented) return;
       event.preventDefault();
       const filters = new URLSearchParams(new FormData(form));
       for (const writeSelection of writeSelections) writeSelection(filters);
@@ -248,9 +260,12 @@ export function initMonthlyInsights({root, navigate}) {
       }
       const url = new URL(form.action);
       url.search = filters;
-      if (!(await navigate(url))) location.assign(url);
+      const focus = report ? undefined : event.submitter?.matches('[data-pace-apply-filters]')
+        ? '[data-pace-apply-filters]' : '[data-pace-apply]';
+      if (!(await navigate(url, focus))) location.assign(url);
     });
   }
+  if (!report) return;
 
   const categoryLabels = new Map(Array.from(
     report.querySelectorAll('[data-monthly-filter="insight_category"] [data-monthly-filter-option]'),

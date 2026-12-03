@@ -622,9 +622,8 @@ for (const dialog of document.querySelectorAll('[data-settings-page][data-plugin
 const pageControls = new WeakSet();
 function initPageControls(root = document) {
   initPaceControls(root);
-  initMonthlyInsights({root, navigate: url => accountNavigation.navigate(url, {
-    focus: '[data-monthly-insight-filters] button[type="submit"]',
-  })});
+  initMonthlyInsights({root, navigate: (url, focus = '[data-monthly-insight-filters] button[type="submit"]') =>
+    accountNavigation.navigate(url, {focus})});
   currentAccounts = initAccountList({root, api, updateFields: updateAccountFields, onDraft: () => accountNavigation.cancelPending()});
   monthRange = initMonthRange({root, async navigate(url, cancel, handle) {
     const handled = await accountNavigation.navigate(url, {onCancel: cancel, focus: `[data-range-handle="${handle}"]`});

@@ -5544,8 +5544,19 @@ html[data-amounts='hidden'] [data-money-display] { display: none !important; }
 .pace-totals dt { color: var(--muted); font-size: .875rem; }
 .pace-totals dd { margin: .1rem 0 0; font-variant-numeric: tabular-nums; font-size: 1.45rem; font-weight: 650; }
 .pace-totals .pace-difference { color: var(--muted); font-size: .8rem; font-weight: 500; }
-.pace-chart { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 0 .7rem; padding: .5rem 0; }
+.pace-chart { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 0 .7rem; padding: .5rem 0; }
 .pace-plot { position: relative; height: clamp(12rem, 29vw, 21rem); }
+.pace-plot[role="slider"] { cursor: crosshair; touch-action: pan-y; }
+.pace-plot:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 3px; }
+.pace-guide { position: absolute; inset-block: 0; border-inline-start: 1px dashed var(--muted); pointer-events: none; }
+.pace-tooltip { position: absolute; z-index: 1; top: .8rem; max-width: 100%; padding: .65rem .8rem;
+  border: 1px solid var(--line); border-radius: .5rem; background: var(--surface); color: var(--ink);
+  box-shadow: 0 .2rem .8rem #0002; font-size: .8rem; pointer-events: none; }
+.pace-tooltip dl { display: grid; gap: .3rem; margin: .35rem 0 0; }
+.pace-tooltip dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: .8rem; }
+.pace-tooltip dt { border-inline-start: 3px solid var(--pace-color); padding-inline-start: .45rem; overflow-wrap: anywhere; }
+.pace-tooltip dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 650; }
+.pace-filters { margin-block: 1.25rem; }
 .pace-plot svg { overflow: visible; width: 100%; height: 100%; }
 .pace-grid { stroke: var(--line); stroke-dasharray: 3 5; vector-effect: non-scaling-stroke; }
 .pace-grid.is-zero { stroke: var(--muted); stroke-dasharray: none; }

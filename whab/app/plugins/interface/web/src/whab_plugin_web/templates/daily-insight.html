@@ -1,8 +1,10 @@
+{% from 'insight-filter.html' import monthly_multiselect with context %}
 {% set opts = daily_insight_options %}
 {% set entries = selection.result.insights if selection.result else [] %}
 {% set daily = entries|selectattr('daily_chart')|map(attribute='daily_chart')|first|default(none) %}
 <form id="pace-month-entry" hidden></form>
-<form class="pace-controls" data-pace-controls action="{{ request.url.path }}" method="get">
+<form data-pace-controls action="{{ request.url.path }}" method="get"{% if opts.accounts is defined %} data-monthly-filter-max-fields="{{ opts.max_fields }}"{% endif %}>
+  <div class="pace-controls">
   <input type="hidden" name="insight_report" value="{{ selection.report }}">
   <label>Focus month <input type="month" name="pace_focus" min="1900-01" max="{{ opts.latest }}" value="{{ opts.focus }}" required></label>
   <label>Compare with
@@ -25,8 +27,8 @@
       <ul data-pace-chips aria-label="Selected comparison months"></ul>
     </div>
   </div>
-  <button class="button secondary" type="submit">Apply</button>
-</form>
+  <button class="button secondary" type="submit" data-pace-apply>Apply</button>
+  </div>
 {% if opts.error or (selection.result and selection.result.error) %}
   <p class="field-error" role="status">{{ opts.error or selection.result.error }}</p>
 {% elif daily %}
@@ -51,11 +53,22 @@
         <table><thead><tr><th scope="col">Day</th><th scope="col">{{ month_label(daily.month) }}</th>
           {% for ref in daily.comparisons %}<th scope="col">{{ ref.label }}</th>{% endfor %}</tr></thead>
         <tbody>{% for day in plot.days %}<tr><th scope="row">{{ day }}</th>
-          <td>{{ currency_money(daily.focus[day-1], daily.currency) if day <= daily.focus|length else '—' }}</td>
-          {% for ref in daily.comparisons %}<td>{{ currency_money(ref['values'][day-1], daily.currency) if day <= ref['values']|length else '—' }}</td>{% endfor %}
+          <td{% if day <= daily.focus|length %} data-pace-value="{{ exact_money(daily.focus[day-1], daily.currency) }}"{% endif %}>{{ currency_money(daily.focus[day-1], daily.currency) if day <= daily.focus|length else '—' }}</td>
+          {% for ref in daily.comparisons %}<td{% if day <= ref['values']|length %} data-pace-value="{{ exact_money(ref['values'][day-1], daily.currency) }}"{% endif %}>{{ currency_money(ref['values'][day-1], daily.currency) if day <= ref['values']|length else '—' }}</td>{% endfor %}
         </tr>{% endfor %}</tbody></table>
       </div>
     </details>
     <p class="subtle-label">Posted on-budget spending, net of refunds. Completed shorter months carry their final total forward.</p>
   </section>
 {% endif %}
+{% if opts.accounts is defined %}
+  <div class="monthly-insight-filters pace-filters" aria-label="Spending filters" role="group">
+    {{ monthly_multiselect('Accounts', 'pace_account', opts.accounts, opts.account_ids, 'All accounts', true, opts.account_none, true) }}
+    {{ monthly_multiselect('Categories', 'pace_category', opts.categories, opts.category_ids, 'All categories', true, opts.category_none, true) }}
+    <button class="button secondary" type="submit" data-pace-apply-filters>Apply filters</button>
+    <p class="field-error monthly-insight-filter-limit" data-monthly-filter-limit-error role="alert" hidden>
+      Too many choices for one link. Select or exclude fewer accounts or categories.
+    </p>
+  </div>
+{% endif %}
+</form>

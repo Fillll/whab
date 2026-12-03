@@ -17,6 +17,7 @@ from whab.plugins import (
     currency_code,
     currency_minor_units,
     format_date,
+    format_money,
     is_liability,
     is_on_budget,
 )
@@ -375,6 +376,7 @@ def build_context(data, status, items, *, workspace, page, month, selected=None)
             "unavailable": "Balance unavailable",
         },
         "currency_money": display_money,
+        "exact_money": format_money,
         "budget_month_count": budget_month_count,
         "money": lambda value: display_money(value, currency),
         "sidebar_money": lambda value: sidebar_money(value, currency),

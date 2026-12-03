@@ -1071,7 +1071,8 @@ class LedgerService:
                                          category_ids=category_ids, group_ids=group_ids, include_contributors=include_contributors)
         return rows
 
-    def insight_daily_spending(self, workspace, months, currency, through_date):
+    def insight_daily_spending(self, workspace, months, currency, through_date, *, account_ids=(), category_ids=(),
+                              excluded_account_ids=(), excluded_category_ids=(), match_none=False):
         """Read only the requested months under one lock and one shared register limit."""
         from whab.plugins.sdk import MAX_INSIGHT_MONTHS, _insight_month
 
@@ -1092,13 +1093,17 @@ class LedgerService:
         result = {}
         with self._lock:
             for window in windows:
-                rows, remaining = self._insight_spending(workspace, window[0], window[-1], currency,
-                                                         through_date=through_date, remaining=remaining)
+                rows, remaining = self._insight_spending(
+                    workspace, window[0], window[-1], currency, account_ids=account_ids, category_ids=category_ids,
+                    excluded_account_ids=excluded_account_ids, excluded_category_ids=excluded_category_ids,
+                    through_date=through_date, remaining=remaining, match_none=match_none,
+                )
                 result.update((row.month, row) for row in rows)
         return result
 
     def _insight_spending(self, workspace, start_month, end_month, currency, *, account_ids=(), category_ids=(),
-                          group_ids=(), include_contributors=False, through_date=None, remaining=30_000):
+                          group_ids=(), include_contributors=False, through_date=None, remaining=30_000,
+                          excluded_account_ids=(), excluded_category_ids=(), match_none=False):
         from whab.domain.accounts import is_on_budget
         from whab.domain.budget import posted_expense_amount
         from whab.domain.categories import category_group_id
@@ -1127,6 +1132,8 @@ class LedgerService:
         account_ids = selection(account_ids) or None
         selected_accounts = set(account_ids or ())
         category_ids = set(selection(category_ids, allow_uncategorized=True))
+        excluded_accounts = set(selection(excluded_account_ids))
+        excluded_categories = set(selection(excluded_category_ids, allow_uncategorized=True))
         group_ids = set(selection(group_ids))
         months = tuple(month for offset in range(MAX_INSIGHT_MONTHS)
                        if (month := shift_month(start_month, offset)) <= end_month)
@@ -1146,6 +1153,8 @@ class LedgerService:
             for month in months:
                 last_day = int(through_date[8:]) if month == through_date[:7] else monthrange(int(month[:4]), int(month[5:]))[1]
                 days[month] = [0] * last_day
+            if match_none:
+                return tuple(DailySpendingMonth(month, tuple(values)) for month, values in days.items()), remaining
         seen_ids = set()
 
         def collect(data):
@@ -1154,12 +1163,11 @@ class LedgerService:
             if remaining < 0:
                 raise InsightRangeTooLarge("More than 30,000 transactions in this range. Choose fewer months.")
             eligible = {row["id"] for row in data["accounts"] if is_on_budget(row)}
-            if not selected_accounts <= eligible:
+            if not (selected_accounts | excluded_accounts) <= eligible:
                 raise StoreError("A spending account is unavailable for this budget and currency.")
-            if selected_accounts:
-                eligible = selected_accounts
+            eligible = (selected_accounts or eligible) - excluded_accounts
             kinds = {row["id"]: row.get("kind", "expense") for row in data["categories"]}
-            if any(identifier is not None and kinds.get(identifier) != "expense" for identifier in category_ids):
+            if any(identifier is not None and kinds.get(identifier) != "expense" for identifier in category_ids | excluded_categories):
                 raise StoreError("A spending category is unavailable for this budget and currency.")
             group_by_category = {}
             if group_ids:
@@ -1177,7 +1185,7 @@ class LedgerService:
                 if row["accountId"] not in eligible:
                     continue
                 identifier = row["categoryId"]
-                if (category_ids and identifier not in category_ids
+                if (identifier in excluded_categories or category_ids and identifier not in category_ids
                         or group_ids and group_by_category.get(identifier) not in group_ids):
                     continue
                 amount = posted_expense_amount(row, kinds.get(identifier, "expense"))

@@ -21,15 +21,23 @@ _FILTERS = (
 def insight_selections(query):
     """Keep exact selections once and preserve explicit-empty flags for validation."""
     if len(query.multi_items()) > MAX_UI_QUERY_FIELDS:
+        if any(key.startswith("pace_") for key in query):
+            raise StoreError("Too many choices in this Spending pace link. Reduce the number of filters.")
         raise StoreError("Too many choices in this Monthly spending link. Reduce the selected accounts, groups or categories.")
     selections = {}
     for parameter, _, _, _ in _FILTERS:
         selections[parameter] = list(dict.fromkeys(value for value in query.getlist(parameter) if value))
         selections[parameter + "_none"] = query.getlist(parameter + "_none")
+    # Keep repeated Spending pace filters intact in the canonical URL and browser history.
+    for name in ("pace_account", "pace_category"):
+        for suffix in ("", "_except", "_none", "_set"):
+            key = name + suffix
+            if key in query:
+                selections[key] = query.getlist(key)
     return selections
 
 
-def _choices(snapshot):
+def spending_filter_choices(snapshot):
     def by_label(row):
         return row["label"].casefold(), row["id"]
 
@@ -53,7 +61,7 @@ def _choices(snapshot):
 def visual_insight_snapshot(snapshot, query, service, *, include_contributors=False):
     default_start = max("1900-01", shift_month(snapshot.month, -5))
     options = {"start_month": default_start, "end_month": snapshot.month, "group_by": "group",
-               "max_fields": MAX_UI_QUERY_FIELDS, "explicit_empty_supported": True, **_choices(snapshot)}
+               "max_fields": MAX_UI_QUERY_FIELDS, "explicit_empty_supported": True, **spending_filter_choices(snapshot)}
     start = query.get("insight_from", default_start)
     end = query.get("insight_to", snapshot.month)
     group = query.get("insight_group", "group")
