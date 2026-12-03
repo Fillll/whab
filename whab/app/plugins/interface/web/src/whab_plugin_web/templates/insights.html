@@ -11,7 +11,7 @@
   <div class="insight-page-heading">
     <h1 id="insight-report-title">{{ title }}</h1>
     <div class="insight-page-period">
-      {% if selection.visual and insight_options %}
+      {% if selection.visual and (insight_options or daily_insight_options) %}
         <span class="subtle-label">{{ currency }}</span>
       {% else %}
         <span class="subtle-label">{{ month_label(month) }} · {{ currency }}</span>
@@ -23,7 +23,11 @@
   {% if selection.report == 'gallery' %}
     {% include 'insights-gallery.html' %}
   {% elif descriptor %}
-    {% include 'insights-plugin.html' %}
+    {% if descriptor.capabilities|selectattr('name', 'equalto', 'reporting.insights')|selectattr('version', 'equalto', 4)|list %}
+      {% include 'daily-insight.html' %}
+    {% else %}
+      {% include 'insights-plugin.html' %}
+    {% endif %}
   {% elif selection.report in builtins %}
     {% include 'insights-builtins.html' %}
   {% else %}

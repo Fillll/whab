@@ -75,6 +75,10 @@ lazy from .sdk import (
     ChartSeries,
     ClassifiedReview,
     CommitEvidence,
+    DailyComparisonChart,
+    DailyComparisonLine,
+    DailySpendingComparison,
+    DailySpendingMonth,
     ExportCell,
     ExportHook,
     ExportTable,
@@ -135,6 +139,7 @@ lazy from .sdk import (
 )
 
 __all__ = [
+    "DailyComparisonChart", "DailyComparisonLine", "DailySpendingComparison", "DailySpendingMonth",
     "replay_portable_entries",
     "AtomicBulkEdits", "validate_bulk_edits", "AtomicTransactionChanges", "validate_transaction_changes",
     "BankAdapter",

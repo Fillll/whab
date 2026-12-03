@@ -1,0 +1,315 @@
+{
+  "schema_version": 1,
+  "plugin_id": "spending-pace",
+  "summary": "Compare cumulative daily on-budget spending across calendar months.",
+  "delegates": [
+    "core"
+  ],
+  "operations": [
+    {
+      "name": "insights",
+      "kind": "sdk",
+      "summary": "Compare cumulative spending day by day using a focus month and individual or equal-weight reference months.",
+      "input": {
+        "type": "object",
+        "required": [
+          "snapshot"
+        ],
+        "properties": {
+          "snapshot": {
+            "type": "object",
+            "required": [
+              "workspace",
+              "month",
+              "currency",
+              "accounts",
+              "categories",
+              "transactions"
+            ],
+            "properties": {
+              "workspace": {
+                "enum": [
+                  "demo",
+                  "personal"
+                ],
+                "description": "One named budget workspace."
+              },
+              "month": {
+                "$ref": "#/$defs/month",
+                "description": "Calendar month in YYYY-MM format."
+              },
+              "currency": {
+                "$ref": "#/$defs/currency",
+                "description": "Currency of every amount in this snapshot."
+              },
+              "accounts": {
+                "type": "array",
+                "description": "Host snapshot accounts, unused by this report."
+              },
+              "categories": {
+                "type": "array",
+                "description": "Host snapshot categories, unused by this report."
+              },
+              "transactions": {
+                "type": "array",
+                "description": "Focus-page transactions, unused by this report."
+              },
+              "daily_spending": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "focus",
+                      "references",
+                      "label",
+                      "individual"
+                    ],
+                    "properties": {
+                      "focus": {
+                        "type": "object",
+                        "required": [
+                          "month",
+                          "values"
+                        ],
+                        "properties": {
+                          "month": {
+                            "$ref": "#/$defs/month",
+                            "description": "Calendar month in YYYY-MM format."
+                          },
+                          "values": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 31,
+                            "items": {
+                              "type": "integer"
+                            },
+                            "description": "Signed amounts in exact currency minor units, starting on day one."
+                          }
+                        },
+                        "description": "Focus month's day-by-day amounts."
+                      },
+                      "references": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 24,
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "month",
+                            "values"
+                          ],
+                          "properties": {
+                            "month": {
+                              "$ref": "#/$defs/month",
+                              "description": "Calendar month in YYYY-MM format."
+                            },
+                            "values": {
+                              "type": "array",
+                              "minItems": 1,
+                              "maxItems": 31,
+                              "items": {
+                                "type": "integer"
+                              },
+                              "description": "Signed amounts in exact currency minor units, starting on day one."
+                            }
+                          }
+                        },
+                        "description": "Distinct comparison months with exact signed daily activity."
+                      },
+                      "label": {
+                        "type": "string",
+                        "description": "Human-readable comparison period."
+                      },
+                      "individual": {
+                        "type": "boolean",
+                        "description": "Produce a separate comparison line for each selected month."
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Optional scoped input for this comparison."
+              }
+            },
+            "description": "Host-scoped read-only reporting snapshot."
+          }
+        },
+        "description": "A read-only daily comparison supplied by the host.",
+        "$defs": {
+          "month": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          }
+        }
+      },
+      "output": {
+        "type": "array",
+        "maxItems": 1,
+        "items": {
+          "type": "object",
+          "required": [
+            "title",
+            "value",
+            "detail",
+            "daily_chart"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "Report heading."
+            },
+            "value": {
+              "type": "string",
+              "description": "Empty for visual-only reports."
+            },
+            "detail": {
+              "type": "string",
+              "description": "Optional plain-text detail."
+            },
+            "daily_chart": {
+              "type": "object",
+              "required": [
+                "currency",
+                "month",
+                "focus",
+                "comparisons"
+              ],
+              "properties": {
+                "currency": {
+                  "$ref": "#/$defs/currency",
+                  "description": "Currency of every amount in this snapshot."
+                },
+                "month": {
+                  "$ref": "#/$defs/month",
+                  "description": "Calendar month in YYYY-MM format."
+                },
+                "focus": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 31,
+                  "items": {
+                    "type": "integer"
+                  },
+                  "description": "Signed amounts in exact currency minor units, starting on day one."
+                },
+                "comparisons": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 6,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "label",
+                      "values"
+                    ],
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "description": "Human-readable comparison period."
+                      },
+                      "values": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 31,
+                        "items": {
+                          "type": "integer"
+                        },
+                        "description": "Signed amounts in exact currency minor units, starting on day one."
+                      }
+                    }
+                  },
+                  "description": "Cumulative minor-unit lines for selected months or their equal-weight average."
+                }
+              },
+              "description": "Typed cumulative chart with one focus line and up to six comparison lines."
+            }
+          }
+        },
+        "description": "A typed cumulative spending chart, or an empty list during lifecycle probes.",
+        "$defs": {
+          "month": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          }
+        }
+      },
+      "examples": [
+        {
+          "input": {
+            "snapshot": {
+              "workspace": "demo",
+              "month": "2026-03",
+              "accounts": [],
+              "categories": [],
+              "transactions": [],
+              "currency": "USD",
+              "daily_spending": {
+                "focus": {
+                  "month": "2026-03",
+                  "values": [
+                    1200,
+                    -200
+                  ]
+                },
+                "references": [
+                  {
+                    "month": "2026-02",
+                    "values": [
+                      700,
+                      400
+                    ]
+                  }
+                ],
+                "label": "February 2026",
+                "individual": false
+              }
+            }
+          },
+          "output": [
+            {
+              "title": "Spending pace",
+              "value": "",
+              "detail": "",
+              "daily_chart": {
+                "currency": "USD",
+                "month": "2026-03",
+                "focus": [
+                  1200,
+                  1000
+                ],
+                "comparisons": [
+                  {
+                    "label": "February 2026",
+                    "values": [
+                      700,
+                      1100
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "side_effects": "Read-only. Computes cumulative amounts in memory.",
+      "permissions": "Enabled budget-scoped reporting.insights version 4 callback.",
+      "scope": "One workspace and currency. Supports up to six separate reference lines or up to 24 completed months for an average.",
+      "errors": [
+        "Unobserved focus months, invalid dates and oversized ranges are rejected.",
+        "Over 30,000 register rows require a narrower comparison."
+      ],
+      "retry": "Read again with valid months. Reloading the same selection performs no writes.",
+      "availability": "WHAB 2.92 or later, the Spending pace plugin enabled and Web 1.74 or later for visual presentation."
+    }
+  ]
+}

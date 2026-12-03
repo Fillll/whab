@@ -5521,3 +5521,56 @@ input[data-money-idle], [data-money-display][hidden],
 html[data-amounts='hidden'] [data-money-display] { display: none !important; }
 .amount-privacy-reveal:hover, .amount-privacy-reveal:focus-visible { border-color: var(--line-strong, var(--line)); color: var(--ink); }
 .amount-privacy-toggle[hidden], .amount-privacy-mask[hidden] { display: none !important; }
+
+/* Cumulative day-by-day comparison in Insights */
+.pace-controls { display: flex; flex-wrap: wrap; align-items: end; gap: .7rem 1rem; margin-block: 1.5rem; }
+.pace-controls label { display: grid; gap: .35rem; color: var(--muted); font-size: .85rem; font-weight: 600; }
+.pace-controls :is(select, input) { width: 100%; min-width: 0; }
+.pace-controls .pace-option { display: none; }
+.pace-controls:has([value="month"]:checked) .pace-single,
+.pace-controls:has([value="range"]:checked) :is(.pace-from,.pace-to),
+.pace-controls:has(:is([value="months"],[value="selected"]):checked) .pace-selected { display: grid; }
+.pace-report { border: 1px solid var(--line); border-radius: .75rem; padding: clamp(1rem, 3vw, 2rem); background: var(--surface); }
+.pace-report h2 { margin: 0 0 1rem; font-size: 1rem; }
+.pace-totals { display: flex; flex-wrap: wrap; gap: 1rem 2rem; margin: 0 0 2rem; }
+.pace-focus { --pace-color: var(--success); }
+.pace-ref-1 { --pace-color: var(--muted); }
+.pace-ref-2 { --pace-color: #5887c0; }
+.pace-ref-3 { --pace-color: #ad6c9f; }
+.pace-ref-4 { --pace-color: #af792d; }
+.pace-ref-5 { --pace-color: #288e96; }
+.pace-ref-6 { --pace-color: #8a72bb; }
+.pace-totals > div { border-inline-start: 3px solid var(--pace-color); padding-inline-start: .7rem; }
+.pace-totals dt { color: var(--muted); font-size: .875rem; }
+.pace-totals dd { margin: .1rem 0 0; font-variant-numeric: tabular-nums; font-size: 1.45rem; font-weight: 650; }
+.pace-totals .pace-difference { color: var(--muted); font-size: .8rem; font-weight: 500; }
+.pace-chart { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 0 .7rem; padding: .5rem 0; }
+.pace-plot { position: relative; height: clamp(12rem, 29vw, 21rem); }
+.pace-plot svg { overflow: visible; width: 100%; height: 100%; }
+.pace-grid { stroke: var(--line); stroke-dasharray: 3 5; vector-effect: non-scaling-stroke; }
+.pace-grid.is-zero { stroke: var(--muted); stroke-dasharray: none; }
+.pace-area { fill: var(--success); opacity: .1; }
+.pace-line { fill: none; stroke: var(--pace-color); stroke-width: 2; stroke-dasharray: 6 4; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.pace-line.pace-focus { stroke-width: 2.75; stroke-dasharray: none; }
+.pace-dot { position: absolute; transform: translate(-50%, -50%); width: .48rem; height: .48rem; border-radius: 50%; background: var(--pace-color); }
+.pace-values, .pace-days { position: relative; color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.pace-values span { display: block; position: relative; height: 0; line-height: 0; white-space: nowrap; }
+.pace-days { grid-column: 1; height: 1.5rem; margin-top: .5rem; }
+.pace-days span { position: absolute; transform: translateX(-50%); }
+.pace-axis-label { grid-column: 1; text-align: center; color: var(--muted); font-size: .75rem; }
+.pace-breakdown { margin: 1rem 0; }
+.pace-breakdown summary { cursor: pointer; }
+.pace-breakdown th, .pace-breakdown td { text-align: right; font-variant-numeric: tabular-nums; }
+.pace-breakdown th:first-child { text-align: left; }
+.pace-preview .pace-chart { display: block; margin: .8rem .3rem; }
+.pace-preview .pace-plot { height: 6rem; }
+@media (max-width: 600px) {
+  .pace-controls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: end; }
+  .pace-controls .pace-selected { grid-column: 1 / -1; }
+  .pace-totals { gap: .75rem 1rem; }
+}
+
+.pace-controls [hidden] { display: none; }
+.pace-selected [data-pace-picker]:not([hidden]) { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: .4rem; }
+.pace-selected ul { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .3rem; padding: 0; margin: 0; list-style: none; }
+.pace-selected li button { padding: .2rem .45rem; border: 1px solid var(--line); border-radius: .35rem; background: var(--surface); color: var(--ink); cursor: pointer; }

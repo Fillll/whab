@@ -6,6 +6,8 @@ from .sdk import (
     MAX_CHART_SERIES,
     MAX_INSIGHT_CONTRIBUTORS,
     ChartSeries,
+    DailyComparisonChart,
+    DailyComparisonLine,
     Insight,
     SpendingContributor,
     StackedMonthlyChart,
@@ -15,6 +17,10 @@ from .wire import WireError
 
 def insight_data(insight):
     value = {"title": insight.title, "value": insight.value, "detail": insight.detail}
+    if insight.daily_chart is not None:
+        daily = insight.daily_chart
+        value["daily_chart"] = {"month": daily.month, "currency": daily.currency, "focus": list(daily.focus),
+                                "comparisons": [{"label": line.label, "values": list(line.values)} for line in daily.comparisons]}
     chart = insight.chart
     if chart is not None:
         value["chart"] = {
@@ -28,11 +34,26 @@ def insight_data(insight):
     return value
 
 
-def read_insight(value, *, include_chart=False, include_contributors=False):
+def read_insight(value, *, include_chart=False, include_contributors=False, include_daily=False):
     required = {"title", "value"}
     allowed = required | ({"detail", "chart"} if include_chart else {"detail"})
+    if include_daily:
+        allowed.add("daily_chart")
     if type(value) is not dict or not required <= value.keys() <= allowed:
         raise WireError()
+    if "daily_chart" in value:
+        daily = value["daily_chart"]
+        if type(daily) is not dict or daily.keys() != {"currency", "month", "focus", "comparisons"} or "chart" in value:
+            raise WireError()
+        if type(daily["focus"]) is not list or len(daily["focus"]) > 31 or type(daily["comparisons"]) is not list or len(daily["comparisons"]) > 6:
+            raise WireError()
+        lines = []
+        for line in daily["comparisons"]:
+            if type(line) is not dict or line.keys() != {"label", "values"} or type(line["values"]) is not list or len(line["values"]) > 31:
+                raise WireError()
+            lines.append(DailyComparisonLine(line["label"], tuple(line["values"])))
+        return Insight(value["title"], value["value"], value.get("detail", ""), daily_chart=DailyComparisonChart(
+            daily["currency"], daily["month"], tuple(daily["focus"]), tuple(lines)))
     chart = value.get("chart")
     if "chart" not in value:
         return Insight(**value)

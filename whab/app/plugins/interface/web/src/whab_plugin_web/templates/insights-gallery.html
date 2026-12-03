@@ -18,15 +18,23 @@
 
 {% macro plugin_preview(plugin, result, insight, featured=false) -%}
   {% set chart = insight.chart if insight else none %}
-  {% set metrics = result.insights|rejectattr('chart')|list if result else [] %}
-  {% set period = month_label(month) %}
+  {% set daily = result.insights|selectattr('daily_chart')|map(attribute='daily_chart')|first|default(none) if result else none %}
+  {% set metrics = result.insights|rejectattr('chart')|rejectattr('daily_chart')|list if result else [] %}
+  {% set period = month_label(daily.month if daily else month) %}
   {% if chart and chart.months|length > 1 %}
     {% set period = month_label(chart.months[0]) ~ ' – ' ~ month_label(chart.months[-1]) %}
   {% elif chart and chart.months %}
     {% set period = month_label(chart.months[0]) %}
   {% endif %}
   {% call tile('plugin:' ~ plugin.id, plugin.display_name, period, featured) %}
-    {% if chart and chart.series %}
+    {% if daily %}
+      <div class="insight-preview pace-preview" data-private-content="Chart and amounts hidden">
+        {% set plot = daily_spending_plot(daily.month, daily.focus, daily.comparisons|map(attribute='values'), daily.currency) %}
+        {% set preview = true %}
+        {% include 'daily-insight-plot.html' %}
+        <span class="subtle-label">{{ month_label(daily.month) }} vs. {{ daily.comparisons[0].label }}</span>
+      </div>
+    {% elif chart and chart.series %}
       <div class="insight-preview" data-private-content="Chart and amounts hidden">
         {% set plot = stacked_monthly_plot(chart.months, chart.series|map(attribute='values'), chart.currency) %}
         {% set chart_preview = true %}
