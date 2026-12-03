@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 from starlette.datastructures import QueryParams
 
-from whab.plugins import BudgetSnapshot, DailySpendingMonth
+from whab.plugins import AccountSnapshot, BudgetSnapshot, CategorySnapshot, DailySpendingMonth
 from whab.web.daily_insight import daily_insight_snapshot
 
 
@@ -56,3 +56,33 @@ def test_projection_errors_keep_filters_and_do_not_expose_backend_details(monkey
             raise error
         result, options = daily_insight_snapshot(snapshot, QueryParams(), SimpleNamespace(insight_daily_spending=fail))
         assert result is snapshot and expected in options["error"]
+
+
+@pytest.mark.parametrize(("scope", "filters"), [
+    ("pace_category=uncategorized&pace_category=category:food&pace_account=cash",
+     {"account_ids": ("cash",), "category_ids": ("food", None)}),
+    ("pace_account_except=cash&pace_category_except=category:food",
+     {"account_ids": ("card",), "category_ids": (None,)}),
+    ("pace_account_none=1", {"match_none": True}),
+    ("pace_category_set=1", {"match_none": True}),
+    ("pace_category_set=1&pace_category=category:food", {"category_ids": ("food",)}),
+    ("pace_category_except=category:missing", None), ("pace_account=tracking", None),
+    ("pace_account_none=1&pace_account=cash", None), ("pace_account_set=bad", None),
+    ("pace_category=category:food&pace_category_except=uncategorized", None),
+])
+def test_scope_applies_to_all_months_or_rejects_before_read(monkeypatch, scope, filters):
+    monkeypatch.setattr("whab.web.daily_insight.today", lambda: "2026-01-12")
+    accounts = (AccountSnapshot("cash", "Café", "depository", "checking", 0, closed=True),
+                AccountSnapshot("card", "Card", "credit", "credit card", 0),
+                AccountSnapshot("tracking", "House", "depository", "checking", 0, on_budget=False))
+    snapshot = BudgetSnapshot("demo", "2026-01", accounts, (CategorySnapshot("food", "Market", "Home", 0, 0, 0),), ())
+    def read(workspace, months, currency, observed, **actual):
+        assert filters is not None and actual == filters
+        assert months == ("2026-01", "2025-08", "2025-09")
+        return {month: DailySpendingMonth(month, (1,)) for month in months}
+
+    result, options = daily_insight_snapshot(snapshot, QueryParams("pace_mode=range&pace_from=2025-08&pace_to=2025-09&" + scope),
+                                             SimpleNamespace(insight_daily_spending=read))
+    assert [row["label"] for row in options["accounts"]] == ["Café (closed)", "Card"]
+    assert bool(options.get("error")) == (filters is None)
+    assert (result.daily_spending is None) == (filters is None)

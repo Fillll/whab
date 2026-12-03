@@ -738,3 +738,7 @@ support. Transaction-list JSON exposes `categoryKind`; its table shows a readabl
 Type column (Opening Balance). Older optimized authorities may omit this field,
 shown as unavailable rather than inferring a type from its name. Root,
 category, create/classify and review `--help` work offline.
+
+## Spending pace
+
+In **Insights → Spending pace**, hover, tap or focus the chart and use the arrow keys to read each line’s cumulative amount on the same day. WHAB 2.93 adds account and expense category selections below the chart. Choose **Apply filters** to update the focus and all comparisons together. See the [Spending pace guide](../../insight/spending-pace/README.md).

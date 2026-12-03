@@ -31,6 +31,7 @@ from whab.domain.transactions import UNSET, validate_review_batch
 from whab.domain.validation import validate_date, validate_label, validate_month
 
 _PRIVATE_FIELDS = frozenset({"token", "accesstoken", "encryptedtoken", "cursor", "encryptionkey", "items", "closedaccountcursors"})
+MAX_REGISTER_ACCOUNTS = 500
 
 
 class RevisionConflict(StoreError):
@@ -997,7 +998,7 @@ class LedgerService:
         if account_id is not None:
             _identifier(account_id)
         if account_ids is not None:
-            if type(account_ids) not in (list, tuple) or len(account_ids) > 500:
+            if type(account_ids) not in (list, tuple) or len(account_ids) > MAX_REGISTER_ACCOUNTS:
                 raise StoreError("Invalid account selection.")
             for identifier in account_ids:
                 _identifier(identifier)
@@ -1071,7 +1072,8 @@ class LedgerService:
                                          category_ids=category_ids, group_ids=group_ids, include_contributors=include_contributors)
         return rows
 
-    def insight_daily_spending(self, workspace, months, currency, through_date):
+    def insight_daily_spending(self, workspace, months, currency, through_date, *, account_ids=(), category_ids=(),
+                              match_none=False):
         """Read only the requested months under one lock and one shared register limit."""
         from whab.plugins.sdk import MAX_INSIGHT_MONTHS, _insight_month
 
@@ -1092,13 +1094,16 @@ class LedgerService:
         result = {}
         with self._lock:
             for window in windows:
-                rows, remaining = self._insight_spending(workspace, window[0], window[-1], currency,
-                                                         through_date=through_date, remaining=remaining)
+                rows, remaining = self._insight_spending(
+                    workspace, window[0], window[-1], currency, account_ids=account_ids, category_ids=category_ids,
+                    through_date=through_date, remaining=remaining, match_none=match_none,
+                )
                 result.update((row.month, row) for row in rows)
         return result
 
     def _insight_spending(self, workspace, start_month, end_month, currency, *, account_ids=(), category_ids=(),
-                          group_ids=(), include_contributors=False, through_date=None, remaining=30_000):
+                          group_ids=(), include_contributors=False, through_date=None, remaining=30_000,
+                          match_none=False):
         from whab.domain.accounts import is_on_budget
         from whab.domain.budget import posted_expense_amount
         from whab.domain.categories import category_group_id
@@ -1126,6 +1131,9 @@ class LedgerService:
 
         account_ids = selection(account_ids) or None
         selected_accounts = set(account_ids or ())
+        # A compact exclusion link may resolve to more IDs than a register page accepts.
+        # Keep the full membership check in collect(), even for a bounded unfiltered read.
+        read_accounts = None if through_date and len(selected_accounts) > MAX_REGISTER_ACCOUNTS else account_ids
         category_ids = set(selection(category_ids, allow_uncategorized=True))
         group_ids = set(selection(group_ids))
         months = tuple(month for offset in range(MAX_INSIGHT_MONTHS)
@@ -1146,6 +1154,8 @@ class LedgerService:
             for month in months:
                 last_day = int(through_date[8:]) if month == through_date[:7] else monthrange(int(month[:4]), int(month[5:]))[1]
                 days[month] = [0] * last_day
+            if match_none:
+                return tuple(DailySpendingMonth(month, tuple(values)) for month, values in days.items()), remaining
         seen_ids = set()
 
         def collect(data):
@@ -1156,8 +1166,7 @@ class LedgerService:
             eligible = {row["id"] for row in data["accounts"] if is_on_budget(row)}
             if not selected_accounts <= eligible:
                 raise StoreError("A spending account is unavailable for this budget and currency.")
-            if selected_accounts:
-                eligible = selected_accounts
+            eligible = selected_accounts or eligible
             kinds = {row["id"]: row.get("kind", "expense") for row in data["categories"]}
             if any(identifier is not None and kinds.get(identifier) != "expense" for identifier in category_ids):
                 raise StoreError("A spending category is unavailable for this budget and currency.")
@@ -1177,8 +1186,7 @@ class LedgerService:
                 if row["accountId"] not in eligible:
                     continue
                 identifier = row["categoryId"]
-                if (category_ids and identifier not in category_ids
-                        or group_ids and group_by_category.get(identifier) not in group_ids):
+                if (category_ids and identifier not in category_ids) or (group_ids and group_by_category.get(identifier) not in group_ids):
                     continue
                 amount = posted_expense_amount(row, kinds.get(identifier, "expense"))
                 if not amount:
@@ -1204,20 +1212,20 @@ class LedgerService:
         with self._lock:
             if callable(getattr(self._store, "transaction_register_page", None)):
                 size = 1000
-                first = self._transaction_page(workspace, None, currency, account_ids=account_ids, page_size=size, **bounds)
+                first = self._transaction_page(workspace, None, currency, account_ids=read_accounts, page_size=size, **bounds)
                 window = first["transactionPage"]
                 if window["total"] > remaining:
                     raise InsightRangeTooLarge("More than 30,000 transactions in this range. Choose fewer months.")
                 collect(first)
                 for page in range(2, window["pages"] + 1):
-                    data = self._transaction_page(workspace, None, currency, account_ids=account_ids,
+                    data = self._transaction_page(workspace, None, currency, account_ids=read_accounts,
                                                   page=page, page_size=size, **bounds)
                     if data["transactionPage"]["page"] != page or data["transactionPage"]["total"] != window["total"]:
                         raise StoreError("Transaction data changed while reading the report. Refresh Insights.")
                     collect(data)
             else:
                 for month in months:
-                    scope = {"account_ids": account_ids, **dates(month, month)} if account_ids else {}
+                    scope = {"account_ids": read_accounts, **dates(month, month)} if read_accounts else {}
                     collect(self.transaction_register(workspace, month, currency, **scope))
         if through_date:
             return tuple(DailySpendingMonth(month, tuple(values)) for month, values in days.items()), remaining
@@ -1240,7 +1248,7 @@ class LedgerService:
         if account_id is not None:
             _identifier(account_id)
         if account_ids is not None:
-            if type(account_ids) not in (list, tuple) or len(account_ids) > 500:
+            if type(account_ids) not in (list, tuple) or len(account_ids) > MAX_REGISTER_ACCOUNTS:
                 raise StoreError("Invalid account selection.")
             for identifier in account_ids:
                 _identifier(identifier)

@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.75.0 — 2026-12-03
+
+PR: [#234](https://github.com/Fillll/whab/pull/234)
+
+- Inspect exact daily totals on Spending pace with a pointer, touch or keyboard. Select accounts and categories below the chart and share the filtered report.
+
 ## 1.74.0 — 2026-12-02
 
 PR: [#233](https://github.com/Fillll/whab/pull/233)

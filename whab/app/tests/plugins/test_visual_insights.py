@@ -466,6 +466,16 @@ def test_daily_projection_reconciles_with_monthly_spending_and_stops_at_today(in
     full = service.insight_daily_spending("personal", months, "USD", "2026-05-03")["2026-04"]
     monthly, = service.insight_spending("personal", "2026-04", "2026-04", "USD")
     assert sum(full.values) == monthly.uncategorized_cents + sum(row.amount_cents for row in monthly.categories) == 445
+    def scoped(**filters):
+        return service.insight_daily_spending("personal", months, "USD", "2026-04-02", **filters)
+
+    assert scoped(account_ids=(cash,), category_ids=(food,))["2026-04"].values == (500, -150)
+    assert scoped(category_ids=(None,))["2026-04"].values == (0, 25)
+    empty = scoped(match_none=True)
+    assert empty["2024-02"].values == (0,) * 29 and empty["2026-04"].values == (0, 0)
+    for filters in ({"account_ids": (foreign,)}, {"category_ids": (income,)}):
+        with pytest.raises(StoreError, match="unavailable for this budget and currency"):
+            scoped(**filters)
     assert service.revision == revision
 
 
@@ -488,3 +498,18 @@ def test_daily_worker_and_legacy_contracts(snapshot):
         assert worker.insights(snapshot) == ()
     finally:
         worker.close()
+
+
+def test_daily_scope_larger_than_one_register_list_stays_bounded_and_filters_every_row(monkeypatch):
+    service = LedgerService(SimpleNamespace(transaction_register_page=lambda *_: {}))
+    included = tuple(f"wallet-{index}" for index in range(501))
+    all_accounts = [*included, "excluded"]
+    def register(*args, account_ids, **kwargs):
+        assert account_ids is None
+        return {"transactionPage": {"page": 1, "pages": 1, "total": 2},
+                "accounts": [{"id": key, "type": "depository"} for key in all_accounts], "categories": [],
+                "transactions": [{"id": key, "accountId": key, "categoryId": None, "date": "2025-01-01",
+                                  "amount": 75, "status": "posted"} for key in ("wallet-500", "excluded")]}
+    monkeypatch.setattr(service, "_transaction_page", register)
+    result = service.insight_daily_spending("demo", ("2025-01",), "USD", "2025-01-03", account_ids=included)
+    assert result["2025-01"].values == (75, 0, 0)
