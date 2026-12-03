@@ -5557,6 +5557,13 @@ html[data-amounts='hidden'] [data-money-display] { display: none !important; }
 .pace-tooltip dt { border-inline-start: 3px solid var(--pace-color); padding-inline-start: .45rem; overflow-wrap: anywhere; }
 .pace-tooltip dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 650; }
 .pace-filters { margin-block: 1.25rem; }
+.pace-category-group { border-bottom: 1px solid var(--line); }
+.pace-category-heading { display: flex; align-items: center; gap: 4px; }
+.pace-category-heading label { flex: 1; min-width: 0; font-weight: 650; }
+.pace-category-heading .subtle-label { font-variant-numeric: tabular-nums; }
+.pace-category-heading button { flex: none; width: 35px; height: 35px; }
+.pace-category-heading button[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.pace-category-children { margin-inline-start: 15px; padding-inline-start: 8px; border-inline-start: 1px solid var(--line); }
 .pace-filters [data-filter-above] > .monthly-insight-filter-panel {
   inset-block-start: auto; inset-block-end: calc(100% + 5px);
 }

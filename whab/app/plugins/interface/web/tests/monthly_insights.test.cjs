@@ -145,6 +145,50 @@ test('search preserves selections and the picker clears to All without submittin
   assert.equal(picker.open, false);
 });
 
+test('partly selected category groups expand and toggle every child even during a search', () => {
+  const {initCategoryGroup} = harness();
+  const options = [true, false].map(checked => ({
+    input: {checked}, hidden: false, querySelector() { return this.input; },
+  }));
+  const check = {addEventListener(type, handler) { this.change = handler; }};
+  const disclosure = {
+    addEventListener(type, handler) { this.click = handler; },
+    setAttribute(name, value) { assert.equal(name, 'aria-expanded'); this.expanded = value; },
+  };
+  const count = {};
+  const children = {querySelectorAll: () => options};
+  const group = {querySelector: selector => ({
+    '[data-pace-group-check]': check, '[data-pace-group-count]': count,
+    '[data-pace-group-disclosure]': disclosure, '[data-pace-group-children]': children,
+  })[selector]};
+
+  const controls = initCategoryGroup(group);
+  assert.equal(check.indeterminate, true);
+  assert.equal(count.textContent, '1/2');
+  assert.equal(disclosure.expanded, 'true');
+  disclosure.click();
+  assert.equal(children.hidden, true);
+  options[1].hidden = true;
+  controls.filter('fare');
+  assert.equal(children.hidden, false);
+  check.checked = true;
+  check.change();
+  controls.sync();
+  assert.deepEqual(options.map(option => option.input.checked), [true, true]);
+  assert.equal(check.indeterminate, false);
+  assert.equal(count.textContent, '2/2');
+  check.checked = false;
+  check.change();
+  controls.sync();
+  assert.deepEqual(options.map(option => option.input.checked), [false, false]);
+  assert.equal(count.textContent, '0/2');
+  controls.filter('');
+  assert.equal(disclosure.expanded, 'false');
+  options[0].hidden = true;
+  controls.filter('missing');
+  assert.equal(group.hidden, true);
+});
+
 test('bulk picker actions include hidden rows and distinguish all, subsets and explicit none when applying', async () => {
   const {initMonthlyInsights, initMonthlyFilter} = harness();
   const listener = (props = {}) => ({

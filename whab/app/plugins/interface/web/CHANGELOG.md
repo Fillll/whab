@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.76.0 — 2026-12-03
+
+PR: [#235](https://github.com/Fillll/whab/pull/235)
+
+- Select or clear entire expense groups in Spending pace, expand a group to adjust individual categories, and use Select all or Select none across the list.
+
 ## 1.75.0 — 2026-12-03
 
 PR: [#234](https://github.com/Fillll/whab/pull/234)
