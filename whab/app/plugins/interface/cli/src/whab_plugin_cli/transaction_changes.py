@@ -10,6 +10,7 @@ from whab.plugins import StoreError
 
 from .account_commands import resolve_account
 from .bulk_commands import bulk_options, resolve_categories
+from .currency import budget_currency, entered_amount
 from .transaction_change_help import CHANGE_HELP
 from .transaction_commands import checked
 
@@ -25,9 +26,8 @@ def add_change_parsers(commands):
             parser.add_argument('transaction_id', help='Existing stable transaction ID from trnx list; names are not transaction identities')
         parser.add_argument('--account', required=create, help='Existing account ID or unique exact account name; quote spaces/Unicode')
         parser.add_argument('--date', required=create, help='YYYY-MM-DD; inclusive supported range 1900-01-01 through 2200-12-31')
-        parser.add_argument('--amount', required=create, type=int, help='Signed integer minor units: positive outflow, negative inflow; e.g. USD -1250 = $12.50 inflow')
-        if create:
-            parser.add_argument('--currency', required=True, help='Explicit account currency code, e.g. USD; must match the account; no conversion')
+        parser.add_argument('--amount', required=create, help='Signed amount, e.g. -12.50 for an inflow or 250.00 for spending. Plain integers use legacy minor units.')
+        parser.add_argument('--currency', help='Override the budget default for this amount, e.g. EUR. Must match the transaction account.')
         parser.add_argument('--payee', '--merchant', dest='merchant', required=create, help='Payee/merchant text; existing text is preserved when omitted from edit')
         category = parser.add_mutually_exclusive_group()
         category.add_argument('--category', help='Existing category ID, unique exact name, or Group / Category')
@@ -49,8 +49,21 @@ def _items(args):
 
 def execute_changes(connection, identifier, prefix, args, exchange, error, *, edits=None, creates=None, preserve_balances=False):
     from whab.plugins import validate_transaction_changes
+    amount_currency = None
     if edits is None:
         edits, creates = _items(args)
+        entry = (creates or edits)[0]
+        if edits and args.currency is not None and args.amount is None:
+            raise error("--currency requires --amount when editing a transaction.")
+        if args.amount is not None:
+            # Legacy integer edits already identify absolute minor units and require no currency lookup.
+            if creates or args.currency is not None or "." in args.amount:
+                amount_currency = args.currency or budget_currency(connection, identifier, prefix, exchange, error)
+            entry["amount"] = entered_amount(args.amount, amount_currency or "USD", error)
+            if creates:
+                entry["currency"] = amount_currency
+            else:
+                entry.pop("currency", None)
     intent_id = str(uuid4()) if args.request_id is None else args.request_id
     combined = [*edits, *creates]
     revision, resolved = resolve_categories(connection, identifier, prefix, combined, args, exchange, error)
@@ -82,6 +95,10 @@ def execute_changes(connection, identifier, prefix, args, exchange, error, *, ed
     }), identifier, error)
     if preview is not None and preview['revision'] != revision:
         raise error('Budget changed during transaction preview. Read and reconsider; nothing was changed.')
+    if preview is not None and amount_currency is not None and edits:
+        actual = preview['data']['changes'][0]['after']['currency']
+        if actual != amount_currency:
+            raise error(f"This transaction uses {actual}. Use --currency {actual} for its amount.")
     metadata = {'budget': args.target, 'dryRun': args.dry_run, 'operation': 'change_transactions',
                 'requestId': intent_id, 'expectedRevision': intent['expected_revision'], 'intent': intent}
     if args.dry_run:

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.28.0 — 2026-12-06
+
+PR: [#237](https://github.com/Fillll/whab/pull/237)
+
+- Enter decimal amounts such as `250.00` in monthly allocations, category targets and individual transaction edits. Plan JSON includes decimal strings alongside ledger minor units.
+- Read or set the budget default with `whab BUDGET settings currency [CODE]`. Use `--currency` to override one command.
+
 ## 2.27.0 — 2026-12-06
 
 PR: [#236](https://github.com/Fillll/whab/pull/236)

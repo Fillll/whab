@@ -1,15 +1,16 @@
 """Offline discovery for general transaction edits, creation and atomic splits."""
 
 CHANGE_HELP = '''General transaction changes (fictional examples):
-  whab "My budget" trnx edit TX1 --amount -80000 --agent Codex --dry-run
+  whab "My budget" trnx edit TX1 --amount -800.00 --agent Codex --dry-run
   whab "My budget" trnx edit TX1 --payee "Fictional employer" --date 2025-04-12 --note "Exact replacement memo" --agent Codex
-  whab "My budget" trnx create --account "Fictional checking" --date 2025-04-12 --amount -20000 --currency USD --payee "Fictional lender" --agent Codex --dry-run
+  whab "My budget" trnx create --account "Fictional checking" --date 2025-04-12 --amount -200.00 --currency USD --payee "Fictional lender" --agent Codex --dry-run
   whab "My budget" trnx edit-many --file split.json --agent Codex --dry-run
   cat split.json | whab "My budget" trnx edit-many --file - --agent Codex --revision PREVIEW_REVISION --request-id PREVIEW_REQUEST_ID
 
-Amounts are SIGNED INTEGER MINOR UNITS: positive = outflow, negative = inflow;
-USD -20000 means a USD 200 inflow. Zero, decimal amounts and currency/account
-mismatches are refused. Dates are YYYY-MM-DD, from 1900-01-01 through 2200-12-31.
+Use signed decimal amounts: positive = outflow, negative = inflow. For example,
+-200.00 means a 200-unit inflow. The budget default or --currency must match the
+account. Plain integers and batch JSON amounts use signed integer minor units.
+Zero and currency/account mismatches are refused. Dates are YYYY-MM-DD, from 1900-01-01 through 2200-12-31.
 Accounts/categories accept stable IDs or unique exact names (account names ignore
 case and outer whitespace); categories also accept Group / Category. No fuzzy match.
 

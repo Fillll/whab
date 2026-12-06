@@ -671,20 +671,29 @@ def create_app(store=None, settings=None, plugins=None, bank_services=None, *, b
         app.include_router(bank_resources_router(registry))
         app.include_router(ui_views_router(lambda: visual_controller.views))
         app.include_router(visual_ui_router(visual_controller))
-        def view_context(*, writable=False):
+        def view_context(*, writable=False, currency=False):
             with runtime.lease() as lease:
-                identifier = lease.service("visual").plugin_id
+                active = lease.service("visual").plugin_id
+                # The bundled UI's historical preference file is the portable home
+                # for the shared currency, including when the budget is headless.
+                identifier = "web" if currency else active
                 if identifier is None:
-                    raise PluginError("A visual interface is unavailable.", code="ui_unavailable")
+                    if writable:
+                        raise PluginError("A visual interface is unavailable.", code="ui_unavailable")
+                    return None
                 if budget_session and budget_session.plugin_record(identifier) is None:
                     if not writable:
                         return None
-                    budget_session.save_selection([*budget_session.selection, identifier])
+                    with budget_session.lock:
+                        if identifier == active:
+                            budget_session.save_selection([*budget_session.selection, identifier])
+                        else:
+                            budget_session.save_selection(budget_session.selection, retained=(identifier,))
                 return budget_session.context(identifier) if budget_session else local_context(
                     settings.home / "data" / "plugin-state" / settings.plaid_env,
                     service.budget_id, identifier, lock=store.lock, on_change=notifications.changed)
 
-        view_preferences = UIPreferences(view_context)
+        view_preferences = UIPreferences(view_context, currency_context=lambda **kw: view_context(currency=True, **kw))
         app.include_router(view_preferences.router())
         app.include_router(ledger_router(service))
         receipt_service = ReceiptService(store, store.lock)
@@ -765,7 +774,7 @@ def create_app(store=None, settings=None, plugins=None, bank_services=None, *, b
             app.add_middleware(BudgetDispatch, host=budget_host)
         from whab.web.routes.local import LocalAccess
         from whab.web.routes.local import create_router as local_router
-        app.include_router(local_router(app))
+        app.include_router(local_router(app, view_preferences))
         app.add_middleware(LocalAccess)
         app.add_middleware(RequireHTTPS)
         service.http_documentation = lambda: interface_documentation(app, plugins.descriptors())

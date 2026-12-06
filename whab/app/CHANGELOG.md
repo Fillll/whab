@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.95.0 — 2026-12-06
+
+PR: [#237](https://github.com/Fillll/whab/pull/237)
+
+- The authenticated local host and Web Settings share a portable per-budget default currency, including for budgets run without a visual interface.
+
 ## 2.94.0 — 2026-12-06
 
 PR: [#236](https://github.com/Fillll/whab/pull/236)

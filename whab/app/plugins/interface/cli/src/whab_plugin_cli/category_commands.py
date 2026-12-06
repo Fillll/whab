@@ -9,6 +9,7 @@ lazy import httpx
 from whab.plugins import validate_category_agent
 from whab.plugins.documentation import operation
 
+from .currency import budget_currency, decimal_amount, entered_amount
 from .transaction_commands import checked
 from .transaction_reads import terminal_text
 
@@ -86,15 +87,13 @@ def add_category_parser(commands, catalog):
         help="Financial type (default: expense); income/transfer/opening_balance have target zero, no assignments; opening_balance records existing cash/debt separately from income. Review stays explicit. See category classify --help")
     create.add_argument(
         "--currency",
-        default="USD",
-        help="Supported ISO currency (default: USD); never converts money",
+        help="Override the budget default currency for this category, e.g. EUR",
     )
     create.add_argument(
         "--target",
         dest="category_target",
-        type=int,
-        default=0,
-        help="Nonnegative integer currency minor units (default: 0); USD 1234 is $12.34",
+        default="0.00",
+        help="Nonnegative target, e.g. 250.00 (default 0.00). Plain integers use legacy minor units.",
     )
     move = actions.add_parser(
         "move",
@@ -178,7 +177,7 @@ def execute_categories(connection, identifier, prefix, args, exchange, error):
         selected = (
             [resolve_category(groups, args.parent, error, parent=True)] if args.parent else groups
         )
-        return {**observed, "budget": args.target, "data": selected}
+        return {**observed, "budget": args.target, "data": [{**group, "children": [with_target_amount(child) for child in group["children"]]} for group in selected]}
     if args.category_action == 'show':
         selected = resolve_category(children, args.category, error)
         status = checked(exchange(connection, 'POST', prefix + '/queries', ledger_errors=True,
@@ -186,7 +185,7 @@ def execute_categories(connection, identifier, prefix, args, exchange, error):
                   'parameters': {'categoryId': selected['id']}}), identifier, error)
         if status['revision'] != observed['revision'] or status['data']['categoryId'] != selected['id']:
             raise error('Category changed during inspection. Read category show again before deciding.')
-        return {**status, 'budget': args.target, 'data': {**selected, 'deletion': status['data']}}
+        return {**status, 'budget': args.target, 'data': {**with_target_amount(selected), 'deletion': status['data']}}
     if args.category_action == "delete" or args.category_action == "group" and args.group_action == "delete":
         return execute_delete(connection, identifier, prefix, args, exchange, error, observed, read)
     if args.category_action == "group":
@@ -205,12 +204,14 @@ def execute_categories(connection, identifier, prefix, args, exchange, error):
                 raise error(
                     "A category with this name already exists under this parent; no duplicate was created."
                 )
+            currency = args.currency or budget_currency(connection, identifier, prefix, exchange, error)
+            target = entered_amount(args.category_target, currency, error)
             operation_name = "add_category"
             payload = {
                 "name": args.name,
                 "parentId": parent["id"],
-                "target": args.category_target,
-                "currency": args.currency,
+                "target": target,
+                "currency": currency,
                 **({"kind": args.category_kind} if args.category_kind != "expense" else {}),
             }
         else:
@@ -267,8 +268,8 @@ def execute_categories(connection, identifier, prefix, args, exchange, error):
                 "name": args.name.strip(),
                 "parentId": parent["id"],
                 "group": parent["name"],
-                "target": args.category_target,
-                "currency": args.currency,
+                "target": target,
+                "currency": currency,
                 **({"kind": args.category_kind} if args.category_kind != "expense" else {}),
             }
         )
@@ -286,7 +287,7 @@ def execute_categories(connection, identifier, prefix, args, exchange, error):
     return {
         **verified,
         "budget": args.target,
-        "data": actual,
+        "data": with_target_amount(actual),
         "requestId": intent["request_id"],
         "expectedRevision": observed["revision"],
     }
@@ -321,8 +322,14 @@ def execute_delete(connection, identifier, prefix, args, exchange, error, observ
                     + (str(failure) + '. ' if getattr(failure, 'status_code', None) else '') +
                     'Inspect category list and history; do not rerun the write as a retry. Retain budgetId '
                     + identifier + ' and the exact original intent: ' + json.dumps(intent) + '.') from failure
-    return {**verified, 'budget': args.target, 'data': {**selected, 'deleted': True},
+    return {**verified, 'budget': args.target, 'data': {**with_target_amount(selected), 'deleted': True},
             'requestId': intent['request_id'], 'expectedRevision': observed['revision']}
+
+
+def with_target_amount(row):
+    if "target" not in row:
+        return row
+    return {**row, "targetAmount": decimal_amount(row["target"], row["currency"])}
 
 
 def category_table(result):
@@ -343,7 +350,7 @@ def category_table(result):
                 f"{child['group']} / {child['name']}",
                 child["id"],
                 child["currency"],
-                child["target"],
+                decimal_amount(child["target"], child["currency"], grouped=True),
             ]
             for child in leaves
         )
@@ -362,6 +369,6 @@ def category_table(result):
                 "  ".join(value.ljust(width) for value, width in zip(row, widths, strict=True))
                 for row in cells
             ],
-            "Targets are integer currency minor units. Groups cannot receive assignments. JSON retains complete fields.",
+            "Targets are shown in the category currency. Groups cannot receive assignments.",
         ]
     )

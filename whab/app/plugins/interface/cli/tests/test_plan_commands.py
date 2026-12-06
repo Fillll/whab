@@ -100,6 +100,8 @@ def test_mismatched_plans_never_trigger_another_write(fault):
     writes = []
 
     def exchange(connection, method, path, **kwargs):
+        if path.endswith("/settings/currency"):
+            return {"budgetId": "practice", "defaultCurrency": "USD"}
         if method == "POST":
             writes.append(kwargs["json"])
             state["revision"] = "saved"

@@ -6,7 +6,7 @@ CREATE_HELP = '''Manual account creation (fictional budget):
   whab "My budget" account show "Épargne 旅行" --format table
 
 Creates an empty manual register with an UNKNOWN opening/current balance, no
-opening transaction and no bank connection or sync. Currency, type and exactly
+opening transaction and no bank connection or sync. The account uses the budget default currency or --currency. Type and exactly
 one of --on-budget/--off-budget are required. Savings is depository/savings;
 deposit means a certificate/fixed-term deposit (for example deposit/cd).
 Names are trimmed; duplicates ignoring case/outer whitespace are refused with

@@ -13,6 +13,7 @@ from whab.hosting import current_owner
 from whab.plugins import InterfaceContext, PluginError
 from whab.plugins.interface_adapter import RemoteLedgerInterface
 from whab.web.interface_adapter import BoundRemoteInterface, RemoteCommand, RemoteQuery
+from whab.web.ui_preferences import CurrencyBody
 
 PREFIX = "/api/local/v1"
 
@@ -59,7 +60,7 @@ class CreateBudgetBody(BaseModel):
     path: str | None = Field(default=None, min_length=1, max_length=4096)
 
 
-def create_router(app):
+def create_router(app, preferences):
     router = APIRouter(prefix=PREFIX)
 
     def binding():
@@ -89,8 +90,19 @@ def create_router(app):
         personal(request)
         return await app.state.host.create_empty(body.name, body.path)
 
+    @router.get("/settings/currency")
+    def get_currency(request: Request):
+        personal(request)
+        return {"budgetId": app.state.ledger_service.budget_id, "defaultCurrency": preferences.currency("personal")}
+
+    @router.put("/settings/currency")
+    def set_currency(request: Request, body: CurrencyBody):
+        personal(request)
+        currency = preferences.set_currency("personal", body.defaultCurrency)
+        return {"budgetId": app.state.ledger_service.budget_id, "defaultCurrency": currency}
+
     @router.get("/summary")
-    async def summary(request: Request, month: str | None = None, currency: str = "USD",
+    async def summary(request: Request, month: str | None = None, currency: str | None = None,
                       includeEnvelopes: bool = False):
         from whab.domain.budget import select_currency
 
@@ -98,7 +110,7 @@ def create_router(app):
         async with app.state.budget_runtime.request():
             selected = binding()
             result = await run_in_threadpool(selected.query, selected.context.budget_id, "workspace", "personal", month)
-            view = select_currency(result["data"], currency)
+            view = select_currency(result["data"], preferences.currency("personal") if currency is None else currency)
             data = {key: view[key] for key in ("month", "currency", "currencyMinorUnits", "summary")}
             if includeEnvelopes:
                 categories = {row["id"]: row for row in view["categories"]}

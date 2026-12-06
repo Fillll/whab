@@ -19,6 +19,8 @@ def transport(monkeypatch, tmp_path):
         calls.append(request)
         if request.url.path.endswith("/budgets"):
             data = state["catalog"] if request.method == "GET" else {"id": "created", "name": "new", "path": "new.whab"}
+        elif request.url.path.endswith("/settings/currency"):
+            data = {"budgetId": "uuid-one", "defaultCurrency": "USD"}
         elif request.url.path.endswith("/plugins"):
             data = {"plugins": [{"id": "ynab", "dependencies": []}], "configured": ["ynab"], "active": ["ynab"]}
         else:

@@ -1,4 +1,4 @@
-"""Budget-scoped visual preferences, carried by the selected UI's namespace."""
+"""Portable budget currency and visual-interface sidebar preferences."""
 
 import json
 from threading import RLock
@@ -11,15 +11,18 @@ from whab.domain.money import currency_code
 from whab.web.schemas import Workspace
 
 
-class PreferencesBody(BaseModel):
+class CurrencyBody(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    workspace: Workspace
     defaultCurrency: str
 
     @field_validator("defaultCurrency")
     @classmethod
     def valid_currency(cls, value):
         return currency_code(value)
+
+
+class PreferencesBody(CurrencyBody):
+    workspace: Workspace
 
 
 class SavedPreferences(PreferencesBody):
@@ -40,26 +43,44 @@ class SidebarAccountBody(BaseModel):
 
 
 class UIPreferences:
-    def __init__(self, context):
+    def __init__(self, context, *, currency_context=None):
         self.context = context
+        self.currency_context = currency_context or context
         self._lock = RLock()
 
+    def currency(self, workspace):
+        name = f"view-preferences-{workspace}.json"
+        context = self.currency_context()
+        raw = context.read_file(name) if context is not None else None
+        if raw is None and self.currency_context is not self.context:
+            # Earlier hosts kept a separate preference for each selected UI.
+            legacy = self.context()
+            raw = legacy.read_file(name) if legacy is not None else None
+        try:
+            return CurrencyBody(**(json.loads(raw) if raw is not None else {"defaultCurrency": "USD"})).defaultCurrency
+        except (ValueError, TypeError):
+            raise StoreError("The budget's visual preferences could not be read.") from None
+
+    def set_currency(self, workspace, currency):
+        with self._lock:
+            self.currency_context(writable=True).write_file(
+                f"view-preferences-{workspace}.json", CurrencyBody(defaultCurrency=currency).model_dump_json().encode())
+            return self.currency(workspace)
+
     def read(self, workspace):
+        currency = self.currency(workspace)
         context = self.context()
-        raw = context.read_file(f"view-preferences-{workspace}.json") if context is not None else None
         hidden = context.read_file(f"sidebar-accounts-{workspace}.json") if context is not None else None
         try:
-            value = PreferencesBody(workspace=workspace, **(json.loads(raw) if raw is not None else {"defaultCurrency": "USD"}))
-            return SavedPreferences(workspace=workspace, defaultCurrency=value.defaultCurrency,
+            return SavedPreferences(workspace=workspace, defaultCurrency=currency,
                                     hiddenAccountIds=json.loads(hidden) if hidden is not None else []).model_dump(exclude={"workspace"})
         except (ValueError, TypeError):
             raise StoreError("The budget's visual preferences could not be read.") from None
 
     def write(self, body):
         with self._lock:
-            value = {**self.read(body.workspace), "defaultCurrency": body.defaultCurrency}
-            self.context(writable=True).write_file(f"view-preferences-{body.workspace}.json", json.dumps({"defaultCurrency": body.defaultCurrency}).encode())
-        return value
+            value = self.read(body.workspace)
+            return {**value, "defaultCurrency": self.set_currency(body.workspace, body.defaultCurrency)}
 
     def sidebar(self, account_id, body):
         with self._lock:

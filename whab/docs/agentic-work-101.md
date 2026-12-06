@@ -41,6 +41,7 @@ Every command has offline help. Useful starting points:
 ```sh
 whab --help
 whab "Practice budget" account --help
+whab "Practice budget" settings currency
 whab "Practice budget" category --help
 whab "Practice budget" plan --help
 whab "Practice budget" trnx --help

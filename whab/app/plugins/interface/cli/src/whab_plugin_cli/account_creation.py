@@ -9,6 +9,7 @@ from whab.plugins import StoreError, normalize_manual_account
 
 from .account_commands import classified
 from .account_help import CREATE_HELP
+from .currency import budget_currency
 from .record_edits import edit_options, intent
 from .transaction_commands import checked
 
@@ -21,7 +22,7 @@ def add_create_parser(actions, types, guide):
     parser.add_argument('name', help='New account name (1–100 characters); unique ignoring case and outer whitespace')
     parser.add_argument('--type', required=True, choices=types, help='Required financial type; savings uses depository, not deposit')
     parser.add_argument('--subtype', help='Optional valid subtype for this type; depository/savings, deposit/cd, credit/credit_card')
-    parser.add_argument('--currency', required=True, help='Explicit supported uppercase ISO currency code, for example USD; no currency conversion')
+    parser.add_argument('--currency', help='Override the budget default currency for this account, e.g. EUR')
     scope = parser.add_mutually_exclusive_group(required=True)
     scope.add_argument('--on-budget', dest='on_budget', action='store_const', const=True, help='Include eligible cash/card activity in monthly budgeting; only depository/credit')
     scope.add_argument('--off-budget', dest='on_budget', action='store_const', const=False, help='Track this account outside monthly envelopes')
@@ -40,7 +41,7 @@ def execute_create(connection, identifier, prefix, args, exchange, error):
     if args.dry_run and args.revision is not None and args.revision != observed['revision']:
         raise error('The preview revision is stale. Read current accounts for a new preview; retain the original intent for exact recovery.')
     payload = {'name': args.name, 'type': args.type, 'balance': 0, 'balanceUnknown': True,
-               'uniqueName': True, 'currency': args.currency, 'onBudget': args.on_budget,
+               'uniqueName': True, 'currency': args.currency or budget_currency(connection, identifier, prefix, exchange, error), 'onBudget': args.on_budget,
                **({'subtype': args.subtype} if args.subtype is not None else {})}
     try:
         # An exact recovery must reach the durable receipt before duplicate-name checks.
