@@ -92,7 +92,7 @@ def parser(options, argv=()):
         return root
     root_help = len(argv) == 1 and argv[0] in {"-h", "--help"}
     requested = argv[2] if len(argv) > 2 and argv[0] == "BUDGET" else None
-    if requested not in {"account", "category", "plan", "plugin", "bank", "history", "import", "insights", "transactions", "trnx"}:
+    if requested not in {"account", "category", "plan", "settings", "plugin", "bank", "history", "import", "insights", "transactions", "trnx"}:
         requested = None
     discovery = requested in {"bank", "import", "plugin"} or bool(argv) and argv[0] == "plugin"
     action = argv[3] if requested in {"transactions", "trnx"} and len(argv) > 3 else None
@@ -131,7 +131,7 @@ def parser(options, argv=()):
     add_runtime_parser(groups)
     scoped = groups.add_parser("BUDGET", help=_ROOT_HELP["BUDGET"],
         epilog=VOID_HELP + "\n\n" + TRANSFER_HELP, formatter_class=argparse.RawDescriptionHelpFormatter,
-        usage="whab BUDGET {account,category,plan,plugin,bank,history,import,insights,transactions,trnx} ...")
+        usage="whab BUDGET {account,category,plan,settings,plugin,bank,history,import,insights,transactions,trnx} ...")
     scoped.add_argument("target", help=argparse.SUPPRESS)
     commands = scoped.add_subparsers(dest="command", required=True)
     plugins = commands.add_parser("plugin", help="List, enable or disable this budget's plugins",
@@ -146,6 +146,12 @@ def parser(options, argv=()):
         add_account_parser(commands, catalog)
     if requested in (None, "category"):
         add_category_parser(commands, catalog)
+    if requested in (None, "settings"):
+        settings = commands.add_parser("settings", help="Read or change this budget's preferences")
+        preferences = settings.add_subparsers(dest="preference", required=True)
+        currency = preferences.add_parser("currency", help="Read or set the budget default currency",
+            epilog='Examples: whab "My budget" settings currency   |   whab "My budget" settings currency EUR')
+        currency.add_argument("code", nargs="?", help="Supported uppercase ISO code. Omit to read the default (initially USD).")
     if requested in (None, "plan"):
         add_plan_parser(commands)
     if requested in (None, "import"):
@@ -169,7 +175,7 @@ def parser(options, argv=()):
         summary = reports.add_parser("summary", help="Read the core monthly budget summary in one currency",
             epilog="Example: whab empty-budget insights summary --month 2026-11 --currency USD\nAmounts are integer currency minor units. No AI or bank sync is started.")
         summary.add_argument("--month", help="YYYY-MM; default: current month")
-        summary.add_argument("--currency", default="USD", help="ISO currency code (default: USD); currencies are never combined")
+        summary.add_argument("--currency", help="Override the budget default currency for this report, e.g. EUR")
     if requested in (None, "transactions", "trnx"):
         transactions = commands.add_parser("transactions", aliases=["trnx"], help="Read/edit/create/void transactions; atomic splits and annotations; review transfers", epilog=VOID_HELP + "\n\n" + TRANSFER_HELP + "\n\n" + BULK_HELP + "\n\n" + CHANGE_HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
         reads = transactions.add_subparsers(dest="filter", required=True)
@@ -322,6 +328,10 @@ def execute(args, home, environment, ca):
                 json={"name": args.name, "path": create_path(args.name, args.path)})
         identifier = resolve_budget(connection, args.target)
         prefix = "/budgets/" + quote(identifier, safe="") + PREFIX
+        if args.command == "settings":
+            from .currency import budget_currency
+            code = budget_currency(connection, identifier, prefix, exchange, CommandError, save=args.code)
+            return {"budget": args.target, "budgetId": identifier, "defaultCurrency": code}
         if args.command == "plan":
             return execute_plan(connection, identifier, prefix, args, exchange, CommandError)
         if args.command in {"transactions", "trnx"} and args.filter in {"void", "unvoid"}:
@@ -379,7 +389,9 @@ def execute(args, home, environment, ca):
                                   json={"action": args.action, "plugin": host_id(args.plugin)})
             return plugin_identifiers(result)
         if args.command == "insights":
-            result = exchange(connection, "GET", prefix + "/summary", params={"currency": args.currency, **({"month": args.month} if args.month else {})})
+            from .currency import budget_currency
+            currency = args.currency or budget_currency(connection, identifier, prefix, exchange, CommandError)
+            result = exchange(connection, "GET", prefix + "/summary", params={"currency": currency, **({"month": args.month} if args.month else {})})
         else:
             result = exchange(connection, "GET", prefix + "/queries/transactions", params={"workspace": "personal", **({"month": args.month} if args.month else {})})
         if result.get("budgetId") != identifier or not result.get("revision") or "data" not in result:

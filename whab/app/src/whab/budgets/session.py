@@ -358,7 +358,7 @@ class BudgetSession:
             raise StoreError("Invalid plugin ID.")
         return next((p for p in self.manifest["plugins"] if p["id"] == plugin_id), None)
 
-    def save_selection(self, selection, *, state_versions=None):
+    def save_selection(self, selection, *, state_versions=None, retained=()):
         with self.lock:
             if type(selection) not in {tuple, list} or any(not valid_plugin_name(name) for name in selection):
                 raise StoreError("Choose valid plugin IDs for this budget.")
@@ -369,9 +369,9 @@ class BudgetSession:
             current = {p["id"]: p for p in updated["plugins"]}
             for plugin in current.values():
                 plugin["enabled"] = plugin["id"] in selection or plugin["id"] == self.manifest["storage"]
-            for plugin_id in selection:
+            for plugin_id in (*selection, *retained):
                 if plugin_id not in current:
-                    current[plugin_id] = {"id": plugin_id, "enabled": True, "apiVersion": API_VERSION, "settings": {}, "state": {}}
+                    current[plugin_id] = {"id": plugin_id, "enabled": plugin_id in selection, "apiVersion": API_VERSION, "settings": {}, "state": {}}
                     if updated["formatVersion"] == 3:
                         current[plugin_id]["stateVersion"] = state_versions.get(plugin_id, 1)
             updated["plugins"] = list(current.values())

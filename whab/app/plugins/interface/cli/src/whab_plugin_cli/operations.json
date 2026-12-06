@@ -586,8 +586,7 @@
           },
           "currency": {
             "type": "string",
-            "description": "ISO currency; amounts are integer minor units.",
-            "default": "USD"
+            "description": "Optional supported uppercase ISO currency. Omit to use the addressed budget default, initially USD."
           }
         },
         "required": [
@@ -3945,7 +3944,7 @@
     {
       "name": "account.create",
       "kind": "local",
-      "summary": "Create one empty manual account with an unknown opening/current balance, shared validation, guarded durable save and verified stable identity.\n\nManual account creation (fictional budget):\n  whab \"My budget\" account create \"Épargne 旅行\" --type depository --subtype savings --off-budget --currency USD --agent Codex --dry-run\n  whab \"My budget\" account create \"Épargne 旅行\" --type depository --subtype savings --off-budget --currency USD --agent Codex\n  whab \"My budget\" account show \"Épargne 旅行\" --format table\n\nCreates an empty manual register with an UNKNOWN opening/current balance, no\nopening transaction and no bank connection or sync. Currency, type and exactly\none of --on-budget/--off-budget are required. Savings is depository/savings;\ndeposit means a certificate/fixed-term deposit (for example deposit/cd).\nNames are trimmed; duplicates ignoring case/outer whitespace are refused with\nconflicting IDs. Quote spaces, emoji and non-Latin names. No fuzzy matching.\n\nUse trnx create for dated debit/credit history; amounts are signed integer minor\nunits (USD 2500 means a 25-dollar outflow; USD -2500 means an inflow). recordedActivity\nis the signed sum of all nondeleted transactions (including pending), NOT a\nverified balance. It is read from the public account snapshot, independent of\naccount type; an older backend without this projection reports it unavailable.\nThe raw balance\nis an internal accumulator starting at zero, not evidence of zero opening funds.\nUnknown balances stay excluded from known assets, debts and cash snapshots.\nLater eligible posted transactions affect monthly funding under existing rules;\ncreation itself adds no funding. Match explicit transfer legs with trnx match-transfer\nand then classify/review under existing rules; nothing is automatically reviewed.\n\n--dry-run validates the exact proposed account and observed names without writing,\nhistory, checkpoint, bank connection or sync. It does not reserve a name or ID.\nJSON includes the complete intent, expectedRevision and requestId; --format table\nshows the same proposal readably. Remove --dry-run for normal noninteractive save.\nOne guarded add_account commit/save creates the account and permanent audit entry.\n--agent labels audit history; --batch groups history, not separate commits.\n\nRevision and request ID are normally automatic. For an EXACT recovery retry,\nsupply BOTH --revision ORIGINAL_REVISION and --request-id ORIGINAL_REQUEST_ID,\nwith the same name/classification/currency/agent/batch. A durable successful receipt\nreturns the original stable ID after a same-runtime restart without another account.\nReceipts/revisions are runtime-local: restoring a portable budget into a NEW runtime\npreserves account/history, but the old runtime's retry is refused as stale.\nStale revisions, conflicting request-ID reuse and duplicate names fail safely.\nNo automatic retry. If a response is uncertain, inspect account list/show and\nhistory and retain the reported full original intent; never retry with a new ID\nor refreshed revision. Unsupported hosts/backends fail before mutation.\n",
+      "summary": "Create one empty manual account with an unknown opening/current balance, shared validation, guarded durable save and verified stable identity.\n\nManual account creation (fictional budget):\n  whab \"My budget\" account create \"Épargne 旅行\" --type depository --subtype savings --off-budget --currency USD --agent Codex --dry-run\n  whab \"My budget\" account create \"Épargne 旅行\" --type depository --subtype savings --off-budget --currency USD --agent Codex\n  whab \"My budget\" account show \"Épargne 旅行\" --format table\n\nCreates an empty manual register with an UNKNOWN opening/current balance, no\nopening transaction and no bank connection or sync. The account uses the budget default currency or --currency. Type and exactly\none of --on-budget/--off-budget are required. Savings is depository/savings;\ndeposit means a certificate/fixed-term deposit (for example deposit/cd).\nNames are trimmed; duplicates ignoring case/outer whitespace are refused with\nconflicting IDs. Quote spaces, emoji and non-Latin names. No fuzzy matching.\n\nUse trnx create for dated debit/credit history; amounts are signed integer minor\nunits (USD 2500 means a 25-dollar outflow; USD -2500 means an inflow). recordedActivity\nis the signed sum of all nondeleted transactions (including pending), NOT a\nverified balance. It is read from the public account snapshot, independent of\naccount type; an older backend without this projection reports it unavailable.\nThe raw balance\nis an internal accumulator starting at zero, not evidence of zero opening funds.\nUnknown balances stay excluded from known assets, debts and cash snapshots.\nLater eligible posted transactions affect monthly funding under existing rules;\ncreation itself adds no funding. Match explicit transfer legs with trnx match-transfer\nand then classify/review under existing rules; nothing is automatically reviewed.\n\n--dry-run validates the exact proposed account and observed names without writing,\nhistory, checkpoint, bank connection or sync. It does not reserve a name or ID.\nJSON includes the complete intent, expectedRevision and requestId; --format table\nshows the same proposal readably. Remove --dry-run for normal noninteractive save.\nOne guarded add_account commit/save creates the account and permanent audit entry.\n--agent labels audit history; --batch groups history, not separate commits.\n\nRevision and request ID are normally automatic. For an EXACT recovery retry,\nsupply BOTH --revision ORIGINAL_REVISION and --request-id ORIGINAL_REQUEST_ID,\nwith the same name/classification/currency/agent/batch. A durable successful receipt\nreturns the original stable ID after a same-runtime restart without another account.\nReceipts/revisions are runtime-local: restoring a portable budget into a NEW runtime\npreserves account/history, but the old runtime's retry is refused as stale.\nStale revisions, conflicting request-ID reuse and duplicate names fail safely.\nNo automatic retry. If a response is uncertain, inspect account list/show and\nhistory and retain the reported full original intent; never retry with a new ID\nor refreshed revision. Unsupported hosts/backends fail before mutation.\n",
       "input": {
         "type": "object",
         "description": "Arguments to whab BUDGET account create NAME. Budget uses the existing name/ID resolution; global --home/--environment/--profile/--ca work before or after subcommands.",
@@ -3978,7 +3977,7 @@
           },
           "currency": {
             "type": "string",
-            "description": "Required supported uppercase ISO currency code; no conversion or inferred currency."
+            "description": "Optional supported uppercase ISO currency. Omit to use the addressed budget default, initially USD."
           },
           "onBudget": {
             "type": "boolean",
@@ -4018,7 +4017,6 @@
         "required": [
           "name",
           "type",
-          "currency",
           "onBudget"
         ],
         "additionalProperties": false,
@@ -4281,7 +4279,7 @@
       ],
       "side_effects": "Normal execution performs one native atomic add_account operation, revision advancement and synchronous durable checkpoint with permanent audit history. Creates an empty source=manual register; no opening transaction, bank connection or sync. Unknown balances remain excluded from known assets/debts/cash snapshots. Later posted activity follows existing financial rules; creation itself adds no funding. Dry-run performs accounts read and pure shared validation only.",
       "permissions": "Authorized personal-workspace public ledger access. Uses HTTPS/local host or supported remote transport; CLI never accesses native storage directly.",
-      "scope": "One explicitly addressed budget, personal workspace and configured environment. Account currency is explicit; no conversion, cross-budget references or provider mappings.",
+      "scope": "One explicitly addressed budget, personal workspace and configured environment. The account uses the selected or saved currency; no conversion, cross-budget references or provider mappings.",
       "errors": [
         "Missing type/currency/scope, conflicting scope, invalid type/subtype/currency and empty/duplicate names are rejected; duplicate diagnostics include existing IDs.",
         "Stale revisions or conflicting request-ID reuse reject the operation. Unsupported hosts/backends reject unknown/unique manual creation before mutation.",
@@ -4747,7 +4745,7 @@
     {
       "name": "category.workflow",
       "kind": "local",
-      "summary": "Category workflow (fictional budget; no wizard):\n  whab \"My budget\" category list --format table\n  whab \"My budget\" category group create \"Projects\"\n  whab \"My budget\" category move \"Finance / Example studio\" --parent \"Projects\"\n  whab \"My budget\" category create \"Example venture\" --parent \"Projects\"\n  whab \"My budget\" category list --parent \"Projects\" --format table\n  whab \"My budget\" category delete --help\n  whab \"My budget\" category group delete --help\n  whab \"My budget\" history list\n\nRead the hierarchy, confirm the intended parent and child with the user, apply one\nconfirmed choice, then inspect the verified result before continuing. All commands\naddress the budget by its existing unique name or stable ID. Groups accept an exact\nunique name or stable ID; children also accept \"Group / Name\". Names ignore case\nand outer whitespace; spaces, emoji and non-Latin text work when quoted. No fuzzy\nmatch is selected. Missing/ambiguous names show candidate names and IDs.\n\nGroups are real nonassignable parents and may be empty. Only children can receive\ntransactions, targets or monthly assignments; deeper nesting is refused. Child\ncreation requires an existing --parent, defaults to --currency USD and --target 0,\nand refuses duplicate sibling names. Target is a nonnegative integer in currency\nminor units (USD 1234 = $12.34). No currency conversion is performed. Moves preserve\nchild identity, currency, targets, transaction references, every month's assignments\nand prior history. Unrelated children and the original parent remain intact, even\nwhen the original parent becomes empty. Existing ledger order is preserved on move;\nthere is currently no manual reorder operation or requested-order guarantee.\n\nJSON is the default and retains full IDs/fields; --format table is for readable\ninspection. Successful writes report the addressed budget and verified saved group\nor child. Revisions and unique request IDs are handled internally. Each command is\none atomic change; the sequence is not one transaction. Stale state is refused.\nNo bank synchronization is started. After an uncertain response, inspect category\nlist and history and retain the complete reported original intent (budget, payload,\nrevision and request ID). Never automatically rerun a write with a new intent.\n\nHelp works offline without a profile or running host. The category management\ncommands require WHAB 2.65+; saving empty groups and moving children require native\nSQLite 1.18+, JSON 1.10+ or another adapter implementing CategoryManagement. Older\nstorage can still provide derived nonempty groups for reads; unsupported writes\nfail explicitly. Use whab BUDGET category ACTION --help for each command.\n\nSafe deletion (CLI 2.15+, WHAB 2.69+, SQLite 1.21+/JSON 1.13+):\n  whab \"My budget\" category show \"Fictional maintenance / Example home\" --format table\n  whab \"My budget\" category delete \"Fictional maintenance / Example home\"\n  whab \"My budget\" category list --parent \"Fictional maintenance\"\n  whab \"My budget\" category group delete \"Fictional maintenance\"\n  whab \"My budget\" category list --format table\n  whab \"My budget\" history list\n\nRead category show, confirm the intended child, then issue one guarded delete.\nChildren require NO transaction references, including live, pending, reviewed,\nrefund and deleted records, and NO nonzero monthly assignments in any month.\nZero-only assignment rows do NOT block deletion: the operation removes them and\nthat unused child atomically. Any nonzero row or transaction refuses the ENTIRE\noperation; no zero rows are removed on refusal. All unrelated rows and financial\nfields, monthly monetary results and rollover settings remain unchanged.\nDeleting a child retains its empty parent; groups must have NO children. Delete\nan empty parent with the separate group command. There is no cascade or --force.\n\ncategory show accepts exact names/IDs or child \"Group / Name\", never fuzzy matches.\nJSON is complete; --format table is readable. deletion.deletable is true when only\nzero rows remain and no transactions refer to the child. assignments.count/months\ninclude EVERY row; zeroMonths lists rows deletion will remove; nonzeroCount and\nnonzeroMonths identify blocking rows. No amounts or unrelated transactions are\nexposed. Show is read-only and never changes revision/history, syncs, or authorizes\na later write. A concurrent revision change refuses a mixed inspection result.\n\nEach successful delete commits permanent audit history, category metadata and\nEXACT removed zero rows together, including zero-valued rows in every month.\nUse history list/show to inspect it. Guarded undo/redo previews restore/reapply\ncategory identity, target, parent relationship and every zero row when compatible.\nLater conflicting changes refuse the whole reversal. Prior audit entries/hashes\nare preserved. Success reports deleted=true and a verified same-revision hierarchy\nwith all other groups/children unchanged. Request IDs/revisions are internal.\n\nHTTP 400 domain refusals and HTTP 409 stale/conflicting intents report the actual\nreason; no automatic retry. Timeouts, HTTP 5xx or failed verification remain\nuncertain, not proof of rollback. Inspect category list and history; retain the\nCOMPLETE original budget/payload/revision/request ID. Never rerun deletion with a\nnew request ID to retry. No bank synchronization is started. No nonzero funding,\ntransaction or unrelated assignment is erased. This is not category merge/archive.\nOlder adapters may conservatively refuse zero rows; update to the required versions\nfor this policy. Help and packaged operation documentation work offline.\n\nRename in place: whab \"My budget\" category rename \"House / Rent\" --name \"Main Residence\" --agent Codex --batch housing-cleanup\nPreserves ID, parent, currency, target, references, assignments and history. Rejects ambiguous names and duplicate siblings. Revisions/request IDs are automatic; recovery retains the original intent.\n\nExplicit Income/Expense categories: category create --type income or category classify CATEGORY --type income --dry-run. Preview impacts, then repeat without --dry-run. Income has target zero and no monthly assignment rows. A parent can mix Income Salary and Expense Fees. Review is independent. No legacy transaction is relabeled; classifiedIncome/unclassifiedIncome separate contributions without changing old totals. See category classify --help for full safety/recovery/examples.\n\nFour types: --type expense|income|transfer|opening_balance. Income, Transfer and Opening Balance are technical classifications without expense targets or assignments. Transfer classification/review require exactly two valid reciprocal legs; bank hints alone do not authorize review. Review requires classification; assigning does not auto-review, clearing makes unreviewed. Use trnx review and trnx review-audit --help. Existing invalid reviewed flags require a separate explicit cleanup.\n\nWHAB 2.79 adds `opening_balance`, displayed as **Opening Balance**. The type is\nindependent of a category's name: naming an Expense category “Opening Balance”\ndoes not change its treatment. Create an explicit technical child, or preview\nand classify an existing zero-target child with no monthly assignment rows.\nIncome, Transfer and Opening Balance cannot have expense targets or assignments.\n\nOpening entries represent existing cash or debt and are excluded from ordinary\nincome, spending, purchases and payee analytics. Posted entries in eligible\non-budget non-credit cash accounts contribute signed `openingFunding` in their\ntransaction month. Prior-to-budget entries are already carried in; later months\ncarry existing balances forward without counting the opening amount twice.\nCredit debt and off-budget balances never become opening funding. Stale/unknown\naccount balances remain excluded; classification does not verify imported estimates. The monthly\nidentity is `income + openingFunding + transferFunding + carriedIn - assignedNextMonth - assigned`.\nBudget disclosures and Insights show opening funding separately from income.\n\nExisting imported zero-amount opening entries can be classified and explicitly\nreviewed. Ordinary transaction creation and financial amount edits still require\nnonzero amounts. Pending/deleted records cannot be reviewed. Categorization never\nauto-reviews, changes amounts/account balances or infers a transfer. No upgrade,\nread or bank sync creates a category or reclassifies historical transactions.\nOriginal import notes, merchant whitespace, identities and history are preserved.\n\n```sh\nwhab \"My budget\" category group create Finance\nwhab \"My budget\" category create \"Opening Balance\" --parent Finance --type opening_balance --agent Codex\nwhab \"My budget\" category classify \"Finance / Initial funds\" --type opening_balance --dry-run\nwhab \"My budget\" category classify \"Finance / Initial funds\" --type opening_balance --agent Codex\nwhab \"My budget\" trnx categorize OPENING_TX ZERO_OPENING_TX --category \"Finance / Opening Balance\" --dry-run --agent Codex\nwhab \"My budget\" trnx categorize OPENING_TX ZERO_OPENING_TX --category \"Finance / Opening Balance\" --agent Codex\nwhab \"My budget\" trnx review OPENING_TX ZERO_OPENING_TX --reviewed --dry-run --agent Codex\nwhab \"My budget\" trnx review OPENING_TX ZERO_OPENING_TX --reviewed --agent Codex\nwhab \"My budget\" trnx list --format table\nwhab \"My budget\" trnx review-audit --format table\n```\n\nDry-run shows exact before/after classification and monthly impacts, including\n`openingFunding`, income, spending and Ready to Assign, without mutation/save.\nWrites retain one revision/request ID, audit attribution, guarded undo/redo and\nexact retry recovery. After uncertainty, retain the complete original intent;\nnever resubmit with a new request ID. Unsupported authorities reject opening\nclassification before mutation; the public `opening_balance_policy` query reports\nsupport. JSON retains full classification fields; tables remain readable. Root,\ncategory, create/classify and review `--help` work offline.\n\n",
+      "summary": "Category workflow (fictional budget; no wizard):\n  whab \"My budget\" category list --format table\n  whab \"My budget\" category group create \"Projects\"\n  whab \"My budget\" category move \"Finance / Example studio\" --parent \"Projects\"\n  whab \"My budget\" category create \"Example venture\" --parent \"Projects\"\n  whab \"My budget\" category list --parent \"Projects\" --format table\n  whab \"My budget\" category delete --help\n  whab \"My budget\" category group delete --help\n  whab \"My budget\" history list\n\nRead the hierarchy, confirm the intended parent and child with the user, apply one\nconfirmed choice, then inspect the verified result before continuing. All commands\naddress the budget by its existing unique name or stable ID. Groups accept an exact\nunique name or stable ID; children also accept \"Group / Name\". Names ignore case\nand outer whitespace; spaces, emoji and non-Latin text work when quoted. No fuzzy\nmatch is selected. Missing/ambiguous names show candidate names and IDs.\n\nGroups are real nonassignable parents and may be empty. Only children can receive\ntransactions, targets or monthly assignments; deeper nesting is refused. Child\ncreation requires an existing --parent. It uses the budget default currency (initially USD) and a 0.00 target.\nEnter a target such as 250.00. A bare integer retains its minor-unit meaning. Duplicate siblings are refused. No currency conversion is performed. Moves preserve\nchild identity, currency, targets, transaction references, every month's assignments\nand prior history. Unrelated children and the original parent remain intact, even\nwhen the original parent becomes empty. Existing ledger order is preserved on move;\nthere is currently no manual reorder operation or requested-order guarantee.\n\nJSON is the default and retains full IDs/fields; --format table is for readable\ninspection. Successful writes report the addressed budget and verified saved group\nor child. Revisions and unique request IDs are handled internally. Each command is\none atomic change; the sequence is not one transaction. Stale state is refused.\nNo bank synchronization is started. After an uncertain response, inspect category\nlist and history and retain the complete reported original intent (budget, payload,\nrevision and request ID). Never automatically rerun a write with a new intent.\n\nHelp works offline without a profile or running host. The category management\ncommands require WHAB 2.65+; saving empty groups and moving children require native\nSQLite 1.18+, JSON 1.10+ or another adapter implementing CategoryManagement. Older\nstorage can still provide derived nonempty groups for reads; unsupported writes\nfail explicitly. Use whab BUDGET category ACTION --help for each command.\n\nSafe deletion (CLI 2.15+, WHAB 2.69+, SQLite 1.21+/JSON 1.13+):\n  whab \"My budget\" category show \"Fictional maintenance / Example home\" --format table\n  whab \"My budget\" category delete \"Fictional maintenance / Example home\"\n  whab \"My budget\" category list --parent \"Fictional maintenance\"\n  whab \"My budget\" category group delete \"Fictional maintenance\"\n  whab \"My budget\" category list --format table\n  whab \"My budget\" history list\n\nRead category show, confirm the intended child, then issue one guarded delete.\nChildren require NO transaction references, including live, pending, reviewed,\nrefund and deleted records, and NO nonzero monthly assignments in any month.\nZero-only assignment rows do NOT block deletion: the operation removes them and\nthat unused child atomically. Any nonzero row or transaction refuses the ENTIRE\noperation; no zero rows are removed on refusal. All unrelated rows and financial\nfields, monthly monetary results and rollover settings remain unchanged.\nDeleting a child retains its empty parent; groups must have NO children. Delete\nan empty parent with the separate group command. There is no cascade or --force.\n\ncategory show accepts exact names/IDs or child \"Group / Name\", never fuzzy matches.\nJSON is complete; --format table is readable. deletion.deletable is true when only\nzero rows remain and no transactions refer to the child. assignments.count/months\ninclude EVERY row; zeroMonths lists rows deletion will remove; nonzeroCount and\nnonzeroMonths identify blocking rows. No amounts or unrelated transactions are\nexposed. Show is read-only and never changes revision/history, syncs, or authorizes\na later write. A concurrent revision change refuses a mixed inspection result.\n\nEach successful delete commits permanent audit history, category metadata and\nEXACT removed zero rows together, including zero-valued rows in every month.\nUse history list/show to inspect it. Guarded undo/redo previews restore/reapply\ncategory identity, target, parent relationship and every zero row when compatible.\nLater conflicting changes refuse the whole reversal. Prior audit entries/hashes\nare preserved. Success reports deleted=true and a verified same-revision hierarchy\nwith all other groups/children unchanged. Request IDs/revisions are internal.\n\nHTTP 400 domain refusals and HTTP 409 stale/conflicting intents report the actual\nreason; no automatic retry. Timeouts, HTTP 5xx or failed verification remain\nuncertain, not proof of rollback. Inspect category list and history; retain the\nCOMPLETE original budget/payload/revision/request ID. Never rerun deletion with a\nnew request ID to retry. No bank synchronization is started. No nonzero funding,\ntransaction or unrelated assignment is erased. This is not category merge/archive.\nOlder adapters may conservatively refuse zero rows; update to the required versions\nfor this policy. Help and packaged operation documentation work offline.\n\nRename in place: whab \"My budget\" category rename \"House / Rent\" --name \"Main Residence\" --agent Codex --batch housing-cleanup\nPreserves ID, parent, currency, target, references, assignments and history. Rejects ambiguous names and duplicate siblings. Revisions/request IDs are automatic; recovery retains the original intent.\n\nExplicit Income/Expense categories: category create --type income or category classify CATEGORY --type income --dry-run. Preview impacts, then repeat without --dry-run. Income has target zero and no monthly assignment rows. A parent can mix Income Salary and Expense Fees. Review is independent. No legacy transaction is relabeled; classifiedIncome/unclassifiedIncome separate contributions without changing old totals. See category classify --help for full safety/recovery/examples.\n\nFour types: --type expense|income|transfer|opening_balance. Income, Transfer and Opening Balance are technical classifications without expense targets or assignments. Transfer classification/review require exactly two valid reciprocal legs; bank hints alone do not authorize review. Review requires classification; assigning does not auto-review, clearing makes unreviewed. Use trnx review and trnx review-audit --help. Existing invalid reviewed flags require a separate explicit cleanup.\n\nWHAB 2.79 adds `opening_balance`, displayed as **Opening Balance**. The type is\nindependent of a category's name: naming an Expense category “Opening Balance”\ndoes not change its treatment. Create an explicit technical child, or preview\nand classify an existing zero-target child with no monthly assignment rows.\nIncome, Transfer and Opening Balance cannot have expense targets or assignments.\n\nOpening entries represent existing cash or debt and are excluded from ordinary\nincome, spending, purchases and payee analytics. Posted entries in eligible\non-budget non-credit cash accounts contribute signed `openingFunding` in their\ntransaction month. Prior-to-budget entries are already carried in; later months\ncarry existing balances forward without counting the opening amount twice.\nCredit debt and off-budget balances never become opening funding. Stale/unknown\naccount balances remain excluded; classification does not verify imported estimates. The monthly\nidentity is `income + openingFunding + transferFunding + carriedIn - assignedNextMonth - assigned`.\nBudget disclosures and Insights show opening funding separately from income.\n\nExisting imported zero-amount opening entries can be classified and explicitly\nreviewed. Ordinary transaction creation and financial amount edits still require\nnonzero amounts. Pending/deleted records cannot be reviewed. Categorization never\nauto-reviews, changes amounts/account balances or infers a transfer. No upgrade,\nread or bank sync creates a category or reclassifies historical transactions.\nOriginal import notes, merchant whitespace, identities and history are preserved.\n\n```sh\nwhab \"My budget\" category group create Finance\nwhab \"My budget\" category create \"Opening Balance\" --parent Finance --type opening_balance --agent Codex\nwhab \"My budget\" category classify \"Finance / Initial funds\" --type opening_balance --dry-run\nwhab \"My budget\" category classify \"Finance / Initial funds\" --type opening_balance --agent Codex\nwhab \"My budget\" trnx categorize OPENING_TX ZERO_OPENING_TX --category \"Finance / Opening Balance\" --dry-run --agent Codex\nwhab \"My budget\" trnx categorize OPENING_TX ZERO_OPENING_TX --category \"Finance / Opening Balance\" --agent Codex\nwhab \"My budget\" trnx review OPENING_TX ZERO_OPENING_TX --reviewed --dry-run --agent Codex\nwhab \"My budget\" trnx review OPENING_TX ZERO_OPENING_TX --reviewed --agent Codex\nwhab \"My budget\" trnx list --format table\nwhab \"My budget\" trnx review-audit --format table\n```\n\nDry-run shows exact before/after classification and monthly impacts, including\n`openingFunding`, income, spending and Ready to Assign, without mutation/save.\nWrites retain one revision/request ID, audit attribution, guarded undo/redo and\nexact retry recovery. After uncertainty, retain the complete original intent;\nnever resubmit with a new request ID. Unsupported authorities reject opening\nclassification before mutation; the public `opening_balance_policy` query reports\nsupport. JSON retains full classification fields; tables remain readable. Root,\ncategory, create/classify and review `--help` work offline.\n\n",
       "input": {
         "type": "object",
         "description": "Simple category-command arguments inside one explicitly addressed budget.",
@@ -4897,15 +4895,14 @@
           },
           "currency": {
             "type": "string",
-            "description": "Supported ISO currency.",
-            "default": "USD",
-            "pattern": "^[A-Z]{3}$"
+            "description": "Optional supported uppercase ISO currency. Omit to use the addressed budget default, initially USD."
           },
           "target": {
-            "type": "integer",
-            "description": "Nonnegative currency minor units.",
-            "minimum": 0,
-            "default": 0
+            "type": [
+              "string",
+              "integer"
+            ],
+            "description": "Exact decimal CLI amount such as 250.00 in the selected currency. Bare integers retain their minor-unit meaning. Nonnegative."
           },
           "format": {
             "type": "string",
@@ -4951,7 +4948,8 @@
         {
           "input": {
             "name": "Fictional venture",
-            "parent": "Fictional projects"
+            "parent": "Fictional projects",
+            "target": "250.00"
           },
           "output": {}
         },
@@ -6117,7 +6115,7 @@
     {
       "name": "transactions.change",
       "kind": "local",
-      "summary": "Use trnx edit, trnx create or mixed edit-many JSON to correct and create 1–100 ordinary transactions atomically, including balance-preserving splits.",
+      "summary": "Use trnx edit, trnx create or mixed edit-many JSON to correct and create 1–100 ordinary transactions atomically, including balance-preserving splits. Individual trnx create and trnx edit --amount accept signed decimal amounts such as -12.50. Their optional --currency overrides the budget default and must match the account. Edit-many JSON amounts use integer minor units.",
       "input": {
         "type": "object",
         "description": "Short CLI workflow, not a new HTTP endpoint. Delegates financial validation to core change_transactions/preview_transaction_changes. Arrays are optional but total1–100; aliases resolve names before public intent construction.",
@@ -8601,8 +8599,7 @@
           },
           "currency": {
             "type": "string",
-            "description": "Supported uppercase ISO currency code.",
-            "default": "USD"
+            "description": "Optional supported uppercase ISO currency. Omit to use the addressed budget default, initially USD."
           },
           "format": {
             "type": "string",
@@ -8638,7 +8635,7 @@
       },
       "output": {
         "type": "object",
-        "description": "Budget identity, revision and currency-scoped monthly summary, rollover modes and named envelopes. JSON amounts are integer minor units. Writes include verification and request metadata.",
+        "description": "Budget identity, revision and currency-scoped monthly summary, rollover modes and named envelopes. summaryAmounts and each envelope’s amounts contain exact decimal strings. The original integer fields use minor units. Writes include verification and request metadata.",
         "required": [
           "budget",
           "budgetId",
@@ -8700,9 +8697,35 @@
                   "spent": 5000,
                   "available": 20000,
                   "assignedMinusSpent": 20000,
-                  "status": "underspent"
+                  "status": "underspent",
+                  "amounts": {
+                    "target": "250.00",
+                    "carryover": "0.00",
+                    "assigned": "250.00",
+                    "spent": "50.00",
+                    "available": "200.00",
+                    "assignedMinusSpent": "200.00"
+                  }
                 }
-              ]
+              ],
+              "summaryAmounts": {
+                "income": "0.00",
+                "classifiedIncome": "0.00",
+                "unclassifiedIncome": "0.00",
+                "openingFunding": "0.00",
+                "transferFunding": "0.00",
+                "carriedIn": "500.00",
+                "carriedInUnassigned": "500.00",
+                "carriedInSetAside": "0.00",
+                "fundingCapacity": "150.00",
+                "previousOverspending": "0.00",
+                "balanceCarryover": "0.00",
+                "assignedNextMonth": "100.00",
+                "spent": "50.00",
+                "assigned": "250.00",
+                "available": "200.00",
+                "readyToAssign": "150.00"
+              }
             }
           }
         }
@@ -8734,8 +8757,7 @@
           },
           "currency": {
             "type": "string",
-            "description": "Supported uppercase ISO currency code.",
-            "default": "USD"
+            "description": "Optional supported uppercase ISO currency. Omit to use the addressed budget default, initially USD."
           },
           "format": {
             "type": "string",
@@ -8751,9 +8773,11 @@
             "description": "Expense category ID, unique exact name or Group / Category within the selected currency."
           },
           "amount": {
-            "type": "integer",
-            "description": "Absolute allocation in integer currency minor units. Zero releases the allocation.",
-            "minimum": 0
+            "type": [
+              "string",
+              "integer"
+            ],
+            "description": "Exact decimal CLI amount such as 250.00 in the selected currency. Bare integers retain their minor-unit meaning. Nonnegative."
           },
           "agent": {
             "type": "string",
@@ -8782,7 +8806,7 @@
       },
       "output": {
         "type": "object",
-        "description": "Budget identity, revision and currency-scoped monthly summary, rollover modes and named envelopes. JSON amounts are integer minor units. Writes include verification and request metadata.",
+        "description": "Budget identity, revision and currency-scoped monthly summary, rollover modes and named envelopes. summaryAmounts and each envelope’s amounts contain exact decimal strings. The original integer fields use minor units. Writes include verification and request metadata.",
         "required": [
           "budget",
           "budgetId",
@@ -8800,7 +8824,7 @@
             "budget": "Practice",
             "month": "2026-12",
             "category": "Projects / Supplies",
-            "amount": 25000
+            "amount": "250.00"
           },
           "output": {
             "budget": "Practice",
@@ -8849,9 +8873,35 @@
                   "spent": 5000,
                   "available": 20000,
                   "assignedMinusSpent": 20000,
-                  "status": "underspent"
+                  "status": "underspent",
+                  "amounts": {
+                    "target": "250.00",
+                    "carryover": "0.00",
+                    "assigned": "250.00",
+                    "spent": "50.00",
+                    "available": "200.00",
+                    "assignedMinusSpent": "200.00"
+                  }
                 }
-              ]
+              ],
+              "summaryAmounts": {
+                "income": "0.00",
+                "classifiedIncome": "0.00",
+                "unclassifiedIncome": "0.00",
+                "openingFunding": "0.00",
+                "transferFunding": "0.00",
+                "carriedIn": "500.00",
+                "carriedInUnassigned": "500.00",
+                "carriedInSetAside": "0.00",
+                "fundingCapacity": "150.00",
+                "previousOverspending": "0.00",
+                "balanceCarryover": "0.00",
+                "assignedNextMonth": "100.00",
+                "spent": "50.00",
+                "assigned": "250.00",
+                "available": "200.00",
+                "readyToAssign": "150.00"
+              }
             },
             "requestId": "example-request",
             "expectedRevision": "prior-revision",
@@ -8887,8 +8937,7 @@
           },
           "currency": {
             "type": "string",
-            "description": "Supported uppercase ISO currency code.",
-            "default": "USD"
+            "description": "Optional supported uppercase ISO currency. Omit to use the addressed budget default, initially USD."
           },
           "format": {
             "type": "string",
@@ -8900,9 +8949,11 @@
             "default": "json"
           },
           "amount": {
-            "type": "integer",
-            "description": "Absolute allocation in integer currency minor units. Zero releases the allocation.",
-            "minimum": 0
+            "type": [
+              "string",
+              "integer"
+            ],
+            "description": "Exact decimal CLI amount such as 250.00 in the selected currency. Bare integers retain their minor-unit meaning. Nonnegative."
           },
           "agent": {
             "type": "string",
@@ -8930,7 +8981,7 @@
       },
       "output": {
         "type": "object",
-        "description": "Budget identity, revision and currency-scoped monthly summary, rollover modes and named envelopes. JSON amounts are integer minor units. Writes include verification and request metadata.",
+        "description": "Budget identity, revision and currency-scoped monthly summary, rollover modes and named envelopes. summaryAmounts and each envelope’s amounts contain exact decimal strings. The original integer fields use minor units. Writes include verification and request metadata.",
         "required": [
           "budget",
           "budgetId",
@@ -8947,7 +8998,7 @@
           "input": {
             "budget": "Practice",
             "month": "2026-12",
-            "amount": 10000
+            "amount": "100.00"
           },
           "output": {
             "budget": "Practice",
@@ -8984,7 +9035,25 @@
                 "available": 20000,
                 "readyToAssign": 15000
               },
-              "envelopes": []
+              "envelopes": [],
+              "summaryAmounts": {
+                "income": "0.00",
+                "classifiedIncome": "0.00",
+                "unclassifiedIncome": "0.00",
+                "openingFunding": "0.00",
+                "transferFunding": "0.00",
+                "carriedIn": "500.00",
+                "carriedInUnassigned": "500.00",
+                "carriedInSetAside": "0.00",
+                "fundingCapacity": "150.00",
+                "previousOverspending": "0.00",
+                "balanceCarryover": "0.00",
+                "assignedNextMonth": "100.00",
+                "spent": "50.00",
+                "assigned": "250.00",
+                "available": "200.00",
+                "readyToAssign": "150.00"
+              }
             },
             "requestId": "example-request",
             "expectedRevision": "prior-revision",
@@ -9020,8 +9089,7 @@
           },
           "currency": {
             "type": "string",
-            "description": "Supported uppercase ISO currency code.",
-            "default": "USD"
+            "description": "Optional supported uppercase ISO currency. Omit to use the addressed budget default, initially USD."
           },
           "format": {
             "type": "string",
@@ -9066,7 +9134,7 @@
       },
       "output": {
         "type": "object",
-        "description": "Budget identity, revision and currency-scoped monthly summary, rollover modes and named envelopes. JSON amounts are integer minor units. Writes include verification and request metadata.",
+        "description": "Budget identity, revision and currency-scoped monthly summary, rollover modes and named envelopes. summaryAmounts and each envelope’s amounts contain exact decimal strings. The original integer fields use minor units. Writes include verification and request metadata.",
         "required": [
           "budget",
           "budgetId",
@@ -9120,7 +9188,25 @@
                 "available": 20000,
                 "readyToAssign": 15000
               },
-              "envelopes": []
+              "envelopes": [],
+              "summaryAmounts": {
+                "income": "0.00",
+                "classifiedIncome": "0.00",
+                "unclassifiedIncome": "0.00",
+                "openingFunding": "0.00",
+                "transferFunding": "0.00",
+                "carriedIn": "500.00",
+                "carriedInUnassigned": "500.00",
+                "carriedInSetAside": "0.00",
+                "fundingCapacity": "150.00",
+                "previousOverspending": "0.00",
+                "balanceCarryover": "0.00",
+                "assignedNextMonth": "100.00",
+                "spent": "50.00",
+                "assigned": "250.00",
+                "available": "200.00",
+                "readyToAssign": "150.00"
+              }
             },
             "requestId": "example-request",
             "expectedRevision": "prior-revision",
@@ -9137,6 +9223,84 @@
       ],
       "retry": "Read the plan and history after uncertainty. Replay a write only with its original request ID, revision, stable identifiers and other arguments.",
       "availability": "CLI 2.27+, host 2.94+. whab BUDGET plan rollover --help."
+    },
+    {
+      "name": "settings.currency",
+      "kind": "local",
+      "summary": "Read or set the addressed budget’s default currency, shared with Settings → Budgets. A new budget starts in USD.",
+      "input": {
+        "type": "object",
+        "description": "Budget name or ID and an optional ISO currency code.",
+        "properties": {
+          "budget": {
+            "type": "string",
+            "description": "Unique budget name or permanent ID."
+          },
+          "code": {
+            "type": "string",
+            "description": "Optional supported uppercase ISO currency. Omit to use the addressed budget default, initially USD."
+          }
+        },
+        "required": [
+          "budget"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Verified budget identity and saved default currency.",
+        "properties": {
+          "budget": {
+            "type": "string",
+            "description": "Addressed budget."
+          },
+          "budgetId": {
+            "type": "string",
+            "description": "Permanent budget ID."
+          },
+          "defaultCurrency": {
+            "type": "string",
+            "description": "Default ISO currency code."
+          }
+        },
+        "required": [
+          "budget",
+          "budgetId",
+          "defaultCurrency"
+        ],
+        "additionalProperties": false
+      },
+      "examples": [
+        {
+          "input": {
+            "budget": "Practice"
+          },
+          "output": {
+            "budget": "Practice",
+            "budgetId": "fictional-budget",
+            "defaultCurrency": "USD"
+          }
+        },
+        {
+          "input": {
+            "budget": "Practice",
+            "code": "EUR"
+          },
+          "output": {
+            "budget": "Practice",
+            "budgetId": "fictional-budget",
+            "defaultCurrency": "EUR"
+          }
+        }
+      ],
+      "side_effects": "Supplying a code saves the portable preference. Omitting the code reads it. Account currencies, balances and ledger history are preserved.",
+      "permissions": "Authenticated local host access to the addressed personal budget.",
+      "scope": "One budget and environment.",
+      "errors": [
+        "Unsupported currency or a mismatched budget identity."
+      ],
+      "retry": "Read settings currency to inspect a save after interruption.",
+      "availability": "CLI 2.28+, WHAB 2.95+. whab BUDGET settings currency [CODE]."
     }
   ]
 }

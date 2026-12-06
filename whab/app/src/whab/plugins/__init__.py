@@ -18,7 +18,7 @@ lazy from whab.domain.file_imports import WorkspaceImport
 lazy from whab.domain.formatting import format_date, format_money
 lazy from whab.domain.history import replay_portable_entries
 lazy from whab.domain.imports import ImportedAccount, ImportedTransaction, SyncChanges
-lazy from whab.domain.money import SUPPORTED_CURRENCIES, currency_code, currency_minor_units
+lazy from whab.domain.money import SUPPORTED_CURRENCIES, currency_code, currency_minor_units, minor_units
 lazy from whab.domain.receipts import MAX_RECEIPT_BYTES, validate_receipt_selection
 lazy from whab.domain.transaction_changes import validate_transaction_changes
 lazy from whab.domain.transactions import UNSET, validate_category_agent, validate_review_batch
@@ -179,6 +179,7 @@ __all__ = [
     "SUPPORTED_CURRENCIES",
     "currency_code",
     "currency_minor_units",
+    "minor_units",
     "format_date",
     "format_money",
     "API_VERSION",

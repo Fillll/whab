@@ -106,3 +106,20 @@ def test_sidebar_route_retains_ledger_and_accounts_page(tmp_path):
         assert f'data-account-id="{account}"' in client.get(page_url).text
         for body in ({"workspace":"personal", "visible":"false"}, {"workspace":"other", "visible":False}, {"workspace":"personal", "visible":False, "extra":1}):
             assert client.patch(route, json=body).status_code == 400
+
+
+def test_headless_currency_survives_portable_reopen_without_enabling_a_ui(tmp_path):
+    original = tmp_path / "original"
+    session = BudgetSession.create(original, "sandbox", "Practice")
+    settings = Settings(original, 5173, "sandbox", "", "", "", False, "", "", (), ui="")
+    with TestClient(create_app(settings=settings, budget_session=session), base_url="https://localhost:5173") as client:
+        selected = session.selection
+        assert client.put("/api/ui/preferences", json={"workspace": "personal", "defaultCurrency": "KWD"}).status_code == 200
+        assert session.selection == selected
+        assert session.plugin_record("web")["enabled"] is False
+        assert client.get("/api/ui/preferences?workspace=demo").json()["defaultCurrency"] == "USD"
+    copy_home = tmp_path / "copy"
+    reopened = BudgetSession.open(copy_home, "sandbox", session.path)
+    settings = Settings(copy_home, 5173, "sandbox", "", "", "", False, "", "", (), ui="web")
+    with TestClient(create_app(settings=settings, budget_session=reopened), base_url="https://localhost:5173") as client:
+        assert client.get("/api/ui/preferences?workspace=personal").json()["defaultCurrency"] == "KWD"

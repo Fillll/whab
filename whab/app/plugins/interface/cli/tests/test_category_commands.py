@@ -46,6 +46,8 @@ def category_transport(monkeypatch, tmp_path):
             return httpx.Response(
                 200, json={"budgets": [{"id": "fictional-id", "name": "Fictional бюджет"}]}
             )
+        if request.url.path.endswith("/settings/currency"):
+            return httpx.Response(200, json={"budgetId": "fictional-id", "defaultCurrency": "USD"})
         if request.method == "POST":
             if request.url.path.endswith('/queries'):
                 body = json.loads(request.content)

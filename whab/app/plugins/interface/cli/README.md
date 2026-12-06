@@ -35,8 +35,7 @@ the result visible for review. Each CLI edit commits atomically; `--batch` group
 history entries and does not turn separate invocations into one transaction.
 Verify the returned budget identity and saved transactions after editing.
 
-Amounts are integer minor units of each currency (USD 1234 is $12.34; JPY 1234 is
-¥1234). Never sum unlike currencies. Liability balances use a positive amount owed.
+Enter money in individual planning, category and transaction commands with a decimal point, such as `250.00`. Ledger API and batch JSON amounts use integer minor units of each currency. Never sum unlike currencies. Liability balances use a positive amount owed.
 Account `type` and `onBudget` scope are separate; use account-classification help
 before changing either. Investment reports preserve missing values as null; reported
 cost basis and unrealized gain do not establish realized or total returns.
@@ -77,24 +76,30 @@ verification. Read the sections below for profile precedence and remote access.
 
 ## Monthly budget planning
 
-`whab "My budget" plan show` reads the current month's plan in USD. Choose a different
-month or currency explicitly. These examples use a fictional funded budget.
+The current month's plan opens in the budget's saved currency. New budgets use USD.
+Set the default under **Settings → Budgets → Default currency** or from the CLI.
+An explicit `--currency EUR` applies to one command. These examples use a fictional funded budget.
 
 ```sh
+whab "My budget" settings currency
+whab "My budget" settings currency USD
 whab "My budget" category group create Projects
-whab "My budget" category create Supplies --parent Projects --target 25000
+whab "My budget" category create Supplies --parent Projects --target 250.00
 whab "My budget" plan show --month 2026-12 --format table
-whab "My budget" plan assign "Projects / Supplies" --month 2026-12 --amount 25000 --agent Codex
+whab "My budget" plan assign "Projects / Supplies" --month 2026-12 --amount 250.00 --agent Codex
 whab "My budget" plan show --month 2026-12 --group Projects
 whab "My budget" plan show --month 2026-12 --status overspent
-whab "My budget" plan fund-next --month 2026-12 --amount 10000 --agent Codex
+whab "My budget" plan fund-next --month 2026-12 --amount 100.00 --agent Codex
 whab "My budget" plan rollover balance --month 2026-12 --agent Codex
 whab "My budget" plan show --month 2027-01 --category "Projects / Supplies"
 ```
 
-Read `summary.readyToAssign` and `summary.fundingCapacity` before allocating money.
-`--amount` sets an absolute total in integer minor units. For USD, `25000` assigns
-$250.00 and `0` releases the existing assignment. A category target is a planning
+Read `summaryAmounts.readyToAssign` and `summaryAmounts.fundingCapacity` before allocating money.
+Use `--amount 250.00` to assign 250 units in any supported currency. Use `0.00` to release the assignment.
+JPY accepts whole yen, KWD accepts values like `250.125`, and CLF accepts `250.1234`.
+Extra nonzero digits are rejected. Older scripts that pass bare integers continue to use minor units.
+Plan JSON includes exact decimal strings in `summaryAmounts` and each envelope’s `amounts`.
+The original integer fields remain available for ledger arithmetic. A category target is a planning
 goal. Each monthly assignment funds that envelope. Income, Transfer and Opening
 Balance categories have separate accounting treatment and cannot receive assignments.
 
@@ -1196,7 +1201,7 @@ Names match exactly ignoring case and outer whitespace; stable IDs take preceden
 Children also accept `Group / Name`; spaces, emoji and non-Latin names work when
 quoted. Missing/ambiguous names show candidates; no fuzzy choice is made. New
 parents are real groups and can be empty. Children require an existing `--parent`;
-`--currency` defaults to USD and `--target` to zero integer minor units. Duplicate
+`--currency` defaults to the saved budget currency and `--target` to `0.00`. Duplicate
 groups/siblings and invalid/deeper hierarchies are refused. Groups never receive
 transactions or assignments. A move changes the parent only and retains the old
 group even when empty, plus child ID, target, currency, references and every month's

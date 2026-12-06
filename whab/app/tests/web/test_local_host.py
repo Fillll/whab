@@ -216,6 +216,15 @@ def test_local_summary_uses_core_currency_projection_and_budget_lease(store, tmp
     category = store.add_category("personal", {"name": "Rail", "group": "Travel", "currency": "EUR", "target": 550})
     with TestClient(app, base_url="https://localhost:5173") as client:
         client.headers["Authorization"] = "Bearer " + owner.token
+        currency_url = "/budgets/default/api/local/v1/settings/currency"
+        assert client.get(currency_url).json() == {"budgetId": "default", "defaultCurrency": "USD"}
+        assert client.put("/api/ui/preferences", json={"workspace": "personal", "defaultCurrency": "JPY"}).status_code == 200
+        assert client.get(currency_url).json()["defaultCurrency"] == "JPY"
+        assert client.put(currency_url, json={"defaultCurrency": "EUR"}).json()["defaultCurrency"] == "EUR"
+        assert client.get("/api/ui/preferences", params={"workspace": "personal"}).json()["defaultCurrency"] == "EUR"
+        assert client.get("/api/ui/preferences", params={"workspace": "demo"}).json()["defaultCurrency"] == "USD"
+        assert client.put(currency_url, json={"defaultCurrency": "XXX"}).status_code == 400
+        assert client.get("/budgets/demo/api/local/v1/settings/currency").status_code == 403
         response = client.get("/budgets/default/api/local/v1/summary", params={"month": "2026-11", "currency": "EUR"})
         assert response.status_code == 200, response.text
         value = response.json()
