@@ -2,6 +2,7 @@
 
 import csv
 import io
+import re
 from dataclasses import asdict
 
 from fastapi import APIRouter, HTTPException, Request
@@ -172,6 +173,33 @@ def create_router(store, plugins, plugin_manager=None):
     @router.get("/{plugin_id}/settings")
     def plugin_settings(plugin_id: str):
         return settings_data(plugin_id)
+
+    @router.get("/{plugin_id}/settings/operations")
+    def settings_operations(plugin_id: str):
+        from importlib.metadata import entry_points
+
+        from whab.plugins.documentation import installed_document
+        from whab.plugins.manifests import installed_manifest
+
+        current = settings_data(plugin_id)
+        entries = entry_points(group="whab.plugins", name=plugin_id)
+        operations = []
+        if len(entries) == 1:
+            entry, = entries
+            document = installed_document(entry) or {"operations": []}
+            manifest = installed_manifest(entry) or {"dependencies": []}
+            owners = {plugin_id, *(item["id"] for item in manifest["dependencies"])}
+            local = {plugin.id for plugin in plugins.descriptors()
+                     if plugin.interface and plugin.interface.local_settings}
+            for row in document["operations"]:
+                if row["kind"] == "command" and row["name"].startswith("categorization.") and current.get("categorization"):
+                    operations.append({"transport": "categorization", "owner": plugin_id, "operation": row})
+                elif row["kind"] == "local" and row["input"].get("properties", {}).get("action", {}).get("const") == row["name"]:
+                    # Only an active, declared namespace can receive settings input.
+                    endpoint = re.fullmatch(r"POST /api/plugin-settings/([a-z][a-z0-9-]{0,63})(?: \(.*\))?", row["availability"])
+                    if endpoint and endpoint[1] in owners & local:
+                        operations.append({"transport": "local", "owner": endpoint[1], "operation": row})
+        return {**current, "operations": operations}
 
     @router.post("/{plugin_id}/settings/actions/{action_id}")
     def settings_action(plugin_id: str, action_id: str):

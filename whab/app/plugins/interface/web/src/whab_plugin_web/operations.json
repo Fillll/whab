@@ -645,6 +645,47 @@
       ],
       "retry": "Toggle freely; no financial mutation or uncertain-write replay occurs. Revealing is necessary before editing monetary inputs.",
       "availability": "Web 1.63+ with WHAB 2.80+; rounded Plaid investment displays and unavailable-value masks require Plaid 1.9.3+. Read offline with whab-cli describe --plugin web --json."
+    },
+    {
+      "name": "appearance.budget-theme",
+      "kind": "local",
+      "summary": "Choose a shared Web budget theme or follow browser preferences.",
+      "input": {
+        "description": "Arguments and fields for the device-local command.",
+        "type": "object",
+        "properties": {
+          "theme": {
+            "type": "string",
+            "description": "browser, light or dark."
+          }
+        },
+        "required": [
+          "theme"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "description": "JSON returned by the addressed local host.",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "input": {
+            "theme": "dark"
+          },
+          "output": {
+            "theme": "dark"
+          }
+        }
+      ],
+      "side_effects": "Persists the shared preference in this budget.",
+      "permissions": "Local HTTPS host and the selected environment. Use a private file or stdin for confidential settings.",
+      "scope": "Device environment for installation. Personal workspace of the addressed budget for activation and configuration.",
+      "errors": [
+        "Incompatible packages, expired reviews, unavailable actions and invalid inputs are rejected."
+      ],
+      "retry": "Inspect installed, active or saved state before retrying a change. Obtain a new review after expiry. No automatic replay.",
+      "availability": "Settings → Appearance → Budget theme. CLI: whab BUDGET settings theme [browser|light|dark]"
     }
   ]
 }

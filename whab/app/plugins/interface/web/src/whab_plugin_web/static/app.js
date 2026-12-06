@@ -262,6 +262,26 @@ document.addEventListener('whab:plugin-settings', event => {
 
 const budgetDialog = document.getElementById('budgets-dialog');
 initSettingsCurrencyChoices(budgetDialog);
+const budgetTheme = document.querySelector('[data-budget-theme-choice]');
+budgetTheme.addEventListener('change', async () => {
+  const error = document.querySelector('[data-budget-theme-error]');
+  const root = document.documentElement;
+  budgetTheme.disabled = true;
+  error.hidden = true;
+  try {
+    const result = await api('/ui/preferences/theme', {workspace: getContext().workspace, theme: budgetTheme.value}, 'PUT');
+    root.dataset.budgetTheme = result.theme;
+    document.querySelector('.appearance-settings').disabled = result.theme !== 'browser';
+    document.dispatchEvent(new Event('whab:budget-theme'));
+  } catch (failure) {
+    budgetTheme.value = root.dataset.budgetTheme;
+    error.textContent = failure.message;
+    error.hidden = false;
+  } finally {
+    budgetTheme.disabled = false;
+  }
+});
+
 const budgetCurrency = budgetDialog.querySelector('[data-budget-currency]');
 budgetCurrency.addEventListener('submit', async event => {
   event.preventDefault();

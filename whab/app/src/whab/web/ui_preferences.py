@@ -2,6 +2,7 @@
 
 import json
 from threading import RLock
+from typing import Literal
 
 from fastapi import APIRouter, Path
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -19,6 +20,12 @@ class CurrencyBody(BaseModel):
     @classmethod
     def valid_currency(cls, value):
         return currency_code(value)
+
+
+class ThemeBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    workspace: Workspace
+    theme: Literal["browser", "light", "dark"]
 
 
 class PreferencesBody(CurrencyBody):
@@ -67,15 +74,32 @@ class UIPreferences:
                 f"view-preferences-{workspace}.json", CurrencyBody(defaultCurrency=currency).model_dump_json().encode())
             return self.currency(workspace)
 
+    def theme(self, workspace):
+        context = self.currency_context()
+        raw = context.read_file(f"theme-{workspace}.json") if context is not None else None
+        try:
+            return ThemeBody(workspace=workspace, theme=json.loads(raw) if raw is not None else "browser").theme
+        except (ValueError, TypeError):
+            raise StoreError("The saved budget theme could not be read.") from None
+
+    def set_theme(self, body):
+        with self._lock:
+            self.currency_context(writable=True).write_file(f"theme-{body.workspace}.json", json.dumps(body.theme).encode())
+            return {"theme": self.theme(body.workspace)}
+
     def read(self, workspace):
         currency = self.currency(workspace)
         context = self.context()
         hidden = context.read_file(f"sidebar-accounts-{workspace}.json") if context is not None else None
         try:
-            return SavedPreferences(workspace=workspace, defaultCurrency=currency,
+            value = SavedPreferences(workspace=workspace, defaultCurrency=currency,
                                     hiddenAccountIds=json.loads(hidden) if hidden is not None else []).model_dump(exclude={"workspace"})
         except (ValueError, TypeError):
             raise StoreError("The budget's visual preferences could not be read.") from None
+        theme = self.theme(workspace)
+        if theme != "browser":
+            value["theme"] = theme
+        return value
 
     def write(self, body):
         with self._lock:
@@ -102,6 +126,14 @@ class UIPreferences:
         @router.get("/api/ui/preferences")
         def read(workspace: Workspace):
             return self.read(workspace)
+
+        @router.get("/api/ui/preferences/theme")
+        def read_theme(workspace: Workspace):
+            return {"theme": self.theme(workspace)}
+
+        @router.put("/api/ui/preferences/theme")
+        def write_theme(body: ThemeBody):
+            return self.set_theme(body)
 
         @router.put("/api/ui/preferences")
         def write(body: PreferencesBody):
