@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.27.0 — 2026-12-06
+
+PR: [#236](https://github.com/Fillll/whab/pull/236)
+
+- Use `plan show` to inspect funding and category spending with group, category and under/overspending filters.
+- Use `plan assign`, `plan fund-next` and `plan rollover` to set allocations and carryover from a named budget, with revision checks and saved readback.
+
 ## 2.26.0 — 2026-11-18
 
 PR: [#218](https://github.com/Fillll/whab/pull/218)
