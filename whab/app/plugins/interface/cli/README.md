@@ -74,6 +74,46 @@ Operational failures print JSON to stderr and exit 1; argument usage errors exit
 Keep access tokens in the named environment variable, and preserve HTTPS certificate
 verification. Read the sections below for profile precedence and remote access.
 
+## Manage plugins and Settings from the CLI
+
+Run `whab plugin list` for offline documentation about installed packages. The marketplace uses the running local host and lists available versions, dependencies, compatibility and installation status.
+
+```sh
+whab plugin catalog
+whab plugin review bank-logos
+whab plugin install --token REVIEW_TOKEN
+whab "My budget" plugin enable bank-logos
+whab "My budget" plugin status
+whab "My budget" plugin settings bank-logos
+whab "My budget" plugin run bank-logos flush-cache
+whab "My budget" plugin disable bank-logos
+```
+
+Replace `REVIEW_TOKEN` with the token returned after reviewing the exact packages. It expires after 15 minutes and can be used once on that host. Installation makes packages available to every budget in the environment. Enablement and plugin settings belong to the addressed budget. Disabling preserves saved state. Check `restart_required` in the returned status. After an interrupted installation, read the catalog before reviewing again.
+
+**Discover and change a plugin setting.** `plugin settings PLUGIN` returns the active plugin’s settings, buttons and callable operations. Add an operation ID to inspect its fields, examples, side effects and permissions. For example, `plugin settings ai-credentials save-key` describes the provider credential form. Run it with `plugin run ai-credentials save-key --input -` and pipe a JSON object from a private credential source. A private JSON file also works. Omit the workspace, plugin ID and action fields, which the CLI supplies. Interactive provider sign-in still requires the account owner to complete the provider’s consent screen. Use `whab api describe --offline --plugin PLUGIN --json` for the packaged documentation.
+
+```sh
+whab "My budget" plugin run random-forest-categorization categorization.status
+whab "My budget" plugin settings subscriptions set-mode
+whab "My budget" plugin run subscriptions set-mode --input mode.json
+```
+
+For a fictional reporting period, `mode.json` can contain `{"mode":"manual","currency":"USD","month":"2026-11"}`. Read back the change with `plugin run subscriptions status` and an input file containing the month and currency. The host advertises the installed plugin’s contract. Each action uses its owner’s validation and access rules.
+
+| Setting | Command |
+| --- | --- |
+| Budget currency and shared theme | `settings list`, `settings currency EUR`, `settings theme dark` |
+| Browser appearance | `settings theme browser` follows each browser’s saved light/dark choice or system preference. Refresh Web to see a CLI change. |
+| Sidebar account visibility | `settings sidebar`, `settings sidebar ACCOUNT_ID --hide` or `--show` |
+| Portable budget copies | `settings copies`, `settings add-copy NAME /absolute/path/backup.whab`, `settings save-copies` |
+| Storage roles | `plugin storage status`, `preview PLUGIN`, `attach PREVIEW_ID`, then poll `status`. Use `promote COPY_ID`, `retry COPY_ID` or `disable COPY_ID` for an existing copy. |
+| Bank connection settings, imports and history | `bank --help`, `import --help`, `history --help` |
+
+For bank provider credentials, use `bank profile-save PROVIDER --provider-profile NAME --credentials-file -`. Use global `--profile FILE` to select a WHAB connection profile.
+
+Prefix the table commands with `whab "My budget"`. For storage roles, prefix each action with `plugin storage`. Promoting changes the authoritative copy. The previous primary is retained. The Settings → Appearance budget theme takes effect on all devices that open that budget. The **Use browser appearance** option restores the existing browser-specific behavior.
+
 ## Monthly budget planning
 
 The current month's plan opens in the budget's saved currency. New budgets use USD.

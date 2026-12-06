@@ -140,3 +140,16 @@ def test_live_catalog_marketplace_has_all_six_primary_categories_and_no_teaching
     rows = Marketplace().projection()["plugins"]
     assert rows and all(row["category"] != "example" for row in rows)
     assert {row["id"] for row in rows} >= {"web", "sqlite", "plaid", "random-forest-categorization"}
+
+
+def test_review_keeps_transient_host_until_install_or_expiry(prepared_marketplace):
+    from whab.plugins.marketplace import _LOCK
+
+    market, _, _ = prepared_marketplace
+    assert not market.awaiting_installation()
+    token = market.review("fictional")["token"]
+    assert market.awaiting_installation()
+    with _LOCK:
+        assert market.awaiting_installation()
+    market._plans[token]["created"] -= 901
+    assert not market.awaiting_installation()

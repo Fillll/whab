@@ -148,7 +148,15 @@
   <div class="settings-content" data-settings-content>
 <article data-settings-page hidden id="appearance-settings-page" aria-label="Appearance">
   {{ heading('Appearance', 'Make WHAB comfortable to use in this browser.', false) }}
-  <fieldset class="appearance-settings">
+  <label class="modal-form">Budget theme
+    <select data-budget-theme-choice>
+      {% for value, label in [('browser', 'Use browser appearance'), ('light', 'Light on every device'), ('dark', 'Dark on every device')] %}
+      <option value="{{ value }}"{% if value == budget_theme|default('browser') %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <p class="field-error" data-budget-theme-error role="alert" hidden></p>
+  <fieldset class="appearance-settings"{% if budget_theme|default('browser') != 'browser' %} disabled{% endif %}>
     <legend>Color theme</legend>
     <div class="appearance-options">
       <label class="appearance-choice"><input type="radio" name="web-appearance" value="light" data-appearance-choice><span><span class="appearance-preview appearance-preview-light" aria-hidden="true"><i></i><i></i><i></i></span><strong>Light</strong><small>Warm surfaces, red and yellow accents</small></span></label>

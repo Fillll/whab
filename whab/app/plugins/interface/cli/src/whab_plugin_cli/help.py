@@ -5,7 +5,7 @@ import json
 import shlex
 import sys
 
-from whab.plugins.documentation import installed_catalog, operation
+from whab.plugins.documentation import installed_catalog, operation, settings_binding
 
 from .bank_commands import BANK_FLAGS
 from .identifiers import catalog_identifiers, cli_id, host_id
@@ -110,6 +110,13 @@ def invocation(row, plugin):
                 f'Flags: whab BUDGET {command} --help\n'
                 'These local results are direct JSON, without a remote ledger response envelope.\n'
                 'Use --credentials-file - for private profile input from stdin; never pass secrets in arguments.')
+    binding = settings_binding(row, plugin)
+    if binding:
+        fields = ' --input -' if binding[0] == 'local' else ''
+        return ('CLI template (supply private JSON via stdin when fields are needed):\n'
+                f'  whab BUDGET plugin run {cli_id(plugin)} {name}{fields}\n'
+                f'  whab BUDGET plugin settings {cli_id(plugin)} {name}\n'
+                'The second command describes fields and effects. Use the addressed budget to check availability.')
     if kind in {'query', 'command'} and (plugin == 'core' or name.startswith('categorization.')):
         route = f'{kind} ' + ('categorization' if name.startswith('categorization.') else name)
     elif kind in {'feature-query', 'feature-command'}:

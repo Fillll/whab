@@ -48,6 +48,16 @@ class Marketplace:
     def __init__(self):
         self._plans = {}
 
+    def awaiting_installation(self):
+        # Review and install can be separate CLI processes on a transient host.
+        if not _LOCK.acquire(blocking=False):
+            return True
+        try:
+            now = time.monotonic()
+            return any(now - plan["created"] <= 900 for plan in self._plans.values())
+        finally:
+            _LOCK.release()
+
     def _data(self):
         catalog = catalog_snapshot()
         data = json.loads(resources.files("whab.plugins").joinpath("manifests.json").read_text())

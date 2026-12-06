@@ -40,9 +40,17 @@ lazy from .bulk_commands import add_edit_many, bulk_table, execute_accounts, exe
 lazy from .category_commands import add_category_parser, category_table, execute_categories
 lazy from .history_commands import add_history_parser, execute_history
 lazy from .plan_commands import add_plan_parser, execute_plan, plan_table
+lazy from .plugin_commands import (
+    add_marketplace,
+    add_plugin_controls,
+    execute_marketplace,
+    settings_operation,
+    storage_operation,
+)
 lazy from .record_edits import add_note_parser, execute_note, note_table
 lazy from .review_commands import review_audit_table
 lazy from .runtime_commands import execute_runtime, runtime_table
+lazy from .settings_commands import add_settings_parser, execute_settings
 lazy from .transaction_changes import add_change_parsers, execute_changes
 lazy from .transaction_commands import add_category_parsers, execute_category
 lazy from .transaction_reads import (
@@ -68,7 +76,7 @@ PREFIX = "/api/local/v1"
 ROOT_COMMANDS = {"budget", "plugin", "runtime", "api", "BUDGET"}
 _ROOT_HELP = {
     "budget": "Create and list saved budgets",
-    "plugin": "Discover installed plugins; enable them under a budget name",
+    "plugin": "Discover, review and install marketplace plugins; manage activation and settings under a budget name",
     "runtime": "Offline runtime maintenance and journal identity recovery",
     "BUDGET": "Address a saved budget by its name or permanent ID",
     "api": "Advanced local operations; use whab api --help",
@@ -124,20 +132,15 @@ def parser(options, argv=()):
         formatter_class=argparse.RawDescriptionHelpFormatter)
     create.add_argument("name", help="Unique budget name (1–100 characters)")
     create.add_argument("--path", help="Directory or .whab file; expands ~ even when quoted. Default: runtime-managed location")
-    plugin = groups.add_parser("plugin", help=_ROOT_HELP["plugin"],
-        epilog="Enable for a budget: whab BUDGET plugin enable PLUGIN\n\n" + overview(catalog),
-        formatter_class=argparse.RawDescriptionHelpFormatter)
-    plugin.add_argument("action", choices=("list",), nargs="?", default="list", help="List installed plugin documentation offline")
+    add_marketplace(groups, overview(catalog), _ROOT_HELP["plugin"])
     add_runtime_parser(groups)
     scoped = groups.add_parser("BUDGET", help=_ROOT_HELP["BUDGET"],
         epilog=VOID_HELP + "\n\n" + TRANSFER_HELP, formatter_class=argparse.RawDescriptionHelpFormatter,
         usage="whab BUDGET {account,category,plan,settings,plugin,bank,history,import,insights,transactions,trnx} ...")
     scoped.add_argument("target", help=argparse.SUPPRESS)
     commands = scoped.add_subparsers(dest="command", required=True)
-    plugins = commands.add_parser("plugin", help="List, enable or disable this budget's plugins",
-        epilog="Example: whab empty-budget plugin enable ynab-zip-importer\nChanges apply live where supported; otherwise restart_required is returned. CLI is an installed management tool, not a budget toggle. Required storage cannot be disabled. Web is optional and can be disabled.")
-    plugins.add_argument("action", choices=("list", "status", "enable", "disable"), help="list/status read selections; enable/disable save an explicit plugin choice")
-    plugins.add_argument("plugin", nargs="?", help="Identifier from whab plugin list; required for enable/disable")
+    if requested in (None, "plugin"):
+        add_plugin_controls(commands)
     if requested in (None, "bank"):
         add_bank_parser(commands, documentation=bank_help(argv, catalog))
     if requested in (None, "history"):
@@ -147,11 +150,7 @@ def parser(options, argv=()):
     if requested in (None, "category"):
         add_category_parser(commands, catalog)
     if requested in (None, "settings"):
-        settings = commands.add_parser("settings", help="Read or change this budget's preferences")
-        preferences = settings.add_subparsers(dest="preference", required=True)
-        currency = preferences.add_parser("currency", help="Read or set the budget default currency",
-            epilog='Examples: whab "My budget" settings currency   |   whab "My budget" settings currency EUR')
-        currency.add_argument("code", nargs="?", help="Supported uppercase ISO code. Omit to read the default (initially USD).")
+        add_settings_parser(commands)
     if requested in (None, "plan"):
         add_plan_parser(commands)
     if requested in (None, "import"):
@@ -226,14 +225,14 @@ def configuration(args):
     return str(Path(home).expanduser().resolve()), environment, args.ca or defaults.get("ca")
 
 
-def exchange(connection, method, path, *, import_errors=False, plugin_errors=False, bank_errors=False, ledger_errors=False, **kwargs):
+def exchange(connection, method, path, *, accepted=(200,), import_errors=False, plugin_errors=False, bank_errors=False, ledger_errors=False, **kwargs):
     with connection.stream(method, path, **kwargs) as response:
         raw = bytearray()
         for chunk in response.iter_bytes():
             raw.extend(chunk)
             if len(raw) > 16 * 1024 * 1024:
                 raise CommandError("WHAB response exceeds 16 MiB.")
-        if response.status_code != 200:
+        if response.status_code not in accepted:
             if ledger_errors:
                 try:
                     body = json.loads(raw)
@@ -250,10 +249,12 @@ def exchange(connection, method, path, *, import_errors=False, plugin_errors=Fal
                 message = bank_error(raw)
                 if message:
                     raise CommandError(message)
-            if plugin_errors and response.status_code in {400, 409}:
+            if plugin_errors and response.status_code in {400, 404, 409}:
                 message = selection_error(raw)
                 if message:
                     raise CommandError(message)
+                if response.status_code == 404:
+                    raise CommandError("Plugin settings or action unavailable. Check plugin status, dependencies and restart_required.")
             detail = None
             if import_errors and response.status_code in {400, 409, 413}:
                 try:
@@ -320,7 +321,10 @@ def execute(args, home, environment, ca):
         validate_search(args, CommandError)
     raw, fingerprint = import_file(args) if args.scope == "BUDGET" and args.command == "import" else (None, None)
     from .local_transport import LocalClient
-    with local_connection(home, environment, ca=ca, client_factory=LocalClient) as connection:
+    options = {"request_timeout": 1800} if args.scope == "plugin" and args.market_action in {"review", "install"} else {}
+    with local_connection(home, environment, ca=ca, client_factory=LocalClient, **options) as connection:
+        if args.scope == "plugin":
+            return execute_marketplace(connection, args, exchange)
         if args.scope == "budget":
             if args.action == "list":
                 return exchange(connection, "GET", PREFIX + "/budgets")
@@ -329,9 +333,7 @@ def execute(args, home, environment, ca):
         identifier = resolve_budget(connection, args.target)
         prefix = "/budgets/" + quote(identifier, safe="") + PREFIX
         if args.command == "settings":
-            from .currency import budget_currency
-            code = budget_currency(connection, identifier, prefix, exchange, CommandError, save=args.code)
-            return {"budget": args.target, "budgetId": identifier, "defaultCurrency": code}
+            return execute_settings(connection, identifier, prefix, args, exchange, CommandError)
         if args.command == "plan":
             return execute_plan(connection, identifier, prefix, args, exchange, CommandError)
         if args.command in {"transactions", "trnx"} and args.filter in {"void", "unvoid"}:
@@ -380,6 +382,11 @@ def execute(args, home, environment, ca):
         if args.command == "import":
             return execute_import(connection, identifier, args, raw, fingerprint)
         if args.command == "plugin":
+            api = "/budgets/" + quote(identifier, safe="") + "/api"
+            if args.action in {"settings", "run"}:
+                return settings_operation(connection, api, args, exchange, CommandError)
+            if args.action == "storage":
+                return storage_operation(connection, api, args, exchange)
             if args.action in {"list", "status"}:
                 result = exchange(connection, "GET", prefix + "/plugins")
             else:
@@ -410,6 +417,12 @@ def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     try:
         options = options_parser()
+        # Legacy provider --profile after bank profile-save is distinct from the global connection profile.
+        if "profile-save" in argv and not any(arg.partition("=")[0] == "--provider-profile" for arg in argv):
+            start = argv.index("profile-save")
+            if argv[start-1:start] == ["bank"]:
+                argv[start:] = [arg.replace("--profile", "--provider-profile", 1) if arg.partition("=")[0] == "--profile" else arg
+                                for arg in argv[start:]]
         global_args, remaining = options.parse_known_args(argv)
         if remaining and remaining[0] == "api":
             # The advanced adapter retains its existing operation-specific help.
@@ -425,7 +438,7 @@ def main(argv=None):
         args = parser(options, remaining).parse_args(remaining, namespace=global_args)
         if args.scope == "runtime":
             result = execute_runtime(args, CommandError)
-        elif args.scope == "plugin":
+        elif args.scope == "plugin" and args.market_action in {None, "list"}:
             result = describe(installed_catalog())
         else:
             result = execute(args, *configuration(args))

@@ -16,6 +16,11 @@ python3.15 -m venv .venv
 
 Already cloned? Start in `whab/app/` and omit the first two commands. The installer installs the host, CLI and supported plugins from the checkout. It also installs development tools so an agent can extend the app. Before upgrading an existing setup, [preserve its runtime home and keys](../README.md#existing-development-checkouts).
 
+
+## Manage plugins and preferences
+
+Run `whab plugin catalog` to see what the local host can install. Use `whab plugin review PLUGIN`, inspect its packages, and pass the returned token to `whab plugin install --token TOKEN`. Then use `whab BUDGET plugin enable PLUGIN` and `whab BUDGET plugin settings PLUGIN` to discover its settings. Read a setting’s schema by appending its action ID. Apply it with `whab BUDGET plugin run PLUGIN ACTION --input FILE` and check the saved status. Use `whab BUDGET settings --help` for budget preferences and `whab BUDGET plugin disable PLUGIN` to turn a plugin off. The [CLI guide](../app/plugins/interface/cli/README.md#manage-plugins-and-settings-from-the-cli) includes private input, storage roles and worked examples.
+
 ## 2. Create a practice budget
 
 Keep runtime files outside the checkout. In the same terminal:

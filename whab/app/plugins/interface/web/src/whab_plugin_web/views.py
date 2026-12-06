@@ -364,6 +364,7 @@ def build_context(data, status, items, *, workspace, page, month, selected=None)
         "currencies": data.get("currencies", [currency]),
         "currency_choices": [(code, currency_minor_units(code)) for code in SUPPORTED_CURRENCIES],
         "minor_units": currency_minor_units(currency),
+        "budget_theme": data.get("viewPreferences", {}).get("theme", "browser"),
         "default_currency": data.get("viewPreferences", {}).get("defaultCurrency", "USD"),
         "hidden_account_ids": data.get("viewPreferences", {}).get("hiddenAccountIds", []),
         "account_totals": data.get("accountSummariesByCurrency", {}),

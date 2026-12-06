@@ -9301,6 +9301,355 @@
       ],
       "retry": "Read settings currency to inspect a save after interruption.",
       "availability": "CLI 2.28+, WHAB 2.95+. whab BUDGET settings currency [CODE]."
+    },
+    {
+      "name": "plugin.catalog",
+      "kind": "local",
+      "summary": "Browse the curated installable packages on the running host.",
+      "input": {
+        "description": "Arguments and fields for the device-local command.",
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "output": {
+        "description": "JSON returned by the addressed local host.",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "input": {},
+          "output": {
+            "plugins": []
+          }
+        }
+      ],
+      "side_effects": "Reads package versions and dependency metadata.",
+      "permissions": "Local HTTPS host and the selected environment. Use a private file or stdin for confidential settings.",
+      "scope": "Device environment for installation. Personal workspace of the addressed budget for activation and configuration.",
+      "errors": [
+        "Incompatible packages, expired reviews, unavailable actions and invalid inputs are rejected."
+      ],
+      "retry": "Inspect installed, active or saved state before retrying a change. Obtain a new review after expiry. No automatic replay.",
+      "availability": "whab plugin catalog"
+    },
+    {
+      "name": "plugin.review",
+      "kind": "local",
+      "summary": "Prepare and inspect the exact packages and dependencies for installation.",
+      "input": {
+        "description": "Arguments and fields for the device-local command.",
+        "type": "object",
+        "properties": {
+          "plugin": {
+            "type": "string",
+            "description": "Installed or catalog plugin ID."
+          }
+        },
+        "required": [
+          "plugin"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "description": "JSON returned by the addressed local host.",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "input": {
+            "plugin": "bank-logos"
+          },
+          "output": {
+            "token": "fictional-review",
+            "expires_in": 900
+          }
+        }
+      ],
+      "side_effects": "Prepares isolated artifacts and a single-use 15-minute token.",
+      "permissions": "Local HTTPS host and the selected environment. Use a private file or stdin for confidential settings.",
+      "scope": "Device environment for installation. Personal workspace of the addressed budget for activation and configuration.",
+      "errors": [
+        "Incompatible packages, expired reviews, unavailable actions and invalid inputs are rejected."
+      ],
+      "retry": "Inspect installed, active or saved state before retrying a change. Obtain a new review after expiry. No automatic replay.",
+      "availability": "whab plugin review PLUGIN"
+    },
+    {
+      "name": "plugin.install",
+      "kind": "local",
+      "summary": "Install a reviewed package set into this WHAB environment.",
+      "input": {
+        "description": "Arguments and fields for the device-local command.",
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Current host review token."
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "description": "JSON returned by the addressed local host.",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "input": {
+            "token": "fictional-review"
+          },
+          "output": {
+            "installed": [
+              "bank-logos"
+            ]
+          }
+        }
+      ],
+      "side_effects": "Installs the prepared packages. Budget activation is a separate command.",
+      "permissions": "Local HTTPS host and the selected environment. Use a private file or stdin for confidential settings.",
+      "scope": "Device environment for installation. Personal workspace of the addressed budget for activation and configuration.",
+      "errors": [
+        "Incompatible packages, expired reviews, unavailable actions and invalid inputs are rejected."
+      ],
+      "retry": "Inspect installed, active or saved state before retrying a change. Obtain a new review after expiry. No automatic replay.",
+      "availability": "whab plugin install --token TOKEN"
+    },
+    {
+      "name": "plugin.settings",
+      "kind": "local",
+      "summary": "Inspect active plugin settings and available actions or read one action schema.",
+      "input": {
+        "description": "Arguments and fields for the device-local command.",
+        "type": "object",
+        "properties": {
+          "plugin": {
+            "type": "string",
+            "description": "Installed or catalog plugin ID."
+          },
+          "operation": {
+            "type": "string",
+            "description": "Exact settings action reported by the host."
+          }
+        },
+        "required": [
+          "plugin"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "description": "JSON returned by the addressed local host.",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "input": {
+            "plugin": "bank-logos"
+          },
+          "output": {
+            "plugin": "bank-logos",
+            "insights": [],
+            "actions": [],
+            "operations": []
+          }
+        }
+      ],
+      "side_effects": "Reads plugin status and contracts from the addressed host.",
+      "permissions": "Local HTTPS host and the selected environment. Use a private file or stdin for confidential settings.",
+      "scope": "Device environment for installation. Personal workspace of the addressed budget for activation and configuration.",
+      "errors": [
+        "Incompatible packages, expired reviews, unavailable actions and invalid inputs are rejected."
+      ],
+      "retry": "Inspect installed, active or saved state before retrying a change. Obtain a new review after expiry. No automatic replay.",
+      "availability": "whab BUDGET plugin settings PLUGIN [ACTION]"
+    },
+    {
+      "name": "plugin.run",
+      "kind": "local",
+      "summary": "Run one SDK settings action, categorization action or typed local plugin operation.",
+      "input": {
+        "description": "Arguments and fields for the device-local command.",
+        "type": "object",
+        "properties": {
+          "plugin": {
+            "type": "string",
+            "description": "Installed or catalog plugin ID."
+          },
+          "operation": {
+            "type": "string",
+            "description": "Exact settings action reported by the host."
+          },
+          "input": {
+            "type": "object",
+            "description": "Action fields from private JSON, without workspace, action or pluginId."
+          }
+        },
+        "required": [
+          "plugin",
+          "operation"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "description": "JSON returned by the addressed local host.",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "input": {
+            "plugin": "ai-credentials",
+            "operation": "status"
+          },
+          "output": {
+            "providers": []
+          }
+        }
+      ],
+      "side_effects": "Executes the advertised action. Its contract describes effects, including external provider calls.",
+      "permissions": "Local HTTPS host and the selected environment. Use a private file or stdin for confidential settings.",
+      "scope": "Device environment for installation. Personal workspace of the addressed budget for activation and configuration.",
+      "errors": [
+        "Incompatible packages, expired reviews, unavailable actions and invalid inputs are rejected."
+      ],
+      "retry": "Inspect installed, active or saved state before retrying a change. Obtain a new review after expiry. No automatic replay.",
+      "availability": "whab BUDGET plugin run PLUGIN ACTION [--input FILE|-]"
+    },
+    {
+      "name": "plugin.storage",
+      "kind": "local",
+      "summary": "Inspect storage roles, preview and attach a copy, promote, disable or retry it.",
+      "input": {
+        "description": "Arguments and fields for the device-local command.",
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "Storage action."
+          },
+          "id": {
+            "type": "string",
+            "description": "Destination plugin, preview ID or copy ID as shown by help."
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "description": "JSON returned by the addressed local host.",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "input": {
+            "action": "status"
+          },
+          "output": {
+            "copies": []
+          }
+        }
+      ],
+      "side_effects": "Reading and previewing do not change authority. Attaching syncs, promoting switches primary, and disabling stops a secondary copy.",
+      "permissions": "Local HTTPS host and the selected environment. Use a private file or stdin for confidential settings.",
+      "scope": "Device environment for installation. Personal workspace of the addressed budget for activation and configuration.",
+      "errors": [
+        "Incompatible packages, expired reviews, unavailable actions and invalid inputs are rejected."
+      ],
+      "retry": "Inspect installed, active or saved state before retrying a change. Obtain a new review after expiry. No automatic replay.",
+      "availability": "whab BUDGET plugin storage {status,preview,attach,promote,disable,retry} --help"
+    },
+    {
+      "name": "settings.preferences",
+      "kind": "local",
+      "summary": "Read budget display preferences and choose a theme or sidebar visibility.",
+      "input": {
+        "description": "Arguments and fields for the device-local command.",
+        "type": "object",
+        "properties": {
+          "theme": {
+            "type": "string",
+            "description": "browser, light or dark."
+          },
+          "account_id": {
+            "type": "string",
+            "description": "Account ID to show or hide."
+          },
+          "visible": {
+            "type": "boolean",
+            "description": "Whether the account appears in the sidebar."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output": {
+        "description": "JSON returned by the addressed local host.",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "input": {
+            "theme": "dark"
+          },
+          "output": {
+            "theme": "dark"
+          }
+        }
+      ],
+      "side_effects": "Explicit changes save budget preferences without changing ledger balances.",
+      "permissions": "Local HTTPS host and the selected environment. Use a private file or stdin for confidential settings.",
+      "scope": "Device environment for installation. Personal workspace of the addressed budget for activation and configuration.",
+      "errors": [
+        "Incompatible packages, expired reviews, unavailable actions and invalid inputs are rejected."
+      ],
+      "retry": "Inspect installed, active or saved state before retrying a change. Obtain a new review after expiry. No automatic replay.",
+      "availability": "whab BUDGET settings {list,theme,sidebar} --help"
+    },
+    {
+      "name": "settings.copies",
+      "kind": "local",
+      "summary": "Inspect portable budget save destinations, add a copy and save configured copies.",
+      "input": {
+        "description": "Arguments and fields for the device-local command.",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Human-readable copy name."
+          },
+          "path": {
+            "type": "string",
+            "description": "Absolute .whab destination."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output": {
+        "description": "JSON returned by the addressed local host.",
+        "type": "object"
+      },
+      "examples": [
+        {
+          "input": {},
+          "output": {
+            "copies": []
+          }
+        }
+      ],
+      "side_effects": "Adding a destination and saving copies writes portable budget files on this device.",
+      "permissions": "Local HTTPS host and the selected environment. Use a private file or stdin for confidential settings.",
+      "scope": "Device environment for installation. Personal workspace of the addressed budget for activation and configuration.",
+      "errors": [
+        "Incompatible packages, expired reviews, unavailable actions and invalid inputs are rejected."
+      ],
+      "retry": "Inspect installed, active or saved state before retrying a change. Obtain a new review after expiry. No automatic replay.",
+      "availability": "whab BUDGET settings {copies,add-copy,save-copies} --help"
     }
   ]
 }

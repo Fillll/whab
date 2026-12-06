@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.96.0 — 2026-12-06
+
+PR: [#238](https://github.com/Fillll/whab/pull/238)
+
+- Expose active plugin settings contracts to the local CLI. Keep transient hosts alive for outstanding marketplace reviews and share a portable Web theme with Settings.
+
 ## 2.95.0 — 2026-12-06
 
 PR: [#237](https://github.com/Fillll/whab/pull/237)

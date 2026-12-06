@@ -119,7 +119,8 @@ class HostOwner:
             self.last_active = monotonic()
 
     def required(self):
-        if self.persistent:
+        from whab.plugins.marketplace import marketplace
+        if self.persistent or marketplace.awaiting_installation():
             return True
         applications = self.app.state.host.applications.values()
         return any(app.state.ui_plugin or app.state.budget_runtime._active.services["interfaces"].enabled()
@@ -187,7 +188,7 @@ def run_host(settings, *, transient=False, persistent=False, wrapper=None):
 
 
 @contextmanager
-def local_connection(home, environment="sandbox", *, ca=None, timeout=_STARTUP_SECONDS, client_factory=None):
+def local_connection(home, environment="sandbox", *, ca=None, timeout=_STARTUP_SECONDS, client_factory=None, request_timeout=60):
     """Acquire a host lease before execution; never retry an executed operation."""
     directory = runtime_directory(home, environment)
     child, client, lease = None, None, None
@@ -212,7 +213,7 @@ def local_connection(home, environment="sandbox", *, ca=None, timeout=_STARTUP_S
                 factory = client_factory or httpx.Client
                 client = factory(base_url=endpoint["url"], verify=ssl.create_default_context(cafile=ca or endpoint["ca"]),
                     headers={"Authorization": "Bearer " + endpoint["token"]},
-                    trust_env=False, follow_redirects=False, timeout=60)
+                    trust_env=False, follow_redirects=False, timeout=request_timeout)
                 try:
                     response = client.post("/api/local/v1/leases", json={"pid": os.getpid()})
                     if response.status_code == 200:
