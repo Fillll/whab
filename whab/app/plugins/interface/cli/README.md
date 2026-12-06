@@ -75,6 +75,47 @@ Operational failures print JSON to stderr and exit 1; argument usage errors exit
 Keep access tokens in the named environment variable, and preserve HTTPS certificate
 verification. Read the sections below for profile precedence and remote access.
 
+## Monthly budget planning
+
+`whab "My budget" plan show` reads the current month's plan in USD. Choose a different
+month or currency explicitly. These examples use a fictional funded budget.
+
+```sh
+whab "My budget" category group create Projects
+whab "My budget" category create Supplies --parent Projects --target 25000
+whab "My budget" plan show --month 2026-12 --format table
+whab "My budget" plan assign "Projects / Supplies" --month 2026-12 --amount 25000 --agent Codex
+whab "My budget" plan show --month 2026-12 --group Projects
+whab "My budget" plan show --month 2026-12 --status overspent
+whab "My budget" plan fund-next --month 2026-12 --amount 10000 --agent Codex
+whab "My budget" plan rollover balance --month 2026-12 --agent Codex
+whab "My budget" plan show --month 2027-01 --category "Projects / Supplies"
+```
+
+Read `summary.readyToAssign` and `summary.fundingCapacity` before allocating money.
+`--amount` sets an absolute total in integer minor units. For USD, `25000` assigns
+$250.00 and `0` releases the existing assignment. A category target is a planning
+goal. Each monthly assignment funds that envelope. Income, Transfer and Opening
+Balance categories have separate accounting treatment and cannot receive assignments.
+
+`spent` is posted on-budget expense activity net of refunds. `assignedMinusSpent`
+compares spending to this month's assignment alone. `available` includes signed
+carryover. With `--status underspent` the envelope has money left, `balanced`
+means zero, and `overspent` means the balance is negative. Category and group
+names or IDs filter the envelope rows. The summary always covers the whole month
+in one currency, including uncategorized spending. Allocations start in the budget's start month.
+
+Rollover applies to a single outgoing month and currency. `category` carries each
+envelope's surplus or deficit to the next month. `balance` pools the balances
+into next month's funding. `fund-next` independently reserves an amount for the
+following month. Inspect that month to see the incoming policy and funds.
+
+JSON is the default. For a decision based on an earlier read, pass its `revision`
+using `--revision`. A stale decision is refused. Each write returns its request ID
+and saved revision after readback. If the response is interrupted, inspect
+`plan show` and `history list`. For an exact retry keep the original budget, month,
+currency, category ID, amount or mode, revision, request ID and audit metadata.
+
 ## Recover a stopped runtime after reboot
 
 If startup reports `effect_identity_recovery_required`, stop WHAB and its CLI jobs,

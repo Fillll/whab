@@ -62,7 +62,8 @@ def intent(args, observed, operation, payload):
             **({'history': history} if history else {})}
 
 
-def saved_edit(connection, identifier, prefix, args, exchange, error, original, observed, read, verify):
+def saved_edit(connection, identifier, prefix, args, exchange, error, original, observed, read, verify,
+               *, inspect="category list or trnx list"):
     try:
         saved = checked(exchange(connection, 'POST', prefix + '/commands', ledger_errors=True, json=original), identifier, error)
         verified = read()
@@ -75,7 +76,7 @@ def saved_edit(connection, identifier, prefix, args, exchange, error, original, 
         refused = getattr(failure, 'status_code', None) in {400, 409}
         raise error(('Record edit refused; no new edit was saved. ' if refused else 'Record edit was not confirmed; it may have been saved. ')
                     + (str(failure) + '. ' if refused else '')
-                    + 'No automatic retry. Inspect category list or trnx list and history. Retain budgetId '
+                    + f'No automatic retry. Inspect {inspect} and history. Retain budgetId '
                     + identifier + ' and the exact original intent: ' + json.dumps(original) + '.') from failure
     return {**verified, 'budget': args.target, 'data': record,
             'requestId': original['request_id'], 'expectedRevision': original['expected_revision'],

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.94.0 — 2026-12-06
+
+PR: [#236](https://github.com/Fillll/whab/pull/236)
+
+- Monthly CLI summaries can include named expense envelopes and incoming and outgoing rollover settings for the chosen month and currency.
+
 ## 2.93.0 — 2026-12-03
 
 PR: [#234](https://github.com/Fillll/whab/pull/234)

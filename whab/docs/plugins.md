@@ -964,6 +964,12 @@ management is refused. The public `whab.plugins.local.local_connection` adapter
 still defaults to sandbox for existing consumers. CLI 2.0 explicitly selects
 production by default and preserves explicit sandbox profiles/options.
 
+WHAB 2.94 supports `includeEnvelopes=true` on this summary route. It returns
+named expense envelopes (target, carryover, assigned, net spent and available),
+category group IDs and names, the budget start month and both rollover modes.
+These fields share the monthly summary's currency and revision. CLI planning
+writes use the existing guarded `assign`, `assign_next_month` and `set_rollover_mode` commands.
+
 `BankAdapter(factory, sync_interval_seconds=None)` may declare a periodic sync
 interval from 60 seconds to 31 days. Existing descriptors default to no scheduled
 work. Plaid declares 3,600 seconds. The host invokes its ordinary coordinator sync,

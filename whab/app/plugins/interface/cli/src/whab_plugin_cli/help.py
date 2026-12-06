@@ -19,6 +19,7 @@ class CommandParser(argparse.ArgumentParser):
 
 AGENT_WORKFLOW = """Agent workflow (examples use fictional names/IDs):
   whab budget list
+  whab "My budget" plan show --status overspent --format table
   whab "My budget" account list --unclassified --format table
   whab "My budget" trnx list --since 2026-08-01 --merchant "Fictional Village" --format table
   whab "My budget" trnx uncategorized --month 2026-11 --format table
@@ -40,6 +41,7 @@ and request ID for an exact retry. Never create a new intent just to retry.
 Discovery:
   whab BUDGET --help                     name-addressed local commands
   whab BUDGET category --help            create, move and safely delete by name/ID
+  whab BUDGET plan --help                inspect spending, assign funds and choose rollover
   whab BUDGET account --help             inspect/classify by unique name or ID
   whab BUDGET bank --help                mappings, schedules and investments
   whab BUDGET import --help              importer-owned migration workflows

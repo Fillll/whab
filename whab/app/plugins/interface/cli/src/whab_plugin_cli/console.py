@@ -39,6 +39,7 @@ lazy from .bank_commands import add_bank_parser, bank_error, bank_request
 lazy from .bulk_commands import add_edit_many, bulk_table, execute_accounts, execute_transactions
 lazy from .category_commands import add_category_parser, category_table, execute_categories
 lazy from .history_commands import add_history_parser, execute_history
+lazy from .plan_commands import add_plan_parser, execute_plan, plan_table
 lazy from .record_edits import add_note_parser, execute_note, note_table
 lazy from .review_commands import review_audit_table
 lazy from .runtime_commands import execute_runtime, runtime_table
@@ -91,7 +92,7 @@ def parser(options, argv=()):
         return root
     root_help = len(argv) == 1 and argv[0] in {"-h", "--help"}
     requested = argv[2] if len(argv) > 2 and argv[0] == "BUDGET" else None
-    if requested not in {"account", "category", "plugin", "bank", "history", "import", "insights", "transactions", "trnx"}:
+    if requested not in {"account", "category", "plan", "plugin", "bank", "history", "import", "insights", "transactions", "trnx"}:
         requested = None
     discovery = requested in {"bank", "import", "plugin"} or bool(argv) and argv[0] == "plugin"
     action = argv[3] if requested in {"transactions", "trnx"} and len(argv) > 3 else None
@@ -130,7 +131,7 @@ def parser(options, argv=()):
     add_runtime_parser(groups)
     scoped = groups.add_parser("BUDGET", help=_ROOT_HELP["BUDGET"],
         epilog=VOID_HELP + "\n\n" + TRANSFER_HELP, formatter_class=argparse.RawDescriptionHelpFormatter,
-        usage="whab BUDGET {account,category,plugin,bank,history,import,insights,transactions,trnx} ...")
+        usage="whab BUDGET {account,category,plan,plugin,bank,history,import,insights,transactions,trnx} ...")
     scoped.add_argument("target", help=argparse.SUPPRESS)
     commands = scoped.add_subparsers(dest="command", required=True)
     plugins = commands.add_parser("plugin", help="List, enable or disable this budget's plugins",
@@ -145,6 +146,8 @@ def parser(options, argv=()):
         add_account_parser(commands, catalog)
     if requested in (None, "category"):
         add_category_parser(commands, catalog)
+    if requested in (None, "plan"):
+        add_plan_parser(commands)
     if requested in (None, "import"):
         workflow = import_help(argv, catalog)
         imports = commands.add_parser("import", help="Preview or commit a ZIP import into this empty budget",
@@ -319,6 +322,8 @@ def execute(args, home, environment, ca):
                 json={"name": args.name, "path": create_path(args.name, args.path)})
         identifier = resolve_budget(connection, args.target)
         prefix = "/budgets/" + quote(identifier, safe="") + PREFIX
+        if args.command == "plan":
+            return execute_plan(connection, identifier, prefix, args, exchange, CommandError)
         if args.command in {"transactions", "trnx"} and args.filter in {"void", "unvoid"}:
             return execute_void(connection, identifier, prefix, args, exchange, CommandError)
         if args.command in {"transactions", "trnx"} and args.filter in {"transfers", "match-transfer", "unmatch-transfer", "match-transfers", "transfer-audit", "repair-transfers"}:
@@ -414,6 +419,8 @@ def main(argv=None):
             result = execute(args, *configuration(args))
         if args.scope == "runtime" and args.format == "table":
             print(runtime_table(result))
+        elif getattr(args, "command", None) == "plan" and args.format == "table":
+            print(plan_table(result))
         elif getattr(args, "format", None) == "table":
             print(void_table(result) if getattr(args, "filter", None) in {"void", "unvoid"} else review_audit_table(result) if getattr(args, "filter", None) == "review-audit" else transfer_table(result) if getattr(args, "filter", None) in {"transfers", "match-transfer", "unmatch-transfer", "match-transfers", "transfer-audit", "repair-transfers"} else account_table(result) if args.command == "account" and args.account_action == "create" else bulk_table(result) if "dryRun" in result and args.command != "category" else account_table(result) if args.command == "account" else category_table(result) if args.command == "category"
                   else note_table(result) if args.filter == "note" else search_table(result) if args.filter == "list" else transaction_table(result))

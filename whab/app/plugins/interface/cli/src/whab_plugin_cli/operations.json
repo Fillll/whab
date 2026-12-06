@@ -8582,6 +8582,561 @@
       ],
       "retry": "Retain the complete ordered IDs/action, original revision, fingerprint, request ID, agent and batch. Exact successful retries return the durable original receipt after restart without extra changes/history/saves. Never replace uncertain intent with fresh metadata.",
       "availability": "CLI 2.24+, WHAB 2.82+, SQLite 1.30+ or JSON 1.22+ implementing native TransactionVoiding. Help and documentation work offline."
+    },
+    {
+      "name": "plan.show",
+      "kind": "local",
+      "summary": "Inspect remaining or overspent envelopes after carryover and net spending. Optional category or group and status filters affect only envelope rows.",
+      "input": {
+        "type": "object",
+        "description": "Name-addressed console arguments.",
+        "properties": {
+          "budget": {
+            "type": "string",
+            "description": "Unique budget name or permanent ID."
+          },
+          "month": {
+            "type": "string",
+            "description": "Calendar month YYYY-MM. Writes require an explicit month."
+          },
+          "currency": {
+            "type": "string",
+            "description": "Supported uppercase ISO currency code.",
+            "default": "USD"
+          },
+          "format": {
+            "type": "string",
+            "description": "Output format.",
+            "enum": [
+              "json",
+              "table"
+            ],
+            "default": "json"
+          },
+          "group": {
+            "type": "string",
+            "description": "Exact group name or ID, mutually exclusive with category."
+          },
+          "category": {
+            "type": "string",
+            "description": "Expense category ID, unique exact name or Group / Category within the selected currency."
+          },
+          "status": {
+            "type": "string",
+            "description": "Filter by signed available balance.",
+            "enum": [
+              "underspent",
+              "balanced",
+              "overspent"
+            ]
+          }
+        },
+        "required": [
+          "budget"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Budget identity, revision and currency-scoped monthly summary, rollover modes and named envelopes. JSON amounts are integer minor units. Writes include verification and request metadata.",
+        "required": [
+          "budget",
+          "budgetId",
+          "revision",
+          "data"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "budget": "Practice",
+            "month": "2026-12",
+            "group": "Projects"
+          },
+          "output": {
+            "budget": "Practice",
+            "budgetId": "fictional-budget",
+            "revision": "example-revision",
+            "data": {
+              "month": "2026-12",
+              "currency": "USD",
+              "currencyMinorUnits": 2,
+              "budgetStartMonth": "2026-12",
+              "incomingRolloverMode": null,
+              "rolloverMode": "category",
+              "groups": [
+                {
+                  "id": "fictional-projects",
+                  "name": "Projects"
+                }
+              ],
+              "summary": {
+                "income": 0,
+                "classifiedIncome": 0,
+                "unclassifiedIncome": 0,
+                "openingFunding": 0,
+                "transferFunding": 0,
+                "carriedIn": 50000,
+                "carriedInUnassigned": 50000,
+                "carriedInSetAside": 0,
+                "fundingCapacity": 15000,
+                "previousOverspending": 0,
+                "balanceCarryover": 0,
+                "assignedNextMonth": 10000,
+                "spent": 5000,
+                "assigned": 25000,
+                "available": 20000,
+                "readyToAssign": 15000
+              },
+              "envelopes": [
+                {
+                  "id": "fictional-supplies",
+                  "name": "Supplies",
+                  "group": "Projects",
+                  "parentId": "fictional-projects",
+                  "target": 25000,
+                  "carryover": 0,
+                  "assigned": 25000,
+                  "spent": 5000,
+                  "available": 20000,
+                  "assignedMinusSpent": 20000,
+                  "status": "underspent"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "side_effects": "Read-only projection at one revision.",
+      "permissions": "Authenticated local access to the explicitly addressed budget.",
+      "scope": "Personal workspace, one month and currency.",
+      "errors": [
+        "Unknown or ambiguous names, an unsupported currency or a mismatched month/budget fail. Writes also enforce funding capacity, the budget start month and revision guards."
+      ],
+      "retry": "Repeat the read for a fresh plan.",
+      "availability": "CLI 2.27+, host 2.94+. whab BUDGET plan show --help."
+    },
+    {
+      "name": "plan.assign",
+      "kind": "local",
+      "summary": "Set one expense envelope's absolute monthly assignment.",
+      "input": {
+        "type": "object",
+        "description": "Name-addressed console arguments.",
+        "properties": {
+          "budget": {
+            "type": "string",
+            "description": "Unique budget name or permanent ID."
+          },
+          "month": {
+            "type": "string",
+            "description": "Calendar month YYYY-MM. Writes require an explicit month."
+          },
+          "currency": {
+            "type": "string",
+            "description": "Supported uppercase ISO currency code.",
+            "default": "USD"
+          },
+          "format": {
+            "type": "string",
+            "description": "Output format.",
+            "enum": [
+              "json",
+              "table"
+            ],
+            "default": "json"
+          },
+          "category": {
+            "type": "string",
+            "description": "Expense category ID, unique exact name or Group / Category within the selected currency."
+          },
+          "amount": {
+            "type": "integer",
+            "description": "Absolute allocation in integer currency minor units. Zero releases the allocation.",
+            "minimum": 0
+          },
+          "agent": {
+            "type": "string",
+            "description": "Optional audit actor label."
+          },
+          "batch": {
+            "type": "string",
+            "description": "Optional history batch label."
+          },
+          "revision": {
+            "type": "string",
+            "description": "Expected opaque revision, defaulting to the observed revision."
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Unique request ID. Preserve it for exact recovery."
+          }
+        },
+        "required": [
+          "budget",
+          "month",
+          "category",
+          "amount"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Budget identity, revision and currency-scoped monthly summary, rollover modes and named envelopes. JSON amounts are integer minor units. Writes include verification and request metadata.",
+        "required": [
+          "budget",
+          "budgetId",
+          "revision",
+          "data",
+          "requestId",
+          "expectedRevision",
+          "savedRevision",
+          "replayed"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "budget": "Practice",
+            "month": "2026-12",
+            "category": "Projects / Supplies",
+            "amount": 25000
+          },
+          "output": {
+            "budget": "Practice",
+            "budgetId": "fictional-budget",
+            "revision": "example-revision",
+            "data": {
+              "month": "2026-12",
+              "currency": "USD",
+              "currencyMinorUnits": 2,
+              "budgetStartMonth": "2026-12",
+              "incomingRolloverMode": null,
+              "rolloverMode": "category",
+              "groups": [
+                {
+                  "id": "fictional-projects",
+                  "name": "Projects"
+                }
+              ],
+              "summary": {
+                "income": 0,
+                "classifiedIncome": 0,
+                "unclassifiedIncome": 0,
+                "openingFunding": 0,
+                "transferFunding": 0,
+                "carriedIn": 50000,
+                "carriedInUnassigned": 50000,
+                "carriedInSetAside": 0,
+                "fundingCapacity": 15000,
+                "previousOverspending": 0,
+                "balanceCarryover": 0,
+                "assignedNextMonth": 10000,
+                "spent": 5000,
+                "assigned": 25000,
+                "available": 20000,
+                "readyToAssign": 15000
+              },
+              "envelopes": [
+                {
+                  "id": "fictional-supplies",
+                  "name": "Supplies",
+                  "group": "Projects",
+                  "parentId": "fictional-projects",
+                  "target": 25000,
+                  "carryover": 0,
+                  "assigned": 25000,
+                  "spent": 5000,
+                  "available": 20000,
+                  "assignedMinusSpent": 20000,
+                  "status": "underspent"
+                }
+              ]
+            },
+            "requestId": "example-request",
+            "expectedRevision": "prior-revision",
+            "savedRevision": "example-revision",
+            "replayed": false
+          }
+        }
+      ],
+      "side_effects": "One guarded, audited ledger command with saved readback.",
+      "permissions": "Authenticated local access to the explicitly addressed budget.",
+      "scope": "Personal workspace, one month and currency.",
+      "errors": [
+        "Unknown or ambiguous names, an unsupported currency or a mismatched month/budget fail. Writes also enforce funding capacity, the budget start month and revision guards."
+      ],
+      "retry": "Read the plan and history after uncertainty. Replay a write only with its original request ID, revision, stable identifiers and other arguments.",
+      "availability": "CLI 2.27+, host 2.94+. whab BUDGET plan assign --help."
+    },
+    {
+      "name": "plan.fund-next",
+      "kind": "local",
+      "summary": "Set the amount reserved from the specified month for its following month.",
+      "input": {
+        "type": "object",
+        "description": "Name-addressed console arguments.",
+        "properties": {
+          "budget": {
+            "type": "string",
+            "description": "Unique budget name or permanent ID."
+          },
+          "month": {
+            "type": "string",
+            "description": "Calendar month YYYY-MM. Writes require an explicit month."
+          },
+          "currency": {
+            "type": "string",
+            "description": "Supported uppercase ISO currency code.",
+            "default": "USD"
+          },
+          "format": {
+            "type": "string",
+            "description": "Output format.",
+            "enum": [
+              "json",
+              "table"
+            ],
+            "default": "json"
+          },
+          "amount": {
+            "type": "integer",
+            "description": "Absolute allocation in integer currency minor units. Zero releases the allocation.",
+            "minimum": 0
+          },
+          "agent": {
+            "type": "string",
+            "description": "Optional audit actor label."
+          },
+          "batch": {
+            "type": "string",
+            "description": "Optional history batch label."
+          },
+          "revision": {
+            "type": "string",
+            "description": "Expected opaque revision, defaulting to the observed revision."
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Unique request ID. Preserve it for exact recovery."
+          }
+        },
+        "required": [
+          "budget",
+          "month",
+          "amount"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Budget identity, revision and currency-scoped monthly summary, rollover modes and named envelopes. JSON amounts are integer minor units. Writes include verification and request metadata.",
+        "required": [
+          "budget",
+          "budgetId",
+          "revision",
+          "data",
+          "requestId",
+          "expectedRevision",
+          "savedRevision",
+          "replayed"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "budget": "Practice",
+            "month": "2026-12",
+            "amount": 10000
+          },
+          "output": {
+            "budget": "Practice",
+            "budgetId": "fictional-budget",
+            "revision": "example-revision",
+            "data": {
+              "month": "2026-12",
+              "currency": "USD",
+              "currencyMinorUnits": 2,
+              "budgetStartMonth": "2026-12",
+              "incomingRolloverMode": null,
+              "rolloverMode": "category",
+              "groups": [
+                {
+                  "id": "fictional-projects",
+                  "name": "Projects"
+                }
+              ],
+              "summary": {
+                "income": 0,
+                "classifiedIncome": 0,
+                "unclassifiedIncome": 0,
+                "openingFunding": 0,
+                "transferFunding": 0,
+                "carriedIn": 50000,
+                "carriedInUnassigned": 50000,
+                "carriedInSetAside": 0,
+                "fundingCapacity": 15000,
+                "previousOverspending": 0,
+                "balanceCarryover": 0,
+                "assignedNextMonth": 10000,
+                "spent": 5000,
+                "assigned": 25000,
+                "available": 20000,
+                "readyToAssign": 15000
+              },
+              "envelopes": []
+            },
+            "requestId": "example-request",
+            "expectedRevision": "prior-revision",
+            "savedRevision": "example-revision",
+            "replayed": false
+          }
+        }
+      ],
+      "side_effects": "One guarded, audited ledger command with saved readback.",
+      "permissions": "Authenticated local access to the explicitly addressed budget.",
+      "scope": "Personal workspace, one month and currency.",
+      "errors": [
+        "Unknown or ambiguous names, an unsupported currency or a mismatched month/budget fail. Writes also enforce funding capacity, the budget start month and revision guards."
+      ],
+      "retry": "Read the plan and history after uncertainty. Replay a write only with its original request ID, revision, stable identifiers and other arguments.",
+      "availability": "CLI 2.27+, host 2.94+. whab BUDGET plan fund-next --help."
+    },
+    {
+      "name": "plan.rollover",
+      "kind": "local",
+      "summary": "Set the outgoing month and currency's rollover mode. Category carries individual surpluses and deficits, balance pools them into next month's funding.",
+      "input": {
+        "type": "object",
+        "description": "Name-addressed console arguments.",
+        "properties": {
+          "budget": {
+            "type": "string",
+            "description": "Unique budget name or permanent ID."
+          },
+          "month": {
+            "type": "string",
+            "description": "Calendar month YYYY-MM. Writes require an explicit month."
+          },
+          "currency": {
+            "type": "string",
+            "description": "Supported uppercase ISO currency code.",
+            "default": "USD"
+          },
+          "format": {
+            "type": "string",
+            "description": "Output format.",
+            "enum": [
+              "json",
+              "table"
+            ],
+            "default": "json"
+          },
+          "mode": {
+            "type": "string",
+            "description": "Outgoing policy.",
+            "enum": [
+              "category",
+              "balance"
+            ]
+          },
+          "agent": {
+            "type": "string",
+            "description": "Optional audit actor label."
+          },
+          "batch": {
+            "type": "string",
+            "description": "Optional history batch label."
+          },
+          "revision": {
+            "type": "string",
+            "description": "Expected opaque revision, defaulting to the observed revision."
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Unique request ID. Preserve it for exact recovery."
+          }
+        },
+        "required": [
+          "budget",
+          "month",
+          "mode"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Budget identity, revision and currency-scoped monthly summary, rollover modes and named envelopes. JSON amounts are integer minor units. Writes include verification and request metadata.",
+        "required": [
+          "budget",
+          "budgetId",
+          "revision",
+          "data",
+          "requestId",
+          "expectedRevision",
+          "savedRevision",
+          "replayed"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "budget": "Practice",
+            "month": "2026-12",
+            "mode": "balance"
+          },
+          "output": {
+            "budget": "Practice",
+            "budgetId": "fictional-budget",
+            "revision": "example-revision",
+            "data": {
+              "month": "2026-12",
+              "currency": "USD",
+              "currencyMinorUnits": 2,
+              "budgetStartMonth": "2026-12",
+              "incomingRolloverMode": null,
+              "rolloverMode": "balance",
+              "groups": [
+                {
+                  "id": "fictional-projects",
+                  "name": "Projects"
+                }
+              ],
+              "summary": {
+                "income": 0,
+                "classifiedIncome": 0,
+                "unclassifiedIncome": 0,
+                "openingFunding": 0,
+                "transferFunding": 0,
+                "carriedIn": 50000,
+                "carriedInUnassigned": 50000,
+                "carriedInSetAside": 0,
+                "fundingCapacity": 15000,
+                "previousOverspending": 0,
+                "balanceCarryover": 0,
+                "assignedNextMonth": 10000,
+                "spent": 5000,
+                "assigned": 25000,
+                "available": 20000,
+                "readyToAssign": 15000
+              },
+              "envelopes": []
+            },
+            "requestId": "example-request",
+            "expectedRevision": "prior-revision",
+            "savedRevision": "example-revision",
+            "replayed": false
+          }
+        }
+      ],
+      "side_effects": "One guarded, audited ledger command with saved readback.",
+      "permissions": "Authenticated local access to the explicitly addressed budget.",
+      "scope": "Personal workspace, one month and currency.",
+      "errors": [
+        "Unknown or ambiguous names, an unsupported currency or a mismatched month/budget fail. Writes also enforce funding capacity, the budget start month and revision guards."
+      ],
+      "retry": "Read the plan and history after uncertainty. Replay a write only with its original request ID, revision, stable identifiers and other arguments.",
+      "availability": "CLI 2.27+, host 2.94+. whab BUDGET plan rollover --help."
     }
   ]
 }
