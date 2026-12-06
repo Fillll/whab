@@ -213,6 +213,7 @@ def test_local_summary_uses_core_currency_projection_and_budget_lease(store, tmp
     monkeypatch.setattr(hosting, "_OWNER", owner)
     store.add_account("personal", {"name": "USD account", "type": "depository", "balance": 1000, "currency": "USD"})
     store.add_account("personal", {"name": "EUR account", "type": "depository", "balance": 3000, "currency": "EUR"})
+    category = store.add_category("personal", {"name": "Rail", "group": "Travel", "currency": "EUR", "target": 550})
     with TestClient(app, base_url="https://localhost:5173") as client:
         client.headers["Authorization"] = "Bearer " + owner.token
         response = client.get("/budgets/default/api/local/v1/summary", params={"month": "2026-11", "currency": "EUR"})
@@ -221,7 +222,16 @@ def test_local_summary_uses_core_currency_projection_and_budget_lease(store, tmp
         assert value["budgetId"] == "default" and value["revision"]
         assert value["data"]["currency"] == "EUR" and value["data"]["month"] == "2026-11"
         expected = store.workspace("personal", "2026-11")["summariesByCurrency"]["EUR"]
-        assert value["data"]["summary"] == expected
+        assert value["data"] == {"month": "2026-11", "currency": "EUR", "currencyMinorUnits": 2, "summary": expected}
+        plan = client.get("/budgets/default/api/local/v1/summary", params={
+            "month": "2026-11", "currency": "EUR", "includeEnvelopes": "true"}).json()
+        assert plan["revision"] == value["revision"] and plan["data"]["summary"] == expected
+        data = plan["data"]
+        travel = next(group for group in data["groups"] if group["name"] == "Travel")
+        assert data["envelopes"] == [{"id": category, "name": "Rail", "group": "Travel", "parentId": travel["id"],
+                                      "target": 550, "carryover": 0, "assigned": 0, "spent": 0, "available": 0}]
+        assert data["rolloverMode"] == "category" and "budgetStartMonth" in data and "incomingRolloverMode" in data
+        assert "transactions" not in data and "accounts" not in data
         assert client.get("/budgets/default/api/local/v1/summary", params={"currency": "bad"}).status_code == 400
         assert client.get("/budgets/default/api/local/v1/summary", params={"month": "not-a-month"}).status_code == 400
         assert client.get("/budgets/demo/api/local/v1/summary").status_code == 403

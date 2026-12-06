@@ -42,12 +42,18 @@ Every command has offline help. Useful starting points:
 whab --help
 whab "Practice budget" account --help
 whab "Practice budget" category --help
+whab "Practice budget" plan --help
 whab "Practice budget" trnx --help
 ```
 
 For a populated budget, the ordinary workflow is to list transactions, discuss uncertain choices, preview edits, apply your decisions and verify them. Classification and review are separate steps. See the [CLI workflow and examples](../app/plugins/interface/cli/README.md#agent-workflow).
 
 When you are ready for real data, choose its runtime home and use `--environment production` explicitly. List budgets before acting so the agent addresses the intended budget. Add [Web](web-quick-start.md) or [Plaid bank imports](plaid-quick-start.md) when you need them.
+
+To try planning, ask your agent to show this month's available funds and overspent
+categories. It can create categories, assign money, reserve funds for next month and
+show how choosing a rollover mode affects the following month.
+See the [monthly planning commands](../app/plugins/interface/cli/README.md#monthly-budget-planning).
 
 ## When a capability is missing
 

@@ -90,7 +90,8 @@ def create_router(app):
         return await app.state.host.create_empty(body.name, body.path)
 
     @router.get("/summary")
-    async def summary(request: Request, month: str | None = None, currency: str = "USD"):
+    async def summary(request: Request, month: str | None = None, currency: str = "USD",
+                      includeEnvelopes: bool = False):
         from whab.domain.budget import select_currency
 
         personal(request)
@@ -98,9 +99,17 @@ def create_router(app):
             selected = binding()
             result = await run_in_threadpool(selected.query, selected.context.budget_id, "workspace", "personal", month)
             view = select_currency(result["data"], currency)
-            return {"budgetId": result["budgetId"], "revision": result["revision"],
-                    "data": {"month": view["month"], "currency": view["currency"],
-                             "currencyMinorUnits": view["currencyMinorUnits"], "summary": view["summary"]}}
+            data = {key: view[key] for key in ("month", "currency", "currencyMinorUnits", "summary")}
+            if includeEnvelopes:
+                categories = {row["id"]: row for row in view["categories"]}
+                data.update({key: view[key] for key in ("budgetStartMonth", "incomingRolloverMode", "rolloverMode")})
+                data["groups"] = [{"id": group["id"], "name": group["name"]} for group in view["categoryGroups"]]
+                data["envelopes"] = [
+                    {**{key: categories[row["categoryId"]][key] for key in ("id", "name", "group", "parentId")},
+                     **{key: row[key] for key in ("target", "carryover", "assigned", "spent", "available")}}
+                    for row in view["budget"]
+                ]
+            return {"budgetId": result["budgetId"], "revision": result["revision"], "data": data}
 
     @router.post("/leases")
     def acquire(body: LeaseBody):
