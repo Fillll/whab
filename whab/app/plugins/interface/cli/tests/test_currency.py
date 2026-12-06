@@ -86,5 +86,7 @@ def test_headless_budget_currency_and_decimal_operations(tmp_path, monkeypatch, 
         cli(name, "settings", "currency", "USD")
         assert "KWD" in cli(name, "trnx", "edit", transaction, "--amount", "250.00", ok=False)["error"]
         assert cli(name, "trnx", "edit", transaction, "--amount", "-2.125", "--currency", "KWD")["data"]["changes"][0]["after"]["amount"] == -2125
+        legacy = cli(name, "trnx", "edit", transaction, "--amount", "6125")["data"]["changes"][0]["after"]
+        assert (legacy["amount"], legacy["currency"]) == (6125, "KWD")
         assert cli(name, "trnx", "edit", transaction, "--currency", "KWD", "--note", "test", ok=False)["error"]
         assert cli(name, "settings", "currency")["defaultCurrency"] == "USD"
