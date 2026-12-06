@@ -38,7 +38,8 @@ def add_plan_parser(commands):
     select.add_argument("--category", help='Expense category ID, unique exact name or "Group / Category"')
     select.add_argument("--group", help="Category group ID or unique exact name")
     show.add_argument("--status", choices=("underspent", "balanced", "overspent"), help="Filter by envelope balance")
-    show.add_argument("--format", choices=("json", "table"), default="json")
+    show.add_argument("--format", choices=("json", "table"), default="json",
+                      help="Choose exact JSON minor units (default) or a formatted currency table")
     assign = actions.add_parser("assign", help="Set the total assigned to an expense category for a month")
     assign.add_argument("category", help='Expense category ID, unique exact name or "Group / Category"')
     fund = actions.add_parser("fund-next", help="Set the amount reserved from this month for the next month")
