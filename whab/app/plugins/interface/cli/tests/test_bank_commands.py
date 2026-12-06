@@ -64,10 +64,11 @@ def test_both_console_entry_points_execute_bank_operation(monkeypatch, tmp_path,
             return Response()
     @contextmanager
     def local(*args, **kwargs): yield Connection()
+    # Resolve the console's lazy import while the host still exposes the real transport.
+    monkeypatch.setattr(console, 'local_connection', local)
     monkeypatch.setattr('whab.plugins.local.local_connection', local)
     assert client.main(['--home', str(tmp_path), 'bank', 'connections', 'plaid']) == 0
     assert json.loads(capsys.readouterr().out) == {'items': []}
-    monkeypatch.setattr(console, 'local_connection', local)
     monkeypatch.setattr(console, 'resolve_budget', lambda *args: 'fictional')
     monkeypatch.setattr(console, 'exchange', lambda connection, method, path, **kwargs: {'items': []})
     args = SimpleNamespace(scope='BUDGET', command='bank', target='Fictional', action='connections', plugin='plaid')
@@ -97,10 +98,10 @@ def test_bank_errors_are_actionable_in_both_cli_entry_points(monkeypatch, tmp_pa
         def stream(self, *args, **kwargs): return Response()
     @contextmanager
     def local(*args, **kwargs): yield Connection()
+    monkeypatch.setattr(console, 'local_connection', local)
     monkeypatch.setattr('whab.plugins.local.local_connection', local)
     assert client.main(['--home', str(tmp_path), 'bank', 'connections', 'plaid']) == 1
     assert expected in capsys.readouterr().err
-    monkeypatch.setattr(console, 'local_connection', local)
     monkeypatch.setattr(console, 'resolve_budget', lambda *args: 'fictional')
     assert console.main(['--home', str(tmp_path), 'Fictional', 'bank', 'connections', 'plaid']) == 1
     error = capsys.readouterr().err
