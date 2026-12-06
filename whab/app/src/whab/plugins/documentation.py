@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import tempfile
 from copy import deepcopy
 from functools import lru_cache
@@ -83,6 +84,20 @@ def installed_document(entry, *, _validation=None):
 @lru_cache(maxsize=128)
 def _read_document(path, modified, size, identifier, validation):
     return _validated_document(path.read_bytes(), identifier, validation)
+
+
+def settings_binding(operation, plugin_id):
+    """Recognize supported local form/button contracts without taking URLs from command input."""
+    if operation["kind"] != "local":
+        return None
+    action = operation["name"]
+    availability = operation["availability"]
+    if availability == f"/api/plugins/{plugin_id}/settings/actions/{action}":
+        return "button", plugin_id
+    if operation["input"].get("properties", {}).get("action", {}).get("const") != action:
+        return None
+    endpoint = re.fullmatch(r"POST /api/plugin-settings/([a-z][a-z0-9-]{0,63})(?: \(.*\))?", availability)
+    return ("local", endpoint[1]) if endpoint else None
 
 
 def plugin_document(plugin_id):

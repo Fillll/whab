@@ -2,7 +2,6 @@
 
 import csv
 import io
-import re
 from dataclasses import asdict
 
 from fastapi import APIRouter, HTTPException, Request
@@ -178,7 +177,7 @@ def create_router(store, plugins, plugin_manager=None):
     def settings_operations(plugin_id: str):
         from importlib.metadata import entry_points
 
-        from whab.plugins.documentation import installed_document
+        from whab.plugins.documentation import installed_document, settings_binding
         from whab.plugins.manifests import installed_manifest
 
         current = settings_data(plugin_id)
@@ -194,11 +193,10 @@ def create_router(store, plugins, plugin_manager=None):
             for row in document["operations"]:
                 if row["kind"] == "command" and row["name"].startswith("categorization.") and current.get("categorization"):
                     operations.append({"transport": "categorization", "owner": plugin_id, "operation": row})
-                elif row["kind"] == "local" and row["input"].get("properties", {}).get("action", {}).get("const") == row["name"]:
-                    # Only an active, declared namespace can receive settings input.
-                    endpoint = re.fullmatch(r"POST /api/plugin-settings/([a-z][a-z0-9-]{0,63})(?: \(.*\))?", row["availability"])
-                    if endpoint and endpoint[1] in owners & local:
-                        operations.append({"transport": "local", "owner": endpoint[1], "operation": row})
+                else:
+                    binding = settings_binding(row, plugin_id)
+                    if binding and binding[0] == "local" and binding[1] in owners & local:
+                        operations.append({"transport": "local", "owner": binding[1], "operation": row})
         return {**current, "operations": operations}
 
     @router.post("/{plugin_id}/settings/actions/{action_id}")

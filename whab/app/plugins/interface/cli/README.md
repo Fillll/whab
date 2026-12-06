@@ -110,6 +110,8 @@ For a fictional reporting period, `mode.json` can contain `{"mode":"manual","cur
 | Storage roles | `plugin storage status`, `preview PLUGIN`, `attach PREVIEW_ID`, then poll `status`. Use `promote COPY_ID`, `retry COPY_ID` or `disable COPY_ID` for an existing copy. |
 | Bank connection settings, imports and history | `bank --help`, `import --help`, `history --help` |
 
+For bank provider credentials, use `bank profile-save PROVIDER --provider-profile NAME --credentials-file -`. Use global `--profile FILE` to select a WHAB connection profile.
+
 Prefix the table commands with `whab "My budget"`. For storage roles, prefix each action with `plugin storage`. Promoting changes the authoritative copy. The previous primary is retained. The Settings → Appearance budget theme takes effect on all devices that open that budget. The **Use browser appearance** option restores the existing browser-specific behavior.
 
 ## Monthly budget planning

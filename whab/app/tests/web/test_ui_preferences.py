@@ -123,3 +123,22 @@ def test_headless_currency_survives_portable_reopen_without_enabling_a_ui(tmp_pa
     settings = Settings(copy_home, 5173, "sandbox", "", "", "", False, "", "", (), ui="web")
     with TestClient(create_app(settings=settings, budget_session=reopened), base_url="https://localhost:5173") as client:
         assert client.get("/api/ui/preferences?workspace=personal").json()["defaultCurrency"] == "KWD"
+
+
+def test_budget_theme_round_trips_and_applies_before_web_first_paint(tmp_path):
+    session = BudgetSession.create(tmp_path, "sandbox", "Practice", plugins=("web",))
+    settings = Settings(tmp_path, 5173, "sandbox", "", "", "", False, "", "", ())
+    with TestClient(create_app(settings=settings, budget_session=session), base_url="https://localhost:5173") as client:
+        theme = "/api/ui/preferences/theme"
+        def read(workspace):
+            return client.get(theme, params={"workspace": workspace}).json()
+        assert read("personal") == {"theme":"browser"}
+        assert client.put(theme, json={"workspace":"personal","theme":"dark"}).json() == {"theme":"dark"}
+        assert read("demo") == {"theme":"browser"}
+        assert 'data-budget-theme="dark"' in client.get("/").text
+        assert client.put(theme, json={"workspace":"personal","theme":"invalid"}).status_code == 400
+        assert read("personal") == {"theme":"dark"}
+        assert client.put(theme, json={"workspace":"personal","theme":"browser"}).status_code == 200
+        assert 'data-budget-theme="browser"' in client.get("/").text
+    reopened = BudgetSession.open(tmp_path / "other", "sandbox", session.path)
+    assert reopened.context("web").read_file("theme-personal.json") == b'"browser"'

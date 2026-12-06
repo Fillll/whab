@@ -132,7 +132,7 @@ def parser(options, argv=()):
         formatter_class=argparse.RawDescriptionHelpFormatter)
     create.add_argument("name", help="Unique budget name (1–100 characters)")
     create.add_argument("--path", help="Directory or .whab file; expands ~ even when quoted. Default: runtime-managed location")
-    add_marketplace(groups, overview(catalog))
+    add_marketplace(groups, overview(catalog), _ROOT_HELP["plugin"])
     add_runtime_parser(groups)
     scoped = groups.add_parser("BUDGET", help=_ROOT_HELP["BUDGET"],
         epilog=VOID_HELP + "\n\n" + TRANSFER_HELP, formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -417,6 +417,12 @@ def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     try:
         options = options_parser()
+        # Legacy provider --profile after bank profile-save is distinct from the global connection profile.
+        if "profile-save" in argv and not any(arg.partition("=")[0] == "--provider-profile" for arg in argv):
+            start = argv.index("profile-save")
+            if argv[start-1:start] == ["bank"]:
+                argv[start:] = [arg.replace("--profile", "--provider-profile", 1) if arg.partition("=")[0] == "--profile" else arg
+                                for arg in argv[start:]]
         global_args, remaining = options.parse_known_args(argv)
         if remaining and remaining[0] == "api":
             # The advanced adapter retains its existing operation-specific help.

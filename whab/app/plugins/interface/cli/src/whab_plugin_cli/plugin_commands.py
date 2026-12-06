@@ -33,8 +33,8 @@ Enable or disable changes take effect live when supported. Check status for rest
 Disabling retains settings. Primary storage is required and the CLI needs no activation."""
 
 
-def add_marketplace(groups, overview):
-    group = groups.add_parser("plugin", help="Discover and install plugins for this WHAB environment",
+def add_marketplace(groups, overview, summary):
+    group = groups.add_parser("plugin", help=summary,
                               epilog=MARKET_HELP + "\n\n" + overview, formatter_class=argparse.RawDescriptionHelpFormatter)
     actions = group.add_subparsers(dest="market_action")
     actions.add_parser("list", help="List installed plugin documentation offline (the default)")

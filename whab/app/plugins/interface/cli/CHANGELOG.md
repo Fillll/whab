@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.29.0 — 2026-12-06
+
+PR: [#238](https://github.com/Fillll/whab/pull/238)
+
+- Review and install marketplace plugins, inspect and run plugin settings actions, and manage budget themes, sidebar visibility, saved copies and storage roles from the terminal. Each command includes offline help.
+
 ## 2.28.0 — 2026-12-06
 
 PR: [#237](https://github.com/Fillll/whab/pull/237)

@@ -676,11 +676,7 @@ def create_app(store=None, settings=None, plugins=None, bank_services=None, *, b
                 active = lease.service("visual").plugin_id
                 # The bundled UI's historical preference file is the portable home
                 # for the shared currency, including when the budget is headless.
-                identifier = "web" if currency else active
-                if identifier is None:
-                    if writable:
-                        raise PluginError("A visual interface is unavailable.", code="ui_unavailable")
-                    return None
+                identifier = "web" if currency or active is None else active
                 if budget_session and budget_session.plugin_record(identifier) is None:
                     if not writable:
                         return None

@@ -10,7 +10,7 @@ from .identifiers import host_id
 
 BANK_FLAGS = {
     'connections': '', 'shared': '', 'profiles': '',
-    'profile-save': ' --profile second-account --credentials-file /private/provider-account.json',
+    'profile-save': ' --provider-profile second-account --credentials-file /private/provider-account.json',
     'attach': ' --item CONNECTION_ID', 'detach': ' --item CONNECTION_ID',
     'disconnect': ' --item CONNECTION_ID --affected-budgets \'["budget-a","budget-b"]\'',
     'preview': ' --item CONNECTION_ID',
@@ -33,7 +33,7 @@ def add_bank_parser(commands, *, documentation=None):
     bank.add_argument('--until', help='Inclusive investment activity end date YYYY-MM-DD; defaults to today')
     bank.add_argument('--accounts', help='JSON array of {bankAccountId, accountId: null or WHAB ID, since: null or YYYY-MM-DD}; null destination creates a new account')
     bank.add_argument('--affected-budgets', help='disconnect only: exact sorted JSON array of every affected budgetId from bank shared; revokes the underlying bank connection')
-    bank.add_argument('--profile', help='profile-save only: named provider account profile; default retains existing local configuration')
+    bank.add_argument('--provider-profile', '--profile', dest='provider_profile', help='profile-save only: named provider account profile; default retains existing local configuration')
     bank.add_argument('--credentials-file', help='profile-save only: private JSON file of provider configuration, or - for stdin; never put credentials in command arguments')
     cadence = bank.add_mutually_exclusive_group()
     cadence.add_argument('--every-hours', type=int, choices=(1, 3, 6), help='schedule only: save periodic cadence; omit cadence flags to read policy')
@@ -41,7 +41,7 @@ def add_bank_parser(commands, *, documentation=None):
     background = bank.add_mutually_exclusive_group()
     background.add_argument('--enable', action='store_true', help='Register macOS hourly wakeups; the saved cadence chooses which checks are due')
     background.add_argument('--disable', action='store_true', help='background only: remove device/environment hourly wakeups')
-    bank.epilog += '\n\nShared connections (device-local; explicit attachments only):\n  bank shared PROVIDER                 inspect profiles, owners and all attachments\n  bank attach PROVIDER --item ID       attach without Link or importing\n  bank detach PROVIDER --item ID       keep history; other budgets keep working\n  bank profiles PROVIDER               list encrypted account profile names\n  bank profile-save PROVIDER --profile NAME --credentials-file PRIVATE_FILE_OR_STDIN\n  bank disconnect PROVIDER --item ID --affected-budgets JSON\n\nSeveral Plaid API accounts use separate profiles. New connections are attached\nonly to their creating budget; share by attaching explicitly elsewhere. Existing\nconnections keep their original profile. Review every affected budget in shared\nbefore global disconnect; supply the exact sorted budget-ID array. A profile file\nis a JSON object of provider credentials. Use - for stdin, never secrets in command\narguments. Classify unclassified YNAB destinations before configure. Bank consent\nand new-profile connection creation remain interactive in Plaid Web settings.'
+    bank.epilog += '\n\nShared connections (device-local; explicit attachments only):\n  bank shared PROVIDER                 inspect profiles, owners and all attachments\n  bank attach PROVIDER --item ID       attach without Link or importing\n  bank detach PROVIDER --item ID       keep history; other budgets keep working\n  bank profiles PROVIDER               list encrypted account profile names\n  bank profile-save PROVIDER --provider-profile NAME --credentials-file PRIVATE_FILE_OR_STDIN\n  bank disconnect PROVIDER --item ID --affected-budgets JSON\n\nSeveral Plaid API accounts use separate profiles. New connections are attached\nonly to their creating budget; share by attaching explicitly elsewhere. Existing\nconnections keep their original profile. Review every affected budget in shared\nbefore global disconnect; supply the exact sorted budget-ID array. A profile file\nis a JSON object of provider credentials. Use - for stdin, never secrets in command\narguments. Classify unclassified YNAB destinations before configure. Bank consent\nand new-profile connection creation remain interactive in Plaid Web settings.'
     if documentation:
         bank.epilog += '\n\n' + documentation
     return bank
@@ -59,8 +59,8 @@ def bank_request(args, budget):
     if action == 'profiles':
         return 'GET', prefix + '/profiles', {}
     if action == 'profile-save':
-        if not args.profile or not args.credentials_file:
-            raise ValueError('Supply --profile NAME and --credentials-file PRIVATE_FILE_OR_STDIN.')
+        if not args.provider_profile or not args.credentials_file:
+            raise ValueError('Supply --provider-profile NAME and --credentials-file PRIVATE_FILE_OR_STDIN.')
         try:
             if args.credentials_file == '-':
                 raw = sys.stdin.buffer.read(128 * 1024 + 1)
@@ -72,7 +72,7 @@ def bank_request(args, budget):
                 raise ValueError
         except (OSError, ValueError):
             raise ValueError('Read a bounded JSON object of provider configuration from a private file or stdin.') from None
-        return 'PUT', prefix + '/profiles', {'json': {'profileId': args.profile, 'config': config}}
+        return 'PUT', prefix + '/profiles', {'json': {'profileId': args.provider_profile, 'config': config}}
     if action == 'attach':
         return 'POST', prefix + '/attachments', {'json': {'itemId': args.item}}
     if action == 'detach':

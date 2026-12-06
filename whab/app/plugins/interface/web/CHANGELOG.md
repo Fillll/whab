@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.77.0 — 2026-12-06
+
+PR: [#238](https://github.com/Fillll/whab/pull/238)
+
+- Choose a shared budget theme in Settings → Appearance or use the existing browser appearance. The shared choice is also available from the CLI.
+
 ## 1.76.0 — 2026-12-03
 
 PR: [#235](https://github.com/Fillll/whab/pull/235)

@@ -27,6 +27,10 @@ def test_all_packaged_operations_render_and_public_templates_parse(tmp_path):
                 assert 'not a generic CLI operation' in template
                 continue
             argv = shlex.split(template.splitlines()[1])
+            if argv[:3] == ['whab', 'BUDGET', 'plugin']:
+                args = console.parser(console.options_parser()).parse_args(['BUDGET', 'Practice', *argv[2:]])
+                assert args.action == 'run' and args.operation == row['name'] and row['kind'] == 'local'
+                continue
             if argv[:2] == ['whab', 'BUDGET']:
                 assert row['kind'] == 'local' and row['name'].startswith('bank.')
                 args = console.parser(console.options_parser()).parse_args(['BUDGET', 'Fictional budget', *argv[2:]])
