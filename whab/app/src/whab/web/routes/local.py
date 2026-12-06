@@ -13,7 +13,6 @@ from whab.hosting import current_owner
 from whab.plugins import InterfaceContext, PluginError
 from whab.plugins.interface_adapter import RemoteLedgerInterface
 from whab.web.interface_adapter import BoundRemoteInterface, RemoteCommand, RemoteQuery
-
 from whab.web.ui_preferences import CurrencyBody
 
 PREFIX = "/api/local/v1"

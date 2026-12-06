@@ -289,7 +289,7 @@ Choose **Plugin Marketplace** to browse maintained plugins and their installatio
 
 ### Budget default currency and visible months
 
-Choose **Settings → Budgets → Default currency** to set the currency used when opening that budget. Each account displays and retains its own currency in Accounts. Accounts totals are listed separately per currency; changing this view default never converts, relabels or combines account balances, transactions or categories. Account settings can change currency only before transaction history exists.
+New budgets default to USD. Choose **Settings → Budgets → Default currency** or run `whab "My budget" settings currency EUR` to save a different default. Run `whab "My budget" settings currency` to read it. Monthly planning uses that currency unless you supply `--currency`. Enter `--amount 250.00` for 250 units. Each account displays and retains its own currency in Accounts. Accounts totals are listed separately per currency; changing this view default never converts, relabels or combines account balances, transactions or categories. Account settings can change currency only before transaction history exists.
 
 On Budget, the red rounded frame marks the visible month range. Drag the bottom grip to move it and either side to resize from one to five months. The first month stays strong yellow and subsequent months pale yellow. The frame settles at month boundaries. Use Left/Right arrow keys on the focused grip for keyboard control. Wider budgets scroll horizontally below the month strip.
 

@@ -359,15 +359,15 @@ financial validation, balance preservation, audit and recovery.
 
 ```text
 General transaction changes (fictional examples):
-  whab "My budget" trnx edit TX1 --amount -80000 --agent Codex --dry-run
+  whab "My budget" trnx edit TX1 --amount -800.00 --agent Codex --dry-run
   whab "My budget" trnx edit TX1 --payee "Fictional employer" --date 2025-04-12 --note "Exact replacement memo" --agent Codex
-  whab "My budget" trnx create --account "Fictional checking" --date 2025-04-12 --amount -20000 --currency USD --payee "Fictional lender" --agent Codex --dry-run
+  whab "My budget" trnx create --account "Fictional checking" --date 2025-04-12 --amount -200.00 --currency USD --payee "Fictional lender" --agent Codex --dry-run
   whab "My budget" trnx edit-many --file split.json --agent Codex --dry-run
   cat split.json | whab "My budget" trnx edit-many --file - --agent Codex --revision PREVIEW_REVISION --request-id PREVIEW_REQUEST_ID
 
-Amounts are SIGNED INTEGER MINOR UNITS: positive = outflow, negative = inflow;
-USD -20000 means a USD 200 inflow. Zero, decimal amounts and currency/account
-mismatches are refused. Dates are YYYY-MM-DD, from 1900-01-01 through 2200-12-31.
+Use signed decimal amounts such as `-200.00` for an inflow or `250.00` for spending.
+The selected currency must match the account. Zero amounts are refused.
+Bare integers and batch JSON amounts retain their original minor-unit meaning. Dates are YYYY-MM-DD, from 1900-01-01 through 2200-12-31.
 Accounts/categories accept stable IDs or unique exact names (account names ignore
 case and outer whitespace); categories also accept Group / Category. No fuzzy match.
 
@@ -700,7 +700,7 @@ whab "My budget" account show "Épargne 旅行" --format table
 whab "My budget" account list --format table
 ```
 
-`--type`, `--currency`, and exactly one of `--on-budget`/`--off-budget` are required.
+`--type` and exactly one of `--on-budget`/`--off-budget` are required. Use `--currency` to override the budget default.
 Currency is a supported **uppercase** ISO code. Subtype is optional and uses the
 existing public classification contract. Ordinary savings is
 `--type depository --subtype savings`; `deposit` means a fixed-term deposit/CD

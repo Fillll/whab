@@ -199,8 +199,8 @@ def test_complete_offline_help(monkeypatch, capsys, args):
         assert text in help_text
 
 
-@pytest.mark.parametrize('omitted', ['--type', '--currency', '--off-budget'])
-def test_explicit_classification_currency_and_scope_are_required(endpoint, capsys, omitted):
+@pytest.mark.parametrize('omitted', ['--type', '--off-budget'])
+def test_explicit_classification_and_scope_are_required(endpoint, capsys, omitted):
     args = arguments()
     index = args.index(omitted)
     del args[index:index + (1 if omitted == '--off-budget' else 2)]

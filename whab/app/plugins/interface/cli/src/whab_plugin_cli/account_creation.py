@@ -7,9 +7,9 @@ lazy import httpx
 
 from whab.plugins import StoreError, normalize_manual_account
 
-from .currency import budget_currency
 from .account_commands import classified
 from .account_help import CREATE_HELP
+from .currency import budget_currency
 from .record_edits import edit_options, intent
 from .transaction_commands import checked
 

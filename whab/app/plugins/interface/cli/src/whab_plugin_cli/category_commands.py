@@ -287,7 +287,7 @@ def execute_categories(connection, identifier, prefix, args, exchange, error):
     return {
         **verified,
         "budget": args.target,
-        "data": with_target_amount(actual) if "target" in actual else actual,
+        "data": with_target_amount(actual),
         "requestId": intent["request_id"],
         "expectedRevision": observed["revision"],
     }
@@ -322,11 +322,13 @@ def execute_delete(connection, identifier, prefix, args, exchange, error, observ
                     + (str(failure) + '. ' if getattr(failure, 'status_code', None) else '') +
                     'Inspect category list and history; do not rerun the write as a retry. Retain budgetId '
                     + identifier + ' and the exact original intent: ' + json.dumps(intent) + '.') from failure
-    return {**verified, 'budget': args.target, 'data': {**selected, 'deleted': True},
+    return {**verified, 'budget': args.target, 'data': {**with_target_amount(selected), 'deleted': True},
             'requestId': intent['request_id'], 'expectedRevision': observed['revision']}
 
 
 def with_target_amount(row):
+    if "target" not in row:
+        return row
     return {**row, "targetAmount": decimal_amount(row["target"], row["currency"])}
 
 

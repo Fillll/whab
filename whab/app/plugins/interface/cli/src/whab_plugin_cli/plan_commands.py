@@ -2,9 +2,8 @@
 
 import argparse
 
-from .currency import budget_currency, decimal_amount, display_money, entered_amount
-
 from .category_commands import resolve_category
+from .currency import budget_currency, decimal_amount, display_money, entered_amount
 from .record_edits import edit_options, intent, saved_edit
 from .transaction_commands import checked
 from .transaction_reads import terminal_text
