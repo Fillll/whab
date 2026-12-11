@@ -6,6 +6,8 @@ from .sdk import (
     MAX_CHART_SERIES,
     MAX_INSIGHT_CONTRIBUTORS,
     ChartSeries,
+    CalendarDay,
+    TransactionCalendar,
     DailyComparisonChart,
     DailyComparisonLine,
     Insight,
@@ -21,6 +23,11 @@ def insight_data(insight):
         daily = insight.daily_chart
         value["daily_chart"] = {"month": daily.month, "currency": daily.currency, "focus": list(daily.focus),
                                 "comparisons": [{"label": line.label, "values": list(line.values)} for line in daily.comparisons]}
+    if insight.calendar is not None:
+        calendar = insight.calendar
+        value["calendar"] = {"currency": calendar.currency, "month": calendar.month,
+                             "days": [{"inflow": day.inflow, "outflow": day.outflow,
+                                       "transactions": list(day.transactions)} for day in calendar.days]}
     chart = insight.chart
     if chart is not None:
         value["chart"] = {
@@ -34,13 +41,27 @@ def insight_data(insight):
     return value
 
 
-def read_insight(value, *, include_chart=False, include_contributors=False, include_daily=False):
+def read_insight(value, *, include_chart=False, include_contributors=False, include_daily=False, include_calendar=False):
     required = {"title", "value"}
     allowed = required | ({"detail", "chart"} if include_chart else {"detail"})
+    if include_calendar:
+        allowed.add("calendar")
     if include_daily:
         allowed.add("daily_chart")
     if type(value) is not dict or not required <= value.keys() <= allowed:
         raise WireError()
+    if "calendar" in value:
+        calendar = value["calendar"]
+        if (type(calendar) is not dict or calendar.keys() != {"currency", "month", "days"}
+                or {"chart", "daily_chart"}.intersection(value) or type(calendar["days"]) is not list or len(calendar["days"]) > 31):
+            raise WireError()
+        days = []
+        for day in calendar["days"]:
+            if type(day) is not dict or day.keys() != {"inflow", "outflow", "transactions"} or type(day["transactions"]) is not list:
+                raise WireError()
+            days.append(CalendarDay(day["inflow"], day["outflow"], tuple(day["transactions"])))
+        return Insight(value["title"], value["value"], value.get("detail", ""),
+                       calendar=TransactionCalendar(calendar["currency"], calendar["month"], tuple(days)))
     if "daily_chart" in value:
         daily = value["daily_chart"]
         if type(daily) is not dict or daily.keys() != {"currency", "month", "focus", "comparisons"} or "chart" in value:

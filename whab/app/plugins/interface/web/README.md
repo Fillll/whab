@@ -1,6 +1,6 @@
 # Web interface plugin
 
-Distributed independently as `whab_plugin_web`; this version requires WHAB 2.84+. Bounded register and account metadata reads require WHAB 2.14 or newer. Its version and dependency compatibility range are defined in [pyproject.toml](pyproject.toml); its dated history belongs in [CHANGELOG.md](CHANGELOG.md). Material changes confined to this plugin update its version and changelog, without an app version or app changelog change.
+Distributed independently as `whab_plugin_web`; this version requires WHAB 2.97+. Bounded register and account metadata reads require WHAB 2.14 or newer. Its version and dependency compatibility range are defined in [pyproject.toml](pyproject.toml); its dated history belongs in [CHANGELOG.md](CHANGELOG.md). Material changes confined to this plugin update its version and changelog, without an app version or app changelog change.
 
 `src/whab_plugin_web/` owns the bundled visual descriptor, view models, icons, Jinja templates and browser assets. Keep rendering and presentation tests alongside them in this folder. The host owns HTTPS routes and access guards through the public UI contract. Every request requires TLS; ordinary visual/private routes remain loopback-only, with only bearer-authorized remote protocol and verified bank-webhook routes exempt from local Host/origin checks.
 
@@ -20,6 +20,10 @@ and cannot be unchecked. Web is an optional visual interface: its row links to
 Settings, where **Visual interface → Headless** previews and applies disabling it
 through the existing browser coordination flow. Visual interfaces do not appear
 in the bank/report optional-selection form. CLI remains available when Web is off.
+
+## Transaction calendar
+
+When the [Transaction calendar report](../../insight/transaction-calendar/README.md) is enabled, Insights displays four mini calendars. Open a month and select a day to see its spending categories, payees, accounts and amounts. The day link opens the date-filtered register.
 
 ## Settings navigation
 

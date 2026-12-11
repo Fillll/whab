@@ -155,7 +155,7 @@ def test_bind_only_future_contract_is_rejected_before_binding():
         pytest.fail("An incompatible bound contract must fail before binding")
 
     descriptor = Plugin("future", "Future", bind=forbidden, contract=PluginContract(
-        provides=(Capability("reporting.insights", 5),),
+        provides=(Capability("reporting.insights", 6),),
     ))
     with pytest.raises(PluginError) as raised:
         PluginRegistry((descriptor,))

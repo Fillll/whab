@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "host_version": "2.96.0",
+  "host_version": "2.97.0",
   "plugins": [
     {
       "api_version": 1,
@@ -1049,6 +1049,42 @@
       "authority": "local",
       "capabilities": [
         {
+          "composition": "additive",
+          "name": "reporting.insights",
+          "version": 5
+        }
+      ],
+      "conflicts": [],
+      "display_name": "Transaction calendar",
+      "distribution": "whab_plugin_transaction_calendar",
+      "documentation": "https://github.com/Fillll/whab/blob/7d1d5a2eda1e2d96ad2a79832821b9dd24f73df8/whab/app/plugins/insight/transaction-calendar/README.md",
+      "entry_point": {
+        "group": "whab.plugins",
+        "name": "transaction-calendar",
+        "value": "whab_plugin_transaction_calendar:plugin"
+      },
+      "id": "transaction-calendar",
+      "legacy": false,
+      "lifecycle": "live",
+      "live_support": "stateless-report-worker",
+      "maintainer": "Fillll",
+      "repository": "https://github.com/Fillll/whab",
+      "requires": [],
+      "requires_host": "whab>=2.97.0,<3",
+      "requires_python": ">=3.15,<3.16",
+      "security": "https://github.com/Fillll/whab/security/advisories/new",
+      "source": "whab/app/plugins/insight/transaction-calendar",
+      "state_upgrades": [],
+      "state_version": 1,
+      "support": "maintained",
+      "verifications": [],
+      "version": "1.0.0"
+    },
+    {
+      "api_version": 1,
+      "authority": "local",
+      "capabilities": [
+        {
           "composition": "singleton",
           "name": "interface.ui",
           "version": 1
@@ -1070,7 +1106,7 @@
       "maintainer": "Fillll",
       "repository": "https://github.com/Fillll/whab",
       "requires": [],
-      "requires_host": "whab>=2.96,<3",
+      "requires_host": "whab>=2.97,<3",
       "requires_python": ">=3.15,<3.16",
       "security": "https://github.com/Fillll/whab/security/advisories/new",
       "source": "whab/app/plugins/interface/web",
@@ -1078,7 +1114,7 @@
       "state_version": 1,
       "support": "maintained",
       "verifications": [],
-      "version": "1.77.0"
+      "version": "1.78.0"
     },
     {
       "api_version": 1,

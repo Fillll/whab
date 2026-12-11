@@ -159,6 +159,12 @@
     },
     {
       "schema_version": 1,
+      "id": "transaction-calendar",
+      "category": "insight",
+      "dependencies": []
+    },
+    {
+      "schema_version": 1,
       "id": "web",
       "category": "interface",
       "dependencies": []

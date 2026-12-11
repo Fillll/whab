@@ -1,0 +1,343 @@
+{
+  "schema_version": 1,
+  "plugin_id": "transaction-calendar",
+  "summary": "Review daily incoming and outgoing cash and the transactions behind each day.",
+  "delegates": [
+    "core"
+  ],
+  "operations": [
+    {
+      "name": "insights",
+      "kind": "sdk",
+      "summary": "Build a calendar of posted on-budget activity for one currency and month.",
+      "input": {
+        "type": "object",
+        "required": [
+          "snapshot"
+        ],
+        "properties": {
+          "snapshot": {
+            "type": "object",
+            "required": [
+              "workspace",
+              "month",
+              "currency",
+              "accounts",
+              "categories",
+              "transactions"
+            ],
+            "properties": {
+              "workspace": {
+                "enum": [
+                  "demo",
+                  "personal"
+                ],
+                "description": "One named budget workspace."
+              },
+              "month": {
+                "$ref": "#/$defs/month",
+                "description": "Calendar month in YYYY-MM format."
+              },
+              "currency": {
+                "$ref": "#/$defs/currency",
+                "description": "Currency of every amount in this snapshot."
+              },
+              "accounts": {
+                "type": "array",
+                "description": "Account records with on-budget scope."
+              },
+              "categories": {
+                "type": "array",
+                "description": "Category records with classification kinds."
+              },
+              "transactions": {
+                "type": "array",
+                "description": "Transactions from this month and currency, including exact signed minor-unit amounts."
+              }
+            },
+            "description": "Immutable budget snapshot for the selected month and currency."
+          }
+        },
+        "description": "A reporting snapshot supplied by the host.",
+        "$defs": {
+          "month": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          }
+        }
+      },
+      "output": {
+        "type": "array",
+        "maxItems": 1,
+        "items": {
+          "type": "object",
+          "required": [
+            "title",
+            "value",
+            "detail",
+            "calendar"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "Report heading."
+            },
+            "value": {
+              "type": "string",
+              "description": "Empty for visual-only reports."
+            },
+            "detail": {
+              "type": "string",
+              "description": "Optional plain-text detail."
+            },
+            "calendar": {
+              "type": "object",
+              "required": [
+                "currency",
+                "month",
+                "days"
+              ],
+              "properties": {
+                "month": {
+                  "$ref": "#/$defs/month",
+                  "description": "Calendar month in YYYY-MM format."
+                },
+                "currency": {
+                  "$ref": "#/$defs/currency",
+                  "description": "Currency of every entry."
+                },
+                "days": {
+                  "type": "array",
+                  "minItems": 28,
+                  "maxItems": 31,
+                  "items": {
+                    "type": "object",
+                    "description": "Gross incoming and outgoing amounts in minor units, plus the contributing IDs in descending absolute amount order.",
+                    "required": [
+                      "inflow",
+                      "outflow",
+                      "transactions"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "inflow": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Incoming gross minor units."
+                      },
+                      "outflow": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Outgoing gross minor units."
+                      },
+                      "transactions": {
+                        "type": "array",
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Scoped transaction IDs, largest absolute amount first."
+                      }
+                    }
+                  },
+                  "description": "One entry per calendar day, in calendar order."
+                }
+              },
+              "description": "One validated calendar for the requested month and currency."
+            }
+          }
+        },
+        "description": "One complete monthly calendar with one entry per real day, starting on day one.",
+        "$defs": {
+          "month": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          }
+        }
+      },
+      "examples": [
+        {
+          "input": {
+            "snapshot": {
+              "workspace": "demo",
+              "month": "2025-02",
+              "currency": "EUR",
+              "accounts": [],
+              "categories": [],
+              "transactions": []
+            }
+          },
+          "output": [
+            {
+              "title": "Transaction calendar",
+              "value": "",
+              "detail": "",
+              "calendar": {
+                "month": "2025-02",
+                "currency": "EUR",
+                "days": [
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  },
+                  {
+                    "inflow": 0,
+                    "outflow": 0,
+                    "transactions": []
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "side_effects": "Read-only calculation in memory.",
+      "permissions": "Enabled budget-scoped reporting.insights version 5 callback.",
+      "scope": "One budget, month and currency per request.",
+      "errors": [
+        "Invalid calendar dates, amounts or transaction references are rejected."
+      ],
+      "retry": "Repeat a read for the selected month.",
+      "availability": "WHAB 2.97 or later with Transaction calendar enabled. Web 1.78 or later renders the report."
+    }
+  ]
+}

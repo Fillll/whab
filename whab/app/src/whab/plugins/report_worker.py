@@ -523,7 +523,7 @@ class ReportWorker:
                 raise WireError()
             return tuple(read_insight(
                 row, include_chart=self._insight_version in (2, 3), include_contributors=self._insight_version == 3,
-                include_daily=self._insight_version == 4,
+                include_daily=self._insight_version == 4, include_calendar=self._insight_version == 5,
             ) for row in value)
         except Exception:
             self._stop()

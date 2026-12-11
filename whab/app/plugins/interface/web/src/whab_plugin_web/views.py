@@ -23,6 +23,7 @@ from whab.plugins import (
 )
 
 from .icons import category_icon, icon
+from .transaction_calendar import calendar_detail, calendar_grid
 from .insight_selection import insight_selection
 from .monthly_chart import daily_spending_plot, series_color, stacked_monthly_plot
 
@@ -389,6 +390,8 @@ def build_context(data, status, items, *, workspace, page, month, selected=None)
         "daily_spending_plot": daily_spending_plot,
         "stacked_monthly_plot": stacked_monthly_plot,
         "insight_selection": insight_selection,
+        "calendar_grid": calendar_grid,
+        "calendar_detail": calendar_detail,
         "shift_month": shift_month,
         "icon": icon,
         "category_icon": category_icon,

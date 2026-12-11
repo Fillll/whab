@@ -1,0 +1,30 @@
+{% macro calendar_tile(plugin, calendar, history) %}
+  {% set report = 'plugin:' ~ plugin.id %}
+  {% set months = history + [{'month': calendar.month, 'inflows': calendar.days|map(attribute='inflow')|list, 'outflows': calendar.days|map(attribute='outflow')|list}] %}
+  <section class="insight-tile calendar-tile" aria-label="{{ plugin.display_name }}">
+    <a class="insight-tile-heading" data-insight-tile="{{ report }}" href="{{ url('insights', insight_report=report) }}">
+      <div><h2>{{ plugin.display_name }}</h2>
+        <span class="subtle-label">{{ month_label(months[0].month) }}{% if history %} – {{ month_label(calendar.month) }}{% endif %}</span>
+      </div>
+      <span class="insight-tile-arrow" aria-hidden="true">{{ icon('arrow-right', 15) }}</span>
+    </a>
+    <div class="calendar-minis">
+      {% for entry in months %}
+        {% set grid = calendar_grid(entry.month, entry.inflows, entry.outflows) %}
+        <a class="calendar-mini" href="{{ url('insights', month=entry.month, insight_report=report) }}" aria-label="Review {{ month_label(entry.month) }}">
+          <strong>{{ month_label(entry.month, true) }}</strong>
+          <span class="calendar-mini-grid" aria-hidden="true">
+            {% for day in range(grid.length) %}
+              <span class="calendar-mini-day" {% if loop.first %}style="grid-column-start:{{ grid.offset + 1 }}"{% endif %}>
+                {% for flow in (entry.inflows, entry.outflows) %}
+                  <i class="{{ 'flow-in' if loop.first else 'flow-out' }}" style="--height:{{ 100 * flow[day] / grid.peak }}%"></i>
+                {% endfor %}
+              </span>
+            {% endfor %}
+          </span>
+        </a>
+      {% endfor %}
+    </div>
+    <div class="calendar-key"><span><i class="flow-in"></i>Money in</span><span><i class="flow-out"></i>Money out</span></div>
+  </section>
+{% endmacro %}
