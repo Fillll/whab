@@ -25,7 +25,7 @@
       {% for day in calendar.days %}
         {% set num = loop.index %}
         {% set iso = month ~ '-' ~ '%02d'|format(num) %}
-        <a class="calendar-day" href="{{ url('insights', insight_report=selection.report, calendar_day=iso) }}#calendar-day-detail"
+        <a class="calendar-day" href="{{ url('insights', month=month, insight_report=selection.report, calendar_day=iso) }}#calendar-day-detail"
            {% if loop.first %}style="grid-column-start:{{ grid.offset + 1 }}"{% endif %}
            {% if num == detail.number %}aria-current="true"{% endif %}
            aria-label="{{ month_label(month) }}, day {{ num }}, {{ day.transactions|length }} transactions">

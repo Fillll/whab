@@ -59,17 +59,17 @@ def build_snapshot(workspace, data):
 def prior_calendar_previews(workspace, data, service, registry, plugin_ids):
     """Project three preceding months without sending historical register rows to the UI."""
     previews = {identifier: [] for identifier in plugin_ids}
-    for offset in (-3, -2, -1):
-        month = shift_month(data["month"], offset)
-        if month < "1900-01":
-            continue
-        rows = service.transactions(workspace, month)
-        snapshot = build_snapshot(workspace, {**data, "month": month, "transactions": rows})
+    months = [shift_month(data["month"], offset) for offset in (-3, -2, -1)]
+    months = [month for month in months if month >= "1900-01"]
+    if not months:
+        return previews
+    for period in service.workspace_periods(workspace, months[0], len(months)):
+        snapshot = build_snapshot(workspace, {**period, "currency": data["currency"]})
         for result in registry.insights(snapshot, plugin_ids=plugin_ids):
             for item in result.insights:
                 if item.calendar is not None:
                     previews[result.plugin_id].append({
-                        "month": month,
+                        "month": snapshot.month,
                         "inflows": [day.inflow for day in item.calendar.days],
                         "outflows": [day.outflow for day in item.calendar.days],
                     })
