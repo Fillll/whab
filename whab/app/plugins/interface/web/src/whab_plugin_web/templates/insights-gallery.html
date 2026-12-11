@@ -100,7 +100,13 @@
   {% for plugin in plugins if plugin.has_insights and (not lead.plugin or plugin.id != lead.plugin.id) %}
     {% set result = plugin_insights|selectattr('plugin_id', 'equalto', plugin.id)|first|default(none) %}
     {% set preview = result.insights|selectattr('chart')|first|default(none) if result else none %}
-    {{ plugin_preview(plugin, result, preview) }}
+    {% set calendar = result.insights|selectattr('calendar')|map(attribute='calendar')|first|default(none) if result else none %}
+    {% if calendar %}
+      {% from 'transaction-calendar-preview.html' import calendar_tile with context %}
+      {{ calendar_tile(plugin, calendar, (calendar_previews|default({})).get(plugin.id, [])) }}
+    {% else %}
+      {{ plugin_preview(plugin, result, preview) }}
+    {% endif %}
   {% endfor %}
 </div>
 

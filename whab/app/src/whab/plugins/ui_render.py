@@ -11,6 +11,7 @@ from whab.web.navigation import page_url
 
 from .contracts import Capability, Requirement
 from .sdk import (
+    CalendarDay,
     ChartSeries,
     DailyComparisonChart,
     DailyComparisonLine,
@@ -19,12 +20,13 @@ from .sdk import (
     PluginInsightResult,
     SpendingContributor,
     StackedMonthlyChart,
+    TransactionCalendar,
 )
 from .wire import MAX_METADATA_BYTES, Frame, WireError
 
 MAX_UI_QUERY_FIELDS = 128
 
-_RECORDS = (PluginDescription, PluginInsightResult, Insight, Capability, Requirement, DailyComparisonLine, DailyComparisonChart, StackedMonthlyChart, ChartSeries, SpendingContributor)
+_RECORDS = (PluginDescription, PluginInsightResult, Insight, Capability, Requirement, CalendarDay, TransactionCalendar, DailyComparisonLine, DailyComparisonChart, StackedMonthlyChart, ChartSeries, SpendingContributor)
 _HEADERS = frozenset({"x-whab-page-fragment", "x-whab-budget-fragment",
                       "x-whab-transactions-fragment", "x-whab-transactions-sidebar"})
 _ROUTING = frozenset({"key", "personal_key", "workspace", "page", "month_token", "currency", "account_slugs"})
@@ -38,6 +40,8 @@ def _public(value, budget, depth=0):
     if type(value) in _RECORDS:
         record = value
         value = {field.name: getattr(record, field.name) for field in fields(record)}
+        if type(record) is Insight and record.calendar is None:
+            del value["calendar"]
         if type(record) is Insight and record.daily_chart is None:
             del value["daily_chart"]
         if type(record) is ChartSeries and not record.contributors:

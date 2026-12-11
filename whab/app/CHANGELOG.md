@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.97.0 — 2026-12-11
+
+PR: [#239](https://github.com/Fillll/whab/pull/239)
+
+- Add the version 5 reporting contract for daily transaction calendars and preview the preceding three months in the Insights gallery.
+
 ## 2.96.0 — 2026-12-06
 
 PR: [#238](https://github.com/Fillll/whab/pull/238)

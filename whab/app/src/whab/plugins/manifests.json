@@ -1,5 +1,5 @@
 {
-  "source_ref": "7d1d5a2eda1e2d96ad2a79832821b9dd24f73df8",
+  "source_ref": "d66d284024e04c6a31506927eca2de2de5bd4b9d",
   "plugins": [
     {
       "schema_version": 1,
@@ -156,6 +156,12 @@
           "version": ">=1.0.0,<2"
         }
       ]
+    },
+    {
+      "schema_version": 1,
+      "id": "transaction-calendar",
+      "category": "insight",
+      "dependencies": []
     },
     {
       "schema_version": 1,

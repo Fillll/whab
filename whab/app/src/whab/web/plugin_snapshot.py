@@ -2,6 +2,7 @@
 
 from whab.domain.accounts import is_on_budget
 from whab.domain.budget import select_currency
+from whab.domain.dates import shift_month
 from whab.plugins import AccountSnapshot, BudgetSnapshot, CategorySnapshot, TransactionSnapshot
 
 
@@ -53,3 +54,23 @@ def build_snapshot(workspace, data):
             for t in data["transactions"]
         ),
     )
+
+
+def prior_calendar_previews(workspace, data, service, registry, plugin_ids):
+    """Project three preceding months without sending historical register rows to the UI."""
+    previews = {identifier: [] for identifier in plugin_ids}
+    months = [shift_month(data["month"], offset) for offset in (-3, -2, -1)]
+    months = [month for month in months if month >= "1900-01"]
+    if not months:
+        return previews
+    for period in service.workspace_periods(workspace, months[0], len(months)):
+        snapshot = build_snapshot(workspace, {**period, "currency": data["currency"]})
+        for result in registry.insights(snapshot, plugin_ids=plugin_ids):
+            for item in result.insights:
+                if item.calendar is not None:
+                    previews[result.plugin_id].append({
+                        "month": snapshot.month,
+                        "inflows": [day.inflow for day in item.calendar.days],
+                        "outflows": [day.outflow for day in item.calendar.days],
+                    })
+    return previews

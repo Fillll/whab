@@ -383,6 +383,40 @@ class DailyComparisonChart:
 
 
 @dataclass(frozen=True, slots=True)
+class CalendarDay:
+    inflow: int
+    outflow: int
+    transactions: tuple[str, ...]
+
+    def __post_init__(self):
+        for amount in (self.inflow, self.outflow):
+            _insight_amount(amount)
+            if amount < 0:
+                raise ValueError("Calendar flow totals must be nonnegative.")
+        if type(self.transactions) is not tuple:
+            raise ValueError("Calendar transactions must be a tuple of IDs.")
+        for identifier in self.transactions:
+            _identifier(identifier, "Calendar transaction ID")
+
+
+@dataclass(frozen=True, slots=True)
+class TransactionCalendar:
+    currency: str
+    month: str
+    days: tuple[CalendarDay, ...]
+
+    def __post_init__(self):
+        currency_code(self.currency)
+        _insight_month(self.month)
+        length = monthrange(int(self.month[:4]), int(self.month[5:]))[1]
+        if type(self.days) is not tuple or len(self.days) != length or any(type(day) is not CalendarDay for day in self.days):
+            raise ValueError("Supply one calendar record per day of the month.")
+        ids = [identifier for day in self.days for identifier in day.transactions]
+        if len(set(ids)) != len(ids):
+            raise ValueError("A transaction can appear only once in a calendar.")
+
+
+@dataclass(frozen=True, slots=True)
 class BudgetSnapshot:
     workspace: str
     month: str
@@ -443,11 +477,16 @@ class Insight:
     detail: str = ""
     chart: StackedMonthlyChart | None = None
     daily_chart: DailyComparisonChart | None = None
+    calendar: TransactionCalendar | None = None
 
     def __post_init__(self) -> None:
         _text(self.title, "Insight title", limit=120, empty=False)
         _text(self.value, "Insight value", limit=160)
         _text(self.detail, "Insight detail", limit=2000)
+        if self.calendar is not None:
+            if type(self.calendar) is not TransactionCalendar or self.chart is not None or self.daily_chart is not None:
+                raise ValueError("Supply one documented chart per insight.")
+            self.calendar.__post_init__()
         if self.daily_chart is not None:
             if type(self.daily_chart) is not DailyComparisonChart or self.chart is not None:
                 raise ValueError("Supply one documented chart per insight.")

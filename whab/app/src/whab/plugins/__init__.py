@@ -70,6 +70,7 @@ lazy from .sdk import (
     BudgetHistoryStorage,
     BudgetSnapshot,
     BulkReviewStorage,
+    CalendarDay,
     Categorization,
     CategoryClassification,
     CategoryDeletion,
@@ -128,6 +129,7 @@ lazy from .sdk import (
     StorageFactory,
     StorageOperation,
     StorageReplica,
+    TransactionCalendar,
     TransactionRegister,
     TransactionRegisterFiltered,
     TransactionRegisterPage,
@@ -144,6 +146,7 @@ lazy from .sdk import (
 )
 
 __all__ = [
+    "CalendarDay", "TransactionCalendar",
     "DailyComparisonChart", "DailyComparisonLine", "DailySpendingComparison", "DailySpendingMonth",
     "replay_portable_entries",
     "AtomicBulkEdits", "validate_bulk_edits", "AtomicTransactionChanges", "validate_transaction_changes",

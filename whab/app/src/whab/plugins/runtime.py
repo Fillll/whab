@@ -17,6 +17,7 @@ from .sdk import (
     ENTRYPOINT_GROUP,
     AccountSnapshot,
     BudgetSnapshot,
+    CalendarDay,
     CategorySnapshot,
     ChartSeries,
     DailyComparisonChart,
@@ -35,6 +36,7 @@ from .sdk import (
     SpendingContributor,
     SpendingMonth,
     StackedMonthlyChart,
+    TransactionCalendar,
     TransactionSnapshot,
     valid_merchant_logo_key,
     valid_plugin_name,
@@ -81,8 +83,15 @@ def copy_snapshot(snapshot: BudgetSnapshot, *, include_spending: bool = False, i
     )
 
 
-def _copy_insight(value, *, include_chart=False, include_contributors=False, include_daily=False):
+def _copy_insight(value, *, include_chart=False, include_contributors=False, include_daily=False, include_calendar=False):
     insight = _copy_record(value, Insight)
+    if insight.calendar is not None:
+        if not include_calendar:
+            raise ValueError("Transaction calendars require reporting.insights version 5.")
+        calendar = insight.calendar
+        return Insight(insight.title, insight.value, insight.detail, calendar=TransactionCalendar(
+            calendar.currency, calendar.month, tuple(_copy_record(day, CalendarDay) for day in calendar.days),
+        ))
     if insight.daily_chart is not None:
         if not include_daily:
             raise ValueError("Daily charts require reporting.insights version 4.")
@@ -449,10 +458,10 @@ class PluginRegistry:
             )
         return selected
 
-    def insights(self, snapshot: BudgetSnapshot) -> tuple[PluginInsightResult, ...]:
+    def insights(self, snapshot: BudgetSnapshot, *, plugin_ids=None) -> tuple[PluginInsightResult, ...]:
         results = []
         for plugin in self._plugins:
-            if plugin.insights is None:
+            if plugin.insights is None or (plugin_ids is not None and plugin.id not in plugin_ids):
                 continue
             try:
                 versions = {row.version for row in contract_for(plugin).provides if row.name == "reporting.insights"}
@@ -462,10 +471,18 @@ class PluginRegistry:
                 output = plugin.insights(copy_snapshot(snapshot, include_spending=visual, include_contributors=contributors, include_daily=daily))
                 if type(output) is not tuple or len(output) > 50:
                     raise ValueError("Insight output must be a tuple of at most 50 records.")
-                insights = tuple(_copy_insight(row, include_chart=visual, include_contributors=contributors, include_daily=daily) for row in output)
-                if sum(row.chart is not None or row.daily_chart is not None for row in insights) > 1:
+                insights = tuple(_copy_insight(row, include_chart=visual, include_contributors=contributors, include_daily=daily, include_calendar=5 in versions) for row in output)
+                if sum(row.chart is not None or row.daily_chart is not None or row.calendar is not None for row in insights) > 1:
                     raise ValueError("Each Insights plugin may return at most one chart.")
                 for row in insights:
+                    if row.calendar:
+                        calendar = row.calendar
+                        if calendar.month != snapshot.month or calendar.currency != snapshot.currency:
+                            raise ValueError("The calendar must match the snapshot month and currency.")
+                        dates = {t.id: t.date for t in snapshot.transactions}
+                        if any(dates.get(identifier) != f"{snapshot.month}-{index:02d}"
+                               for index, day in enumerate(calendar.days, 1) for identifier in day.transactions):
+                            raise ValueError("Calendar entries must reference transactions on the same day.")
                     if row.daily_chart and (snapshot.daily_spending is None or row.daily_chart.currency != snapshot.currency
                                             or row.daily_chart.month != snapshot.daily_spending.focus.month
                                             or len(row.daily_chart.focus) != len(snapshot.daily_spending.focus.values)):

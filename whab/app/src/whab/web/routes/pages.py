@@ -15,7 +15,7 @@ from whab.services.ledger import LedgerService
 from whab.web.daily_insight import daily_insight_snapshot
 from whab.web.insight_options import insight_selections, visual_insight_snapshot
 from whab.web.navigation import PAGES, budget_key, page_url
-from whab.web.plugin_snapshot import build_snapshot
+from whab.web.plugin_snapshot import build_snapshot, prior_calendar_previews
 from whab.web.schemas import valid_month
 from whab.web.transaction_filters import transaction_period
 
@@ -370,6 +370,10 @@ def create_router(
             if 4 in versions:
                 snapshot, context["daily_insight_options"] = daily_insight_snapshot(snapshot, request.query_params, service)
             context["plugin_insights"] = plugins.insights(snapshot)
+            if not selected_report and 5 in versions:
+                calendar_ids = {plugin.id for plugin in insight_plugins
+                                if any(c.name == "reporting.insights" and c.version == 5 for c in plugin.capabilities)}
+                context["calendar_previews"] = prior_calendar_previews(workspace, data, service, plugins, calendar_ids)
         try:
             response = templates.TemplateResponse(request=request, name="base.html", context=context)
             if ui_generation:

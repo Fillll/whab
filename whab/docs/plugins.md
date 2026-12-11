@@ -1856,3 +1856,7 @@ Return an `Insight` with a `DailyComparisonChart(currency, month, focus, compari
 ### Command-line settings discovery
 
 The local host exposes an active plugin’s SDK insights, actions and settings-operation contracts at `GET /api/plugins/{id}/settings/operations` under the addressed budget. The CLI uses these contracts for `plugin settings` and `plugin run`. A typed local operation declares its action as a constant in its input schema and documents `POST /api/plugin-settings/ID` in its availability field. The owning plugin or one of its declared active dependencies supplies that local settings interface. Categorizer actions use the host’s categorization service. Provider secrets enter through a private file or stdin. [CLI workflow](../app/plugins/interface/cli/README.md#manage-plugins-and-settings-from-the-cli)
+
+### Transaction calendar reports
+
+A report may provide `reporting.insights` version 5 and return one `Insight(calendar=TransactionCalendar(currency, month, days), ...)`. Each `CalendarDay(inflow, outflow, transactions)` contains nonnegative gross minor-unit amounts and an ordered tuple of transaction IDs from that day. Supply one record for every calendar day, including empty dates. The host validates dates, currency and membership against the selected snapshot. Web can request earlier months for gallery previews and resolves transaction details only for the selected month.

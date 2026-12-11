@@ -13,6 +13,7 @@ from whab.app import create_app
 from whab.config import Settings
 from whab.plugins import FeatureOperations, PluginRegistry, StoreError
 from whab.plugins import documentation as docs
+from whab.plugins.catalog import catalog_snapshot
 from whab.plugins.operation_schema import validate_document, validate_value
 from whab.services.ledger import LedgerService
 
@@ -33,7 +34,8 @@ def test_all_installed_plugins_have_complete_nonexecuting_documents(monkeypatch)
     for entry in entries:
         monkeypatch.setattr(type(entry), "load", lambda self: calls.append(self.name))
     catalog = docs.installed_catalog()
-    assert not calls and len(catalog["plugins"]) == 25
+    assert not calls
+    assert {row["id"] for row in catalog["plugins"]} == {row["id"] for row in catalog_snapshot()["plugins"]}
     assert all(row["documented"] and row["enabled"] is None for row in catalog["plugins"])
     assert len([row for row in catalog["core"]["operations"] if row["kind"] in {"query", "command"}]) == 55
     assert {"change_transactions", "preview_transaction_changes", "transaction_change_policy",
@@ -194,7 +196,10 @@ def test_source_check_rejects_omitted_and_unshipped_resources(tmp_path):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     paths, errors = module.check()
-    assert len(paths) == 26 and not errors
+    assert not errors
+    expected = {script.parents[1] / row["source"].removeprefix("whab/app/") for row in catalog_snapshot()["plugins"]}
+    assert {path.parents[2] for path in paths[1:]} == expected
+    assert paths[0] == script.parents[1] / "src/whab/operations.json"
     assert module.main([]) == 0
 
     import shutil
