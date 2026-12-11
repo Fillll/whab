@@ -138,8 +138,8 @@ class RegistryGeneration:
             raise PluginError("The combined interface extension resources exceed their supported bounds.", code="missing_resources")
         return templates
 
-    def insights(self, snapshot):
-        return self.registry.insights(snapshot)
+    def insights(self, snapshot, *, plugin_ids=None):
+        return self.registry.insights(snapshot, plugin_ids=plugin_ids)
 
     def export(self, plugin_id, snapshot):
         return self.registry.export(plugin_id, snapshot)

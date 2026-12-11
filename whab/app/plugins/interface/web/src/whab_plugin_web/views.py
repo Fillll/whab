@@ -23,9 +23,9 @@ from whab.plugins import (
 )
 
 from .icons import category_icon, icon
-from .transaction_calendar import calendar_detail, calendar_grid
 from .insight_selection import insight_selection
 from .monthly_chart import daily_spending_plot, series_color, stacked_monthly_plot
+from .transaction_calendar import calendar_detail, calendar_grid
 
 WEB_ASSET_VERSION = package_version("whab_plugin_web")
 WEB_MODULES = tuple(path.name for path in (Path(__file__).parent / "static").glob("*.js"))

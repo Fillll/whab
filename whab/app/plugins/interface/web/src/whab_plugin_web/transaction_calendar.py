@@ -1,7 +1,7 @@
 """Presentation of validated calendar results. Financial classification belongs to the report."""
 
 from calendar import monthrange
-from datetime import date
+from datetime import date, timedelta
 
 
 def calendar_grid(month, inflows, outflows):
@@ -28,4 +28,5 @@ def calendar_detail(month, buckets, requested_day, transactions, category_labels
             label = category_labels.get(row["categoryId"], "Uncategorized")
             categories[label] = categories.get(label, 0) + row["amount"]
     return {"number": selected, "date": day.isoformat(), "label": f"{day:%A, %B} {day.day}",
+            "previous": (day - timedelta(days=1)).isoformat(), "next": (day + timedelta(days=1)).isoformat(),
             "rows": rows, "categories": sorted(categories.items(), key=lambda item: (-item[1], item[0]))}

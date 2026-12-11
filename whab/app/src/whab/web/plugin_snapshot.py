@@ -1,8 +1,8 @@
 """Explicit allowlist between the ledger's private state and the public plugin API."""
 
-from whab.domain.dates import shift_month
 from whab.domain.accounts import is_on_budget
 from whab.domain.budget import select_currency
+from whab.domain.dates import shift_month
 from whab.plugins import AccountSnapshot, BudgetSnapshot, CategorySnapshot, TransactionSnapshot
 
 

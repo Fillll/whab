@@ -11,9 +11,8 @@ from whab.web.navigation import page_url
 
 from .contracts import Capability, Requirement
 from .sdk import (
-    ChartSeries,
     CalendarDay,
-    TransactionCalendar,
+    ChartSeries,
     DailyComparisonChart,
     DailyComparisonLine,
     Insight,
@@ -21,6 +20,7 @@ from .sdk import (
     PluginInsightResult,
     SpendingContributor,
     StackedMonthlyChart,
+    TransactionCalendar,
 )
 from .wire import MAX_METADATA_BYTES, Frame, WireError
 

@@ -2,7 +2,15 @@
 
 from calendar import monthrange
 
-from whab.plugins import BudgetSnapshot, CalendarDay, Capability, Insight, Plugin, PluginContract, TransactionCalendar
+from whab.plugins import (
+    BudgetSnapshot,
+    CalendarDay,
+    Capability,
+    Insight,
+    Plugin,
+    PluginContract,
+    TransactionCalendar,
+)
 
 
 def insights(snapshot: BudgetSnapshot) -> tuple[Insight, ...]:

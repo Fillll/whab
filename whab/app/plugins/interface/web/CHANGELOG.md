@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.78.0 — 2026-12-11
+
+PR: [#239](https://github.com/Fillll/whab/pull/239)
+
+- Render clickable monthly cash-flow previews and a day-by-day transaction calendar with spending categories and register links.
+
 ## 1.77.0 — 2026-12-06
 
 PR: [#238](https://github.com/Fillll/whab/pull/238)

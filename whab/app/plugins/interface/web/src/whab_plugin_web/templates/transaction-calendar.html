@@ -31,16 +31,20 @@
            aria-label="{{ month_label(month) }}, day {{ num }}, {{ day.transactions|length }} transactions">
           <span>{{ num }}</span>
           <span class="calendar-bars" aria-hidden="true">
-            <i class="flow-in" style="--height:{{ 100 * day.inflow / grid.peak }}%"></i>
-            <i class="flow-out" style="--height:{{ 100 * day.outflow / grid.peak }}%"></i>
+            <i {% if day.inflow %}class="flow-in has-flow"{% endif %} style="--height:{{ 100 * day.inflow / grid.peak }}%"></i>
+            <i {% if day.outflow %}class="flow-out has-flow"{% endif %} style="--height:{{ 100 * day.outflow / grid.peak }}%"></i>
           </span>
         </a>
       {% endfor %}
     </div>
   </section>
   <section class="calendar-detail" id="calendar-day-detail" tabindex="-1" aria-labelledby="calendar-detail-date">
-    <header><div><h2 id="calendar-detail-date">{{ detail.label }}</h2>
+    <header><div class="calendar-day-switch">
+      {% if detail.previous >= '1900-01-01' %}<a class="calendar-step" aria-label="Previous day" href="{{ url('insights', month=detail.previous[:7], insight_report=selection.report, calendar_day=detail.previous) }}#calendar-day-detail">{{ icon('chevron-left', 16) }}</a>{% endif %}
+      <div><h2 id="calendar-detail-date">{{ detail.label }}</h2>
       <span class="subtle-label">{{ detail.rows|length }} transaction{{ '' if detail.rows|length == 1 else 's' }}</span></div>
+      {% if detail.next <= '2200-12-31' %}<a class="calendar-step" aria-label="Next day" href="{{ url('insights', month=detail.next[:7], insight_report=selection.report, calendar_day=detail.next) }}#calendar-day-detail">{{ icon('chevron-right', 16) }}</a>{% endif %}
+      </div>
       <a class="text-link" href="{{ url('transactions', period='custom', start_date=detail.date, end_date=detail.date) }}">Open day in Transactions {{ icon('arrow-right', 14) }}</a>
     </header>
     {% if detail.categories %}

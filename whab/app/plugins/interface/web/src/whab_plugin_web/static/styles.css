@@ -5616,7 +5616,7 @@ html[data-amounts='hidden'] [data-money-display] { display: none !important; }
 .cash-calendar { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: clamp(12px, 2vw, 24px); }
 .calendar-head, .calendar-detail header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .calendar-head { margin-bottom: 20px; }
-.calendar-month-switch, .calendar-totals { display: flex; align-items: center; gap: 12px; }
+.calendar-month-switch, .calendar-day-switch, .calendar-totals { display: flex; align-items: center; gap: 12px; }
 .calendar-month-switch h2, .calendar-detail h2 { margin: 0; }
 .calendar-step { display: grid; place-content: center; width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 6px; }
 .calendar-totals { gap: 24px; margin: 0; }
@@ -5629,6 +5629,9 @@ html[data-amounts='hidden'] [data-money-display] { display: none !important; }
 .calendar-day:hover { border-color: var(--control-border); background: var(--current); }
 .calendar-day[aria-current] { outline: 2px solid var(--accent-border); outline-offset: -2px; background: var(--accent); }
 .calendar-bars { position: absolute; left: 7px; bottom: 4px; height: calc(100% - 26px); width: min(60%, 35px); gap: 3px; }
+.calendar-bars .has-flow { min-height: 2px; }
+.calendar-mini-day .has-flow { min-height: 1px; }
+.calendar-day-switch a { color: inherit; text-decoration: none; }
 .calendar-day:focus-visible, .calendar-mini:focus-visible, .calendar-step:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; }
 html[data-amounts='hidden'] :is(.calendar-bars, .calendar-mini-day) i { visibility: hidden; }
 .calendar-detail { margin-top: 28px; scroll-margin-top: 20px; }

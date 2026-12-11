@@ -17,7 +17,7 @@
             {% for day in range(grid.length) %}
               <span class="calendar-mini-day" {% if loop.first %}style="grid-column-start:{{ grid.offset + 1 }}"{% endif %}>
                 {% for flow in (entry.inflows, entry.outflows) %}
-                  <i class="{{ 'flow-in' if loop.first else 'flow-out' }}" style="--height:{{ 100 * flow[day] / grid.peak }}%"></i>
+                  <i class="{{ 'flow-in' if loop.first else 'flow-out' }}{% if flow[day] %} has-flow{% endif %}" style="--height:{{ 100 * flow[day] / grid.peak }}%"></i>
                 {% endfor %}
               </span>
             {% endfor %}
