@@ -5,6 +5,7 @@ import {initBudgetHistory} from './budget-history.js';
 import {initBudgetEdits, syncBudgetGroups} from './budget-edits.js';
 import {initMonthRange} from './month-range.js';
 import {initBudgetSourceLinks} from './budget-source-links.js';
+import {beginInsights} from './insight-navigation.js';
 import {initAccountNavigation} from './account-navigation.js';
 import {initTransactionRegister} from './transaction-register.js';
 import {hydrateCurrencyChoices, initAccountSettings, initSettingsCurrencyChoices} from './account-settings.js';
@@ -50,6 +51,7 @@ function navigationReady() {
 }
 initBudgetSourceLinks();
 const accountNavigation = initAccountNavigation({
+  beginInsights,
   flush: () => navigationReady() ? flushEdits() : false,
   beforeReplace() {
     const ready = navigationReady() && !currentRegister?.dirty && !currentAccounts?.dirty && budgetEdits.dispose();

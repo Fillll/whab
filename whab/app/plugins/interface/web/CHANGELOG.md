@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.78.1 — 2026-12-12
+
+PR: [#240](https://github.com/Fillll/whab/pull/240)
+
+- Open Insights with clickable report links, monthly totals and a spending trend while detailed charts load. Keep the selected report open if you click through early.
+
 ## 1.78.0 — 2026-12-11
 
 PR: [#239](https://github.com/Fillll/whab/pull/239)

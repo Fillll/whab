@@ -96,6 +96,7 @@ function harness(initial = 'budget') {
     initMonthRange() {return {dispose() {}};},
     initPaceControls() {},
     initMonthlyInsights() {},
+    beginInsights() {},
     initAccountNavigation(options) {navigationOptions = options; return navigator;},
     initTransactionRegister() {
       const register = {dirty: false, disposed: false, flushes: 0,
@@ -129,6 +130,7 @@ function harness(initial = 'budget') {
 
 test('Budget to Accounts to Budget repeatedly remounts active editors and releases the previous page', async () => {
   const state = harness();
+  assert.equal(state.navigationOptions.beginInsights, state.runtime.beginInsights);
   for (let cycle = 0; cycle < 2; cycle += 1) {
     const old = state.current;
     assert.equal(await state.replace('accounts'), true);

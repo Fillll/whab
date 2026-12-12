@@ -1712,6 +1712,8 @@ strong {
   margin-bottom: 28px;
   border-bottom: 1px solid var(--line);
 }
+.page-content:has([data-preview-report]) { animation: none; }
+.page-content.is-awaiting-insights { display: none !important; }
 .insight-page {
   container: insight-page / inline-size;
   min-width: 0;
@@ -1741,6 +1743,8 @@ strong {
   font-size: 12px;
 }
 .insight-back:hover { color: var(--ink); text-decoration: underline; }
+.insight-gallery:has([data-preview-report]) { align-items: start; }
+.insight-gallery [data-preview-report="overview"] { grid-row: span 2; }
 .insight-gallery {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -323,7 +323,7 @@ When the host advertises atomic bulk review, pure review changes share requests 
 
 After successful partial navigation from the budget planner to an account register, the detached budget editor releases its form records and listeners. Navigation still waits for saved edits; a new budget draft cancels a pending account request so its response cannot replace that draft.
 
-Budget, Transactions, Insights and Accounts navigation within one budget and currency replaces only validated server-rendered main content. The sidebar, header, theme and shared dialogs stay mounted, and the previous content remains visible while loading. Budget/register controllers and per-view controls are initialized again on entry; account and category choices refresh without replacing dialog drafts. New navigations start at the top, and Back/Forward restores recorded view positions. Open dialogs, active provider operations and failed or newer edits block replacement. Cross-budget/currency links and incompatible asset versions use normal document navigation. Generic pages and register refreshes share one cancellation sequence, so an older response cannot replace a newer view.
+Budget, Transactions, Insights and Accounts navigation within one budget and currency replaces only validated server-rendered main content. The sidebar, header, theme and shared dialogs stay mounted, and the previous content remains visible while loading except when Insights can show its report links immediately. Budget/register controllers and per-view controls are initialized again on entry; account and category choices refresh without replacing dialog drafts. New navigations start at the top, and Back/Forward restores recorded view positions. Open dialogs, active provider operations and failed or newer edits block replacement. Cross-budget/currency links and incompatible asset versions use normal document navigation. Generic pages and register refreshes share one cancellation sequence, so an older response cannot replace a newer view.
 
 On hosts advertising bounded receipt indexes, register loads request markers only for the current page's at most 100 transactions. Older hosts retain the full-index request, and empty pages make no marker request. Receipt buttons stay disabled until the index succeeds; errors do not trigger another request path. Image viewing, upload, deletion and portable persistence use the existing receipt operations.
 
@@ -513,6 +513,21 @@ insights** or browser Back to return. Report links use the current budget, month
 and currency. Existing filtered Monthly spending links continue to open that
 report, including links with multiple filter choices. Hide amounts also conceals
 financial values and chart shapes in tile previews.
+
+When you select **Insights** in the sidebar, you can open a report as soon as
+its link appears. You do not have to wait for **Loading charts…** to finish.
+If you start on the same month's Budget, its totals appear immediately. WHAB
+refreshes the figures from that month's register, then adds the six-month
+spending trend and the complete gallery. The full gallery uses the latest
+budget projection if a save occurred between reads. **Hide amounts** applies
+throughout. Opening a direct report link loads just that report.
+
+For a timing check, use a fictional budget with the calendar, monthly spending
+and spending pace enabled. In Safari, click **Insights** from both **Budget**
+and **Transactions**. Measure the first visible report links and monthly
+totals separately from the last chart. Aim for both links and totals within
+500 ms. Verify that selecting a report while charts load keeps the chosen
+report open, and that an unresolved edit still blocks navigation.
 
 ## Monthly spending charts
 

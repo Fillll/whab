@@ -76,6 +76,7 @@ test('the app wires budget draft cancellation and guarded editor disposal into p
     document: {querySelectorAll: () => [], querySelector: () => null, dispatchEvent: () => true},
     navigationReady: () => true, currentRegister: null, currentAccounts: null, monthRange: null, subscriptionsWorkspace: {detach() {detached += 1;}}, CustomEvent: class {},
     formBody() {}, flushEdits() {}, notify() {},
+    beginInsights() {},
     initAccountNavigation(value) {options = value; return {cancelPending() {cancellations += 1;}};},
     initBudgetEdits(value) {drafts = value.onDraft; return {dispose() {releases += 1; return allowRelease;}};},
   };

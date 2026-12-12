@@ -4,7 +4,12 @@ from copy import deepcopy
 
 import pytest
 
-from whab.domain.budget import calculate_workspace, ensure_assignment_allowed, select_currency
+from whab.domain.budget import (
+    calculate_workspace,
+    ensure_assignment_allowed,
+    register_activity,
+    select_currency,
+)
 from whab.domain.errors import StoreError
 from whab.domain.money import MAX_SAFE_INTEGER
 
@@ -44,6 +49,24 @@ def transaction(transaction_id, date, amount, *, pending=False, transfer=False):
         "isTransfer": transfer,
         "categoryEdited": False,
     }
+
+
+def test_month_activity_matches_projection_without_historical_balances(state):
+    state["transactions"] = {
+        "history": transaction("history", "2026-08-20", 75000),
+        "pending": transaction("pending", "2026-09-02", 500, pending=True),
+        "transfer": transaction("transfer", "2026-09-03", 4000, transfer=True),
+        "groceries": transaction("groceries", "2026-09-04", 1200),
+        "refund": transaction("refund", "2026-09-05", -99),
+        "income": {**transaction("income", "2026-09-06", -3500), "categoryId": None},
+    }
+    view = calculate_workspace(state, "2026-09")
+    totals = register_activity(view, "2026-09")
+    assert totals == {"income": 3500, "spent": 1101}
+    assert totals == {key: view["summary"][key] for key in totals}
+    view["transactions"].append(transaction("overflow", "2026-09-30", MAX_SAFE_INTEGER))
+    with pytest.raises(StoreError, match="supported range"):
+        register_activity(view, "2026-09")
 
 
 def test_rollover_and_refund_preserve_money_without_mutating_state(state):
@@ -312,6 +335,9 @@ def test_currency_selection_scopes_every_projection(multicurrency_state, code, p
     view = calculate_workspace(multicurrency_state, "2026-09")
     before = deepcopy(view)
     selected = select_currency(view, code)
+    assert register_activity(selected, "2026-09") == {
+        key: selected["summary"][key] for key in ("spent", "income")
+    }
     assert selected["currency"] == code
     assert selected["currencyMinorUnits"] == places
     assert {row["id"] for row in selected["accounts"]} == {f"cash-{code}", f"card-{code}"}

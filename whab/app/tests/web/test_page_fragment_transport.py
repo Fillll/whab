@@ -76,6 +76,8 @@ def test_generic_fragment_is_explicit_and_keeps_authoritative_context(fragment_c
     suffix = "accounts" if page == "accounts" else f"{page}/current-month/eur"
     assert data["canonicalUrl"] == f'{data["budgetUrl"]}/{suffix}'
     expected_vary = {"x-whab-page-fragment"}
+    if page == "insights":
+        expected_vary.add("x-whab-insights-stream")
     if page == "budget":
         expected_vary.add("x-whab-budget-fragment")
     if page == "transactions":

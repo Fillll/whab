@@ -153,6 +153,7 @@ test('register replacement binds refreshed sidebar artwork as well as main conte
   Object.assign(state.context, {
     monthRange: null, currentAccounts: null, currentRegister: {dispose() {disposed = true;}},
     flushEdits: async () => true, notify() {},
+    beginInsights() {},
     initAccountNavigation(value) {options = value; return {};},
     initTransactionRegister: () => ({dispose() {}}),
     initBudgetEdits: () => ({dispose() {return true;}}),

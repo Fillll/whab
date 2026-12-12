@@ -1,5 +1,5 @@
 {% set selection = insight_selection(request.query_params, plugins, plugin_insights) %}
-{% set builtins = {'overview': 'Spending overview', 'categories': 'By category', 'payees': 'Top payees'} %}
+{% from 'insights-preview.html' import builtins %}
 {% set plugin_id = selection.report[7:] if selection.report[:7] == 'plugin:' else '' %}
 {% set descriptor = plugins|selectattr('id', 'equalto', plugin_id)|first|default(none) %}
 {% set title = descriptor.display_name if descriptor else builtins.get(selection.report, 'Insights') %}

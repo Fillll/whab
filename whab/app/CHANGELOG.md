@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.97.1 — 2026-12-12
+
+PR: [#240](https://github.com/Fillll/whab/pull/240)
+
+- Stream monthly spending and income before the full Insights gallery. Skip unrelated reports on drill-down and reuse a stateless calendar worker across the four preview months of one request.
+
 ## 2.97.0 — 2026-12-11
 
 PR: [#239](https://github.com/Fillll/whab/pull/239)
