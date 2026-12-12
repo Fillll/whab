@@ -8,26 +8,26 @@ function displayMoney(value, currency, digits) {
   return sign + (currency === 'USD' ? '$' : currency + ' ') + whole.toLocaleString('en-US');
 }
 
-export async function readGallery(body, showSummary) {
+async function readGallery(body, showSummary) {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
-  let waiting = true;
+  let receivedSummary = false;
   try {
     while (true) {
       const {value, done} = await reader.read();
       buffer += decoder.decode(value, {stream: !done});
-      if (waiting && buffer.includes('\n')) {
-        const boundary = buffer.indexOf('\n');
-        showSummary(JSON.parse(buffer.slice(0, boundary)));
-        buffer = buffer.slice(boundary + 1);
-        waiting = false;
+      let boundary;
+      while ((boundary = buffer.indexOf('\n')) !== -1 || (done && buffer)) {
+        const frame = JSON.parse(boundary === -1 ? buffer : buffer.slice(0, boundary));
+        buffer = boundary === -1 ? '' : buffer.slice(boundary + 1);
+        if (typeof frame.html === 'string' && receivedSummary) return frame.html;
+        if (frame.fallback || !frame.month) throw new Error('Incomplete Insights response.');
+        showSummary(frame);
+        receivedSummary = true;
       }
-      if (done) break;
+      if (done) throw new Error('Incomplete Insights response.');
     }
-    const {html} = JSON.parse(buffer);
-    if (waiting || typeof html !== 'string') throw new Error('Incomplete Insights response.');
-    return html;
   } finally {
     reader.releaseLock();
   }
@@ -42,12 +42,40 @@ export function beginInsights(target, current, context, monthToken) {
     url.searchParams.set('insight_report', link.dataset.previewReport);
     link.href = url.href;
   }
+  // A matching planner already owns these two totals. Refresh them from the
+  // first frame, without retaining anything after the page is replaced.
+  const planner = current.querySelector('.budget-planner')?.dataset;
+  if (planner?.insightPeriod && planner.budgetId === context.budgetId && planner.workspace === context.workspace &&
+      planner.currency === context.currency && (planner.month === monthToken ||
+      (monthToken === 'current-month' && context.monthToken === monthToken && planner.month === context.month))) {
+    preview.querySelector('[data-preview-period]').textContent = planner.insightPeriod;
+    preview.querySelector('[data-preview-spent]').textContent = planner.insightSpent;
+    preview.querySelector('[data-preview-income]').textContent = planner.insightIncome;
+  }
+  const breadcrumb = document.querySelector('.breadcrumb > span');
+  const previous = breadcrumb?.textContent;
+  const active = document.querySelector('.sidebar .nav-item.active');
+  const insights = document.querySelector('.sidebar .nav-item[href*="/insights/"]');
+  const wasCurrent = active?.getAttribute('aria-current');
+  const position = {left: window.scrollX, top: window.scrollY, behavior: 'instant'};
+  if (breadcrumb) breadcrumb.textContent = 'Insights';
+  active?.classList.remove('active');
+  active?.removeAttribute('aria-current');
+  insights?.classList.add('active');
+  insights?.setAttribute('aria-current', 'page');
   current.classList.add('is-awaiting-insights');
   current.after(preview);
+  window.scrollTo({left: 0, top: 0, behavior: 'instant'});
   return {
     dispose() {
       current.classList.remove('is-awaiting-insights');
       preview.remove();
+      if (breadcrumb) breadcrumb.textContent = previous;
+      insights?.classList.remove('active');
+      insights?.removeAttribute('aria-current');
+      active?.classList.add('active');
+      if (wasCurrent) active.setAttribute('aria-current', wasCurrent);
+      window.scrollTo(position);
     },
     read(response) {
       if (response.headers.get('X-WHAB-Insights-Stream') !== '1') return response.text();

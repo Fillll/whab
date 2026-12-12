@@ -14,7 +14,6 @@ from threading import RLock
 from .contracts import contract_for
 from .runtime import PluginError
 
-
 _REPORT_BATCH = ContextVar("whab_report_batch", default=None)
 
 
@@ -22,7 +21,7 @@ _REPORT_BATCH = ContextVar("whab_report_batch", default=None)
 class _ReportBatch:
     plugin_ids: set[str]
     cleanup: ExitStack
-    children: dict = field(default_factory=dict)
+    hooks: dict = field(default_factory=dict)
 
 
 @contextmanager
@@ -94,11 +93,18 @@ class OnDemandProcess:
             with self.lock:
                 if self.closed or self.cleanup_pending:
                     raise PluginError("This plugin session is closed.", code="process_unavailable", plugin_id=self.plugin_id)
-                child = batch.children.get(self) if reuse else None
-                if child is None:
+                cached = batch.hooks.get(self) if reuse else None
+                if cached is None:
                     child = PluginProcess(self.plugin_id)
                     self.children.add(child)
                     child.scope, child.runtime = self.scope, self.runtime
+            if cached is not None:
+                try:
+                    return cached(*args, **kwargs)
+                except BaseException:
+                    # Do not reuse a failed session. Its owner still releases it on exit.
+                    del batch.hooks[self]
+                    raise
             try:
                 if child.info != self.info or child.code_identity != self.code_identity:
                     raise PluginError("The plugin code changed. Prepare an approved replacement before continuing.",
@@ -108,9 +114,9 @@ class OnDemandProcess:
                     value = getattr(value, name)
                 result = value(*args, **kwargs)
                 if reuse:
-                    if self not in batch.children:
-                        batch.children[self] = child
-                        batch.cleanup.callback(self.release, child)
+                    # PluginProcess.descriptor transfers ownership on the first read.
+                    batch.hooks[self] = value
+                    batch.cleanup.callback(self.release, child)
                     return result
                 if inspect.isawaitable(result):
                     async def finish():
@@ -120,10 +126,7 @@ class OnDemandProcess:
                             self.release(child)
                     return finish()
             except BaseException:
-                if reuse and self in batch.children:
-                    del batch.children[self]
-                else:
-                    self.release(child)
+                self.release(child)
                 raise
             self.release(child)
             return result

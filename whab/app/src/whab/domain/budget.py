@@ -180,6 +180,18 @@ def _currency_history(state: dict) -> dict:
             "openingCredit": opening_credit}
 
 
+def register_activity(register: dict, month: str) -> dict:
+    """Read only posted activity from a currency-scoped month, without projecting balances."""
+    history = _currency_history({
+        name: {row["id"]: row for row in register[name]}
+        for name in ("accounts", "categories", "transactions")
+    })
+    totals = {name: history[name].get(month, 0) for name in ("income", "spent")}
+    if any(abs(value) > MAX_SAFE_INTEGER for value in totals.values()):
+        raise StoreError("Ledger totals exceed the supported range.")
+    return totals
+
+
 def _calculate_currency(state: dict, month: str, currency: str, history: dict) -> dict:
     accounts = [account.copy() for account in state["accounts"].values()]
     from .transfer_matching import incoming_links, valid_pair

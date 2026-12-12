@@ -1712,6 +1712,7 @@ strong {
   margin-bottom: 28px;
   border-bottom: 1px solid var(--line);
 }
+.page-content:has([data-preview-report]) { animation: none; }
 .page-content.is-awaiting-insights { display: none !important; }
 .insight-page {
   container: insight-page / inline-size;

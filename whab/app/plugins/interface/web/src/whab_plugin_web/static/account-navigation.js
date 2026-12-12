@@ -85,9 +85,11 @@ export function initAccountNavigation({beginInsights = () => null, onReplace = (
   status.hidden = true;
   document.body.append(status);
 
-  function busy(active, label = 'transactions') {
-    gallery?.dispose();
-    gallery = null;
+  function busy(active, label = 'transactions', keepGallery = false) {
+    if (!keepGallery) {
+      gallery?.dispose();
+      gallery = null;
+    }
     loadingContent?.removeAttribute('aria-busy');
     loadingContent = active ? document.querySelector('main > .page-content') : null;
     loadingContent?.setAttribute('aria-busy', 'true');
@@ -190,7 +192,7 @@ export function initAccountNavigation({beginInsights = () => null, onReplace = (
     pendingCancel?.();
     pendingCancel = onCancel;
     const revision = ++request;
-    if (!summary && !refresh) {
+    if (!summary && !refresh && !gallery) {
       const register = document.querySelector('.transactions-scroll');
       scrollPositions.set(displayed.href, {left: window.scrollX || 0, top: window.scrollY || 0,
         ...(register ? {register: {top: register.scrollTop, left: register.scrollLeft,
@@ -200,7 +202,8 @@ export function initAccountNavigation({beginInsights = () => null, onReplace = (
     pendingTarget = target.href;
     controller?.abort();
     controller = null;
-    busy(false);
+    const drillDown = gallery && expected.page === 'insights' && target.searchParams.has('insight_report');
+    busy(false, undefined, drillDown);
     try {
       if (!(await flush())) throw new Error('Save or resolve the current edit before leaving this page.');
     } catch (failure) {
@@ -209,6 +212,7 @@ export function initAccountNavigation({beginInsights = () => null, onReplace = (
       pendingTarget = null;
       pendingCancel?.();
       pendingCancel = null;
+      busy(false);
       notify(failure.message || 'Save or resolve the current edit before leaving this page.');
       return !summary;
     }
@@ -216,24 +220,26 @@ export function initAccountNavigation({beginInsights = () => null, onReplace = (
     controller = new AbortController();
     const sidebar = document.querySelector('.sidebar');
     const position = sidebar && {top: sidebar.scrollTop, left: sidebar.scrollLeft};
-    if (!summary) busy(true, generic ? expected.page : 'transactions');
+    if (!summary) busy(true, generic ? expected.page : 'transactions', drillDown);
     try {
-      if (generic && !refresh && expected.page === 'insights' && !target.search) {
-        gallery = beginInsights(target, loadingContent, getContext(), expected.month);
-        if (gallery) status.hidden = true;
+      const preview = generic && !refresh && expected.page === 'insights' && !target.search
+        ? beginInsights(target, loadingContent, getContext(), expected.month) : null;
+      if (preview) {
+        gallery = preview;
+        status.hidden = true;
       }
       const marker = summary ? 'summary' : '1';
       const markerHeader = generic ? 'X-WHAB-Page-Fragment' : 'X-WHAB-Transactions-Fragment';
       const response = await fetch(target.href, {
         headers: {[markerHeader]: marker,
-          ...(gallery ? {'X-WHAB-Insights-Stream': '1'} : {}),
+          ...(preview ? {'X-WHAB-Insights-Stream': '1'} : {}),
           ...(!generic && !refresh && !summary ? {'X-WHAB-Transactions-Sidebar': 'omit'} : {})},
         cache: 'no-store', signal: controller.signal,
       });
       if (!response.ok || response.headers.get(markerHeader) !== marker ||
           response.url && new URL(response.url).href !== target.href) throw new Error('Register fragment unavailable.');
       if (revision !== request || disposed) return !summary;
-      const html = await (gallery ? gallery.read(response) : response.text());
+      const html = await (preview ? preview.read(response) : response.text());
       if (revision !== request || disposed) return !summary;
       const parsed = new DOMParser().parseFromString(html, 'text/html');
       const fresh = parsed.querySelector(summary ? '[data-transactions-summary]' : generic ? '.page-content[data-page-fragment]' : '.page-content[data-transactions-fragment]');

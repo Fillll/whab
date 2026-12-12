@@ -7,8 +7,9 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Stre
 
 from whab import __version__
 from whab.domain.accounts import account_summary
-from whab.domain.budget import select_currency
+from whab.domain.budget import register_activity, select_currency
 from whab.domain.dates import current_month
+from whab.domain.errors import StoreError
 from whab.plugins import PluginError
 from whab.plugins.on_demand import report_batch
 from whab.plugins.sdk import valid_merchant_logo_key
@@ -114,7 +115,6 @@ def create_router(
         if any(name in request.query_params for name in ("page", "workspace", "month", "currency")):
             raise HTTPException(400, "Routing values belong in the address path.")
         workspace = request.scope.get("whab.workspace", "demo" if key == "demo" else "personal")
-        routing = request.scope.get("whab.routing")
         identifier = "demo" if workspace == "demo" else service.budget_id
         key = request.scope.get("whab.budget_key", key)
         if page == "accounts":
@@ -128,6 +128,22 @@ def create_router(
             valid_month(month)
         except ValueError as error:
             raise HTTPException(400, "Invalid month") from error
+        def load(data=None):
+            return selected_page(
+                request, key, page, month_token, month, currency, workspace, identifier, data,
+                category=category, account=account, accounts=accounts, all_dates=all_dates,
+                period=period, start_date=start_date, end_date=end_date, review=review,
+            )
+
+        if (page == "insights" and not request.query_params
+                and request.headers.get("X-WHAB-Page-Fragment") == "1"
+                and request.headers.get("X-WHAB-Insights-Stream") == "1"):
+            return gallery_response(service, load, identifier, workspace, month, currency, getattr(ui, "generation", None))
+        return load()
+
+    def selected_page(request, key, page, month_token, month, currency, workspace, identifier, data, *,
+                      category, account, accounts, all_dates, period, start_date, end_date, review):
+        routing = request.scope.get("whab.routing")
         all_accounts = service.accounts(workspace)
         account_slugs = routing.account_slugs(identifier, workspace, all_accounts) if routing else {}
         account_slug = request.path_params.get("account_slug")
@@ -180,7 +196,7 @@ def create_router(
                 for period in service.workspace_periods(workspace, month, ui.budget_months)
             ]
             data = {**periods[0], "periods": periods}
-        else:
+        elif data is None:
             data = select_currency(service.workspace(workspace, month), currency)
         data = {**data, "allAccounts": all_accounts,
                 "viewPreferences": preferences.read(workspace) if preferences else {"defaultCurrency": "USD"}}
@@ -356,35 +372,8 @@ def create_router(
             plugin_manager.projection() if plugin_manager is not None else None
         )
 
-        def render():
-            if page == "insights":
-                populate_insights(context, request, workspace, data, plugins, service)
-            return render_page(request, context, page, ui_generation)
-
-        if (page == "insights" and not request.query_params
-                and request.headers.get("X-WHAB-Page-Fragment") == "1"
-                and request.headers.get("X-WHAB-Insights-Stream") == "1"):
-            # The gallery and its first numbers share one currency projection. No
-            # second ledger request, speculative plugin runs or cached balances.
-            preview = {
-                "budgetId": identifier, "workspace": workspace, "month": month, "currency": currency,
-                "uiGeneration": ui_generation, "digits": data["currencyMinorUnits"],
-                "spent": str(data["summary"]["spent"]), "income": str(data["summary"]["income"]),
-                "trend": [row["spent"] for row in data.get("trend", ())[-6:]],
-            }
-
-            def frames():
-                yield JSONResponse(preview).body + b"\n"
-                yield JSONResponse({"html": render().body.decode("utf-8")}).body + b"\n"
-
-            headers = {"X-WHAB-Page-Fragment": "1", "X-WHAB-Insights-Stream": "1",
-                       "Vary": "X-WHAB-Page-Fragment, X-WHAB-Insights-Stream", "Cache-Control": "no-store"}
-            if ui_generation:
-                headers["X-WHAB-UI-Generation"] = ui_generation
-            return StreamingResponse(frames(), media_type="application/x-ndjson", headers=headers)
-        return render()
-
-    def render_page(request, context, page, ui_generation):
+        if page == "insights":
+            populate_insights(context, request, workspace, data, plugins, service)
         context.setdefault("plugin_insights", ())
         try:
             response = templates.TemplateResponse(request=request, name="base.html", context=context)
@@ -411,6 +400,39 @@ def create_router(
             ) from None
 
     return router
+
+
+def gallery_response(service, load, identifier, workspace, month, currency, ui_generation):
+    """Send month activity before projecting history, then the trend and complete gallery."""
+    register = service.transaction_register(workspace, month, currency)
+    scope = {
+        "budgetId": identifier, "workspace": workspace, "month": month, "currency": currency,
+        "uiGeneration": ui_generation, "digits": register["currencyMinorUnits"],
+    }
+
+    def totals(summary, **extra):
+        return JSONResponse({**scope, "spent": str(summary["spent"]), "income": str(summary["income"]), **extra}).body + b"\n"
+
+    first = totals(register_activity(register, month))
+
+    def frames():
+        yield first
+        # Always replace the initial figures with the gallery projection. A save
+        # may have committed between the month-only read and the history read.
+        try:
+            data = select_currency(service.workspace(workspace, month), currency)
+            yield totals(data["summary"], trend=[row["spent"] for row in data.get("trend", ())[-6:]])
+            yield JSONResponse({"html": load(data).body.decode("utf-8")}).body + b"\n"
+        except (PluginError, StoreError, HTTPException):
+            # Headers are already sent. Ask Web to retry as an ordinary page,
+            # where the normal exception handlers can return a status code.
+            yield b'{"fallback":true}\n'
+
+    headers = {"X-WHAB-Page-Fragment": "1", "X-WHAB-Insights-Stream": "1",
+               "Vary": "X-WHAB-Page-Fragment, X-WHAB-Insights-Stream", "Cache-Control": "no-store"}
+    if ui_generation:
+        headers["X-WHAB-UI-Generation"] = ui_generation
+    return StreamingResponse(frames(), media_type="application/x-ndjson", headers=headers)
 
 
 def populate_insights(context, request, workspace, data, plugins, service):

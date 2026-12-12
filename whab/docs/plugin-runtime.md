@@ -45,6 +45,12 @@ saved-state upgrade, or other capability. The maintained `example` 1.4.0 plugin
 demonstrates this contract. Legacy plugins and other families retain an accurate
 restart requirement until their adapters are implemented.
 
+An Insights gallery request can invoke a stateless calendar report for several
+months. The host verifies the worker once, sends each month as a separate
+snapshot and closes the worker at the end of the request. A failed invocation
+retires that worker from the batch. Workers and results are never shared across
+gallery requests or budgets. A selected report runs only its own hook.
+
 Explicit stateless branding and file-parser descriptors also support live
 selection. Bank-logo settings actions have only their public cache authority;
 file parsers receive upload bytes and return a validated `WorkspaceImport`.

@@ -45,7 +45,7 @@ function link(href, classes = ['nav-item']) {
 }
 
 function harness({page = 'budget', href = address(page), initial = {}, flush = async () => true,
-  beforeReplace = () => true} = {}) {
+  beforeReplace = () => true, beginInsights} = {}) {
   const requests = [], replacements = [], histories = [], fallbacks = [], notices = [], mounts = [];
   const listeners = new Map();
   const on = (name, callback) => {
@@ -157,7 +157,7 @@ function harness({page = 'budget', href = address(page), initial = {}, flush = a
   vm.runInNewContext(clientSource.replaceAll('export function ', 'function ')
     .replaceAll('export async function ', 'async function '), runtime);
   vm.runInNewContext(source.replace(/^import .*$/gm, '').replaceAll('export function ', 'function '), runtime);
-  const controller = runtime.initAccountNavigation({flush, beforeReplace,
+  const controller = runtime.initAccountNavigation({flush, beforeReplace, beginInsights,
     onReplace(value) {mounts.push(value); sidebar.scrollTop = 0; sidebar.scrollLeft = 0;},
     notify: message => notices.push(message)});
 
@@ -537,6 +537,54 @@ test('register summaries and generic page changes share one epoch', async () => 
   state.respond(0); assert.equal(await summary, false);
   assert.equal(state.replacements.length, 1);
   assert.equal(state.runtime.getContext().page, 'budget');
+  assert.deepEqual(state.fallbacks, []);
+  state.controller.dispose();
+});
+
+test('Insights waits for saved edits and keeps its links mounted during an immediate drill-down', async () => {
+  const save = deferred(), charts = deferred();
+  let opened = 0, closed = 0;
+  const state = harness({flush: () => save.promise, beginInsights() {
+    opened++;
+    return {dispose() {closed++;}, read: response => response.text()};
+  }});
+  const pending = state.controller.navigate(address('insights'));
+  assert.equal(opened, 0);
+  save.resolve(true);
+  await tick();
+  assert.equal(opened, 1);
+  assert.equal(state.requests[0].options.headers['X-WHAB-Insights-Stream'], '1');
+  const stale = state.respond(0, {textBarrier: charts});
+  await tick();
+  const detail = address('insights', 'current-month', '?insight_report=overview');
+  assert.equal(state.click(link(detail, ['insight-tile'])).defaultPrevented, true);
+  await tick();
+  assert.equal(state.requests[0].options.signal.aborted, true);
+  assert.equal(closed, 0);
+  assert.equal(state.requests[1].options.headers['X-WHAB-Insights-Stream'], undefined);
+  state.respond(1);
+  await tick();
+  assert.equal(closed, 1);
+  charts.resolve(stale);
+  await pending;
+  assert.equal(state.location.href, detail);
+  assert.equal(state.replacements.length, 1);
+  assert.deepEqual(state.fallbacks, []);
+  state.controller.dispose();
+});
+
+test('canceling an Insights preview leaves the original content, address and history intact', async () => {
+  let closed = false;
+  const state = harness({beginInsights: () => ({dispose() {closed = true;}})});
+  const pending = state.controller.navigate(address('insights'));
+  await tick();
+  state.controller.cancelPending();
+  state.respond(0);
+  await pending;
+  assert.equal(closed, true);
+  assert.equal(state.content(), state.original);
+  assert.equal(state.location.href, address('budget'));
+  assert.deepEqual(state.histories, []);
   assert.deepEqual(state.fallbacks, []);
   state.controller.dispose();
 });

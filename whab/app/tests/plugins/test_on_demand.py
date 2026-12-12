@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from whab.plugins import Plugin, PluginContract, PluginError
-from whab.plugins.on_demand import OnDemandProcess, release_stateless
+from whab.plugins.on_demand import OnDemandProcess, release_stateless, report_batch
 
 
 def original():
@@ -55,3 +55,45 @@ def test_stateful_and_legacy_descriptors_keep_their_owner():
     assert release_stateless(process, legacy) is legacy
     bound = Plugin("fictional", "Fictional", bind=lambda _: None, contract=PluginContract(lifecycle="live"))
     assert release_stateless(process, bound) is bound
+
+
+def test_report_batch_limits_reuse_to_one_worker_and_one_operation(monkeypatch):
+    children = []
+
+    class Child:
+        info = original().info
+        code_identity = original().code_identity
+        cleanup_pending = False
+
+        def __init__(self, _):
+            self.closed = False
+            self.descriptor = SimpleNamespace(insights=self.read, export=self.read)
+            children.append(self)
+
+        def read(self, value):
+            assert not self.closed
+            if value == "fail":
+                raise ValueError("failed snapshot")
+            return value
+
+        def close(self):
+            assert not self.closed
+            self.closed = True
+
+    monkeypatch.setattr("whab.plugins.process_worker.PluginProcess", Child)
+    owner = OnDemandProcess(original())
+    other = OnDemandProcess(original())
+    report = owner.hook("insights")
+    with pytest.raises(RuntimeError, match="cancel"):
+        with report_batch({"fictional"}):
+            assert [report(month) for month in range(4)] == list(range(4))
+            assert len(children) == 1 and not children[0].closed
+            other.hook("insights")(1)
+            owner.hook("export")(2)
+            assert len(children) == 3 and children[2].closed
+            with pytest.raises(ValueError, match="failed snapshot"):
+                report("fail")
+            assert report(5) == 5 and len(children) == 4
+            raise RuntimeError("cancel")
+    assert all(child.closed for child in children) and not owner.children and not other.children
+    assert report(6) == 6 and len(children) == 5 and children[-1].closed

@@ -1,7 +1,9 @@
 """Plugin execution through the real HTTP and Jinja boundaries."""
 
+import asyncio
 import csv
 import io
+import json
 from dataclasses import asdict
 from urllib.parse import parse_qs, urlsplit
 
@@ -18,10 +20,13 @@ from whab.plugins import (
     Insight,
     Plugin,
     PluginContract,
+    PluginError,
     PluginRegistry,
     SpendingCategory,
     SpendingMonth,
 )
+from whab.services.ledger import LedgerService
+from whab.web.routes.pages import gallery_response
 
 
 def make_client(store, registry, home):
@@ -219,3 +224,76 @@ def test_plugin_failures_do_not_expose_exception_or_break_core_pages(tmp_path):
             assert client.get("/budgets/demo/budget/current-month/usd").status_code == 200
     finally:
         store.close()
+
+
+def test_gallery_stream_is_opt_in_scoped_and_skips_unrequested_hooks(store, tmp_path):
+    calls = []
+
+    def report(name):
+        def run(snapshot):
+            calls.append((name, snapshot.workspace, snapshot.currency))
+            return (Insight(name, "Fictional"),)
+        return Plugin(name, name, insights=run)
+
+    registry = PluginRegistry((report("first"), report("second")))
+    route = "/budgets/demo/insights/2026-10/usd"
+    stream = {"X-WHAB-Page-Fragment": "1", "X-WHAB-Insights-Stream": "1"}
+    with make_client(store, registry, tmp_path) as client:
+        response = client.get(route, headers=stream)
+        assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
+        assert response.headers["content-type"] == "application/x-ndjson"
+        assert response.headers["X-WHAB-Insights-Stream"] == "1"
+        assert all(name in response.headers["vary"] for name in stream)
+        first, header, body = map(json.loads, response.text.splitlines())
+        assert first == {key: value for key, value in header.items() if key != 'trend'}
+        expected = store.workspace("demo", "2026-10")
+        assert header == {
+            "month": "2026-10", "budgetId": "demo", "workspace": "demo", "currency": "USD",
+            "uiGeneration": response.headers["X-WHAB-UI-Generation"], "digits": 2, "spent": str(expected["summary"]["spent"]),
+            "income": str(expected["summary"]["income"]), "trend": [row["spent"] for row in expected["trend"]],
+        }
+        assert calls == [("first", "demo", "USD"), ("second", "demo", "USD")]
+        for headers in ({}, {"X-WHAB-Page-Fragment": "1"}, {"X-WHAB-Insights-Stream": "1"}):
+            ordinary = client.get(route, headers=headers)
+            assert ordinary.text == body["html"] and "X-WHAB-Insights-Stream" not in ordinary.headers
+        calls.clear()
+        for name in ("overview", "categories", "payees", "plugin:disabled"):
+            detail = client.get(route, headers=stream, params={"insight_report": name})
+            assert detail.status_code == 200 and "X-WHAB-Insights-Stream" not in detail.headers
+        assert not calls
+        detail = client.get(route, headers=stream, params={"insight_report": "plugin:second"})
+        assert "second Fictional" in detail.text and calls == [("second", "demo", "USD")]
+        assert client.get(route.replace("2026-10", "bad"), headers=stream).status_code == 404
+        other = client.get("/budgets/home/insights/2026-10/jpy", headers=stream)
+        header = json.loads(other.text.splitlines()[0])
+        assert header["workspace"] == "personal" and header["budgetId"] != "demo"
+        assert header["currency"] == "JPY" and header["digits"] == 0 and header["spent"] == "0"
+
+
+def test_gallery_emits_totals_before_projecting_history_and_recovers_render_errors(store, monkeypatch):
+    service = LedgerService(store)
+    workspace = service.workspace
+    calls = []
+
+    def project(*args):
+        calls.append("history")
+        return workspace(*args)
+
+    def fail_render(_):
+        calls.append("render")
+        raise PluginError("private detail", code="ui_render_failed")
+
+    monkeypatch.setattr(service, "workspace", project)
+    response = gallery_response(service, fail_render, "demo", "demo", "2026-10", "USD", None)
+
+    async def read():
+        frames = response.body_iterator
+        assert "spent" in json.loads(await anext(frames))
+        assert not calls
+        assert "trend" in json.loads(await anext(frames))
+        assert calls == ["history"]
+        assert json.loads(await anext(frames)) == {"fallback": True}
+        assert calls == ["history", "render"]
+        assert await anext(frames, None) is None
+
+    asyncio.run(read())
