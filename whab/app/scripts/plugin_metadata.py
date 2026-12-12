@@ -130,7 +130,7 @@ def _interface_adapter(node):
 def _visual_adapter(node):
     try:
         names = ("templates", "static", "build_context", "budget_months", "lightweight_transactions",
-                 "lightweight_accounts", "transaction_page_size", "resources", "render", "view_protocol", "workspace_pages")
+                 "lightweight_accounts", "transaction_page_size", "resources", "render", "view_protocol", "workspace_pages", "lightweight_budget")
         fields = _constructor(node, "UserInterface", names)
         if fields.keys() - set(names) or "build_context" not in fields:
             return False
@@ -148,7 +148,7 @@ def _visual_adapter(node):
             if type(value) is not int or not lower <= value <= upper:
                 return False
         return all(name not in fields or type(_literal(fields[name])) is bool
-                   for name in ("lightweight_transactions", "lightweight_accounts"))
+                   for name in ("lightweight_transactions", "lightweight_accounts", "lightweight_budget"))
     except (ValueError, TypeError, KeyError):
         return False
 
