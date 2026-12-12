@@ -73,6 +73,7 @@ METHODS = {
     "search_transactions": (("workspace", "filters"), {}),
     "transactions": (("workspace",), {"month": None}),
     "workspace": (("workspace",), {"month": None}),
+    "budget_planner": (("workspace", "month", "count", "currency"), {}),
     "workspace_periods": (("workspace", "month", "count"), {}),
     "account_overview": (("workspace", "month", "currency"), {}),
     "account_settings": (("workspace", "account_id"), {}),

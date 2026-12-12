@@ -65,6 +65,7 @@ class Store(Authority):
         if type(initial_role) is not str or initial_role not in {"primary", "staged", "copy"}:
             raise StoreError("New storage requires a primary, staged or copy role.")
         self._lock = RLock()
+        self._planner = None
         if type(read_only) is not bool:
             raise StoreError("Storage read-only mode must be a plain boolean.")
         self._read_only = read_only
@@ -144,6 +145,7 @@ class Store(Authority):
 
     def close(self) -> None:
         with self._lock:
+            self._planner = None
             cached = getattr(self, '_merchant_index', None)
             if cached is not None:
                 cached.close()
@@ -804,6 +806,11 @@ class Store(Authority):
         as_of_month = current_month()
         selected_month = month or as_of_month
         return calculate_workspace(snapshot(self, workspace, selected_month), selected_month, as_of_month=as_of_month)
+
+    def budget_planner(self, workspace: str, month: str, count: int, currency: str) -> dict:
+        from .projections import budget_planner
+
+        return budget_planner(self, workspace, month, count, currency)
 
     def workspace_periods(self, workspace: str, month: str, count: int) -> list[dict]:
         from .projections import workspace_periods

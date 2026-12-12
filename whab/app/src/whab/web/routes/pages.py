@@ -190,6 +190,8 @@ def create_router(
             )
         elif page == "accounts" and ui.lightweight_accounts:
             data = service.account_overview(workspace, month, currency)
+        elif page == "budget" and ui.lightweight_budget:
+            data = planner_view(service, workspace, month, currency, ui.budget_months, request.query_params.get("months"))
         elif page == "budget" and ui.budget_months > 1:
             periods = [
                 select_currency(period, currency)
@@ -400,6 +402,12 @@ def create_router(
             ) from None
 
     return router
+
+
+def planner_view(service, workspace, month, currency, maximum, requested):
+    """Send shared account/category metadata once and only the visible months."""
+    count = int(requested) if requested in {str(n) for n in range(1, maximum + 1)} else min(maximum, 3)
+    return service.planner(workspace, month, count, currency)
 
 
 def gallery_response(service, load, identifier, workspace, month, currency, ui_generation):

@@ -12,6 +12,7 @@ lazy from whab.domain.accounts import (
     normalize_account,
     normalize_manual_account,
 )
+lazy from whab.domain.budget import uncategorized_spending
 lazy from whab.domain.bulk import validate_edits as validate_bulk_edits
 lazy from whab.domain.errors import StoreError
 lazy from whab.domain.file_imports import WorkspaceImport
@@ -142,6 +143,7 @@ lazy from .sdk import (
     UserInterface,
     WebhookResult,
     WorkspaceImporter,
+    BudgetPlanner,
     WorkspacePeriods,
 )
 
@@ -173,6 +175,7 @@ __all__ = [
     "AccountOverview",
     "AccountSettings",
     "TransactionRegisterPage",
+    "BudgetPlanner",
     "WorkspacePeriods",
     "ACCOUNT_SUBTYPES",
     "ACCOUNT_TYPES",
@@ -220,6 +223,7 @@ __all__ = [
     "ClassifiedReview",
     "OpeningBalanceClassification",
     "review_status",
+    "uncategorized_spending",
     "CategoryClassification",
     "CategoryRenaming",
     "TransferIntegrity", "TransactionVoiding",

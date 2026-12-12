@@ -1,7 +1,8 @@
 """Release stateless discovery children and acquire exact code for each hook.
 
 Bound state, models, cache owners and interface sessions retain their existing
-lifecycle. Pure visual rendering, file parsing, reporting and public artwork
+lifecycle. Visual workers stay with their budget generation so switching pages can reuse
+compiled templates. File parsing, reporting and public artwork
 receive only data and need no resident child between operations.
 """
 
@@ -136,7 +137,7 @@ class OnDemandProcess:
 def release_stateless(process, plugin):
     """Only explicit pure contracts qualify; stateful/legacy hooks stay owned."""
     contract = contract_for(plugin)
-    if (plugin.contract is None or contract.lifecycle != "live" or contract.state_version != 1
+    if (plugin.ui is not None or plugin.contract is None or contract.lifecycle != "live" or contract.state_version != 1
             or contract.state_upgrades or any(getattr(plugin, name) is not None for name in (
                 "bind", "migrate_state", "budget_connection", "storage", "categorization",
                 "branding_factory", "bank_logos", "settings"))
@@ -147,7 +148,7 @@ def release_stateless(process, plugin):
     for name in ("insights", "export"):
         if getattr(plugin, name) is not None:
             updates[name] = owner.hook(name)
-    for name, method in (("ui", "render"), ("file_import", "parse"), ("merchant_logos", "fetch")):
+    for name, method in (("file_import", "parse"), ("merchant_logos", "fetch")):
         value = getattr(plugin, name)
         if value is not None:
             updates[name] = replace(value, **{method: owner.hook(name, method)})

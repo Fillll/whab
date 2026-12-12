@@ -199,18 +199,10 @@ def shift_month(month, step):
 
 
 def uncategorized_spending(data):
-    """Sum the displayed cleared purchases that have no category to review."""
-    accounts = {account["id"]: account for account in data["accounts"]}
-    return sum(
-        transaction["amount"]
-        for transaction in data["transactions"]
-        if not transaction["pending"] and not transaction.get("isTransfer")
-        and transaction["amount"] > 0 and not transaction["categoryId"]
-        and (
-            transaction.get("accountId") not in accounts
-            or is_on_budget(accounts[transaction["accountId"]])
-        )
-    )
+    if "uncategorizedSpending" in data:
+        return data["uncategorizedSpending"]
+    from whab.plugins import uncategorized_spending as calculate
+    return calculate(data)
 
 
 def budget_month_count(value):
