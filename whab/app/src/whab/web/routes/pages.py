@@ -3,13 +3,14 @@
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
 from whab import __version__
 from whab.domain.accounts import account_summary
 from whab.domain.budget import select_currency
 from whab.domain.dates import current_month
 from whab.plugins import PluginError
+from whab.plugins.on_demand import report_batch
 from whab.plugins.sdk import valid_merchant_logo_key
 from whab.services.ledger import LedgerService
 from whab.web.daily_insight import daily_insight_snapshot
@@ -354,31 +355,44 @@ def create_router(
         context["plugin_management"] = (
             plugin_manager.projection() if plugin_manager is not None else None
         )
-        insight_plugins = tuple(p for p in context["plugins"] if p.has_insights) if page == "insights" else ()
-        context["plugin_insights"] = ()
-        if insight_plugins:
-            snapshot = build_snapshot(workspace, data)
-            selected_report = request.query_params.get("insight_report")
-            versions = {capability.version for plugin in insight_plugins
-                        if not selected_report or selected_report == "plugin:" + plugin.id
-                        for capability in plugin.capabilities
-                        if capability.name == "reporting.insights"}
-            if versions & {2, 3}:
-                snapshot, context["insight_options"] = visual_insight_snapshot(
-                    snapshot, request.query_params, service, include_contributors=3 in versions,
-                )
-            if 4 in versions:
-                snapshot, context["daily_insight_options"] = daily_insight_snapshot(snapshot, request.query_params, service)
-            context["plugin_insights"] = plugins.insights(snapshot)
-            if not selected_report and 5 in versions:
-                calendar_ids = {plugin.id for plugin in insight_plugins
-                                if any(c.name == "reporting.insights" and c.version == 5 for c in plugin.capabilities)}
-                context["calendar_previews"] = prior_calendar_previews(workspace, data, service, plugins, calendar_ids)
+
+        def render():
+            if page == "insights":
+                populate_insights(context, request, workspace, data, plugins, service)
+            return render_page(request, context, page, ui_generation)
+
+        if (page == "insights" and not request.query_params
+                and request.headers.get("X-WHAB-Page-Fragment") == "1"
+                and request.headers.get("X-WHAB-Insights-Stream") == "1"):
+            # The gallery and its first numbers share one currency projection. No
+            # second ledger request, speculative plugin runs or cached balances.
+            preview = {
+                "budgetId": identifier, "workspace": workspace, "month": month, "currency": currency,
+                "uiGeneration": ui_generation, "digits": data["currencyMinorUnits"],
+                "spent": str(data["summary"]["spent"]), "income": str(data["summary"]["income"]),
+                "trend": [row["spent"] for row in data.get("trend", ())[-6:]],
+            }
+
+            def frames():
+                yield JSONResponse(preview).body + b"\n"
+                yield JSONResponse({"html": render().body.decode("utf-8")}).body + b"\n"
+
+            headers = {"X-WHAB-Page-Fragment": "1", "X-WHAB-Insights-Stream": "1",
+                       "Vary": "X-WHAB-Page-Fragment, X-WHAB-Insights-Stream", "Cache-Control": "no-store"}
+            if ui_generation:
+                headers["X-WHAB-UI-Generation"] = ui_generation
+            return StreamingResponse(frames(), media_type="application/x-ndjson", headers=headers)
+        return render()
+
+    def render_page(request, context, page, ui_generation):
+        context.setdefault("plugin_insights", ())
         try:
             response = templates.TemplateResponse(request=request, name="base.html", context=context)
             if ui_generation:
                 response.headers["X-WHAB-UI-Generation"] = ui_generation
             vary = ["X-WHAB-Page-Fragment"]
+            if page == "insights":
+                vary.append("X-WHAB-Insights-Stream")
             if page == "budget":
                 vary.append("X-WHAB-Budget-Fragment")
             if page == "transactions":
@@ -397,3 +411,27 @@ def create_router(
             ) from None
 
     return router
+
+
+def populate_insights(context, request, workspace, data, plugins, service):
+    """Only build the projections and run the hooks required by the requested report."""
+    selected_report = request.query_params.get("insight_report")
+    insight_plugins = tuple(p for p in context["plugins"] if p.has_insights
+                            and (not selected_report or selected_report == "plugin:" + p.id))
+    if not insight_plugins:
+        return
+    snapshot = build_snapshot(workspace, data)
+    versions = {capability.version for plugin in insight_plugins for capability in plugin.capabilities
+                if capability.name == "reporting.insights"}
+    if versions & {2, 3}:
+        snapshot, context["insight_options"] = visual_insight_snapshot(
+            snapshot, request.query_params, service, include_contributors=3 in versions,
+        )
+    if 4 in versions:
+        snapshot, context["daily_insight_options"] = daily_insight_snapshot(snapshot, request.query_params, service)
+    calendar_ids = {plugin.id for plugin in insight_plugins if not selected_report
+                    and any(c.name == "reporting.insights" and c.version == 5 for c in plugin.capabilities)}
+    with report_batch(calendar_ids):
+        context["plugin_insights"] = plugins.insights(snapshot, plugin_ids={plugin.id for plugin in insight_plugins})
+        if calendar_ids:
+            context["calendar_previews"] = prior_calendar_previews(workspace, data, service, plugins, calendar_ids)

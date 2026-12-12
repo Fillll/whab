@@ -83,6 +83,8 @@
     <div class="page-content">{% include page+".html" %}</div>
   {% endif %}
 </main>
+{% from 'insights-preview.html' import preview with context %}
+{{ preview() }}
 </div>
 <div class="toast" id="toast" role="status" hidden>
   <span></span>

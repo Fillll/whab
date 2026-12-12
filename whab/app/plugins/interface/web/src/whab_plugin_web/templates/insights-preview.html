@@ -1,0 +1,44 @@
+{% set builtins = {'overview': 'Spending overview', 'categories': 'By category', 'payees': 'Top payees'} %}
+{% macro report_link(report, label) -%}
+  <a class="insight-tile" data-preview-report="{{ report }}">
+    <div class="insight-tile-heading">
+      <h2>{{ label }}</h2>
+      <span class="insight-tile-arrow" aria-hidden="true">{{ icon('arrow-right', 15) }}</span>
+    </div>
+  </a>
+{%- endmacro %}
+{% macro preview() %}
+<template data-insights-preview>
+  <div class="page-content">
+    <section class="insight-page" aria-label="Insights">
+      <div class="insight-page-heading">
+        <h1>Insights</h1>
+        <span class="subtle-label" role="status">Loading charts…</span>
+      </div>
+      <div class="insight-gallery">
+        <a class="insight-tile" data-preview-report="overview">
+          <div class="insight-tile-heading">
+            <div><h2>{{ builtins.overview }}</h2><span class="subtle-label" data-preview-period></span></div>
+            <span class="insight-tile-arrow" aria-hidden="true">{{ icon('arrow-right', 15) }}</span>
+          </div>
+          <dl class="insight-preview-metrics insight-preview">
+            <div><dt>Spent</dt><dd><span data-private-amount data-preview-spent>—</span></dd></div>
+            <div><dt>Income</dt><dd><span data-private-amount data-preview-income>—</span></dd></div>
+          </dl>
+          <div class="insight-preview" data-private-content="Chart and amounts hidden" data-preview-trend hidden>
+            <span class="subtle-label">Six-month spending</span>
+            <svg viewBox="0 0 250 60" role="img" aria-label="Spending over six months" class="insight-preview-chart">
+              <polyline fill="none" stroke="var(--chart-line)" stroke-width="2" stroke-linejoin="round"/>
+            </svg>
+          </div>
+        </a>
+        {% for plugin in plugins if plugin.has_insights %}
+          {{ report_link('plugin:' ~ plugin.id, plugin.display_name) }}
+        {% endfor %}
+        {{ report_link('categories', builtins.categories) }}
+        {{ report_link('payees', builtins.payees) }}
+      </div>
+    </section>
+  </div>
+</template>
+{% endmacro %}

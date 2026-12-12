@@ -6,11 +6,34 @@ receive only data and need no resident child between operations.
 """
 
 import inspect
-from dataclasses import replace
+from contextlib import ExitStack, contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field, replace
 from threading import RLock
 
 from .contracts import contract_for
 from .runtime import PluginError
+
+
+_REPORT_BATCH = ContextVar("whab_report_batch", default=None)
+
+
+@dataclass
+class _ReportBatch:
+    plugin_ids: set[str]
+    cleanup: ExitStack
+    children: dict = field(default_factory=dict)
+
+
+@contextmanager
+def report_batch(plugin_ids):
+    """Keep a stateless report child only for consecutive snapshots in one request."""
+    with ExitStack() as cleanup:
+        token = _REPORT_BATCH.set(_ReportBatch(plugin_ids, cleanup))
+        try:
+            yield
+        finally:
+            _REPORT_BATCH.reset(token)
 
 
 class OnDemandProcess:
@@ -66,12 +89,16 @@ class OnDemandProcess:
         def invoke(*args, **kwargs):
             from .process_worker import PluginProcess
 
+            batch = _REPORT_BATCH.get() if path == ("insights",) else None
+            reuse = batch is not None and self.plugin_id in batch.plugin_ids
             with self.lock:
                 if self.closed or self.cleanup_pending:
                     raise PluginError("This plugin session is closed.", code="process_unavailable", plugin_id=self.plugin_id)
-                child = PluginProcess(self.plugin_id)
-                self.children.add(child)
-                child.scope, child.runtime = self.scope, self.runtime
+                child = batch.children.get(self) if reuse else None
+                if child is None:
+                    child = PluginProcess(self.plugin_id)
+                    self.children.add(child)
+                    child.scope, child.runtime = self.scope, self.runtime
             try:
                 if child.info != self.info or child.code_identity != self.code_identity:
                     raise PluginError("The plugin code changed. Prepare an approved replacement before continuing.",
@@ -80,6 +107,11 @@ class OnDemandProcess:
                 for name in path:
                     value = getattr(value, name)
                 result = value(*args, **kwargs)
+                if reuse:
+                    if self not in batch.children:
+                        batch.children[self] = child
+                        batch.cleanup.callback(self.release, child)
+                    return result
                 if inspect.isawaitable(result):
                     async def finish():
                         try:
@@ -88,7 +120,10 @@ class OnDemandProcess:
                             self.release(child)
                     return finish()
             except BaseException:
-                self.release(child)
+                if reuse and self in batch.children:
+                    del batch.children[self]
+                else:
+                    self.release(child)
                 raise
             self.release(child)
             return result
