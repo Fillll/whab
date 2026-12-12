@@ -153,6 +153,12 @@ class VisualTemplates:
             if visual.ui.render is not None:
                 values = dict(context)
                 inputs, routing = values.pop("_ui_inputs"), values.pop("_ui_routing")
+                # Compact workers restore the shared projection fields from
+                # the inputs. Avoid walking and transmitting the register twice.
+                if visual.ui.lightweight_budget:
+                    for key in ("data", "status"):
+                        if values.get(key) is inputs[key]:
+                            values.pop(key)
                 values.pop("url", None)
                 values.pop("request", None)
                 return HTMLResponse(visual.ui.render(render_arguments(inputs, values, routing, request, extensions,

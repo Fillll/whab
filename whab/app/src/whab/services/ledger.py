@@ -1395,7 +1395,7 @@ class LedgerService:
             compact = getattr(self._store, "budget_planner", None)
             if callable(compact) and callable(getattr(self._store, "workspace_periods", None)):
                 return _public(compact(workspace, month, count, currency))
-            return planner_projection(self.workspace_periods(workspace, month, count), currency)
+        return planner_projection(self.workspace_periods(workspace, month, count), currency)
 
     def workspace_periods(self, workspace: str, month: str, count: int) -> list[dict]:
         """Read consecutive core projections under the budget's shared command lock.

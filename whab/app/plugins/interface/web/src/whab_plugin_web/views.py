@@ -21,6 +21,9 @@ from whab.plugins import (
     is_liability,
     is_on_budget,
 )
+from whab.plugins import (
+    uncategorized_spending as calculate_uncategorized,
+)
 
 from .icons import category_icon, icon
 from .insight_selection import insight_selection
@@ -201,8 +204,7 @@ def shift_month(month, step):
 def uncategorized_spending(data):
     if "uncategorizedSpending" in data:
         return data["uncategorizedSpending"]
-    from whab.plugins import uncategorized_spending as calculate
-    return calculate(data)
+    return calculate_uncategorized(data)
 
 
 def budget_month_count(value):

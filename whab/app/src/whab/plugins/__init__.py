@@ -69,6 +69,7 @@ lazy from .sdk import (
     BankUI,
     BudgetContext,
     BudgetHistoryStorage,
+    BudgetPlanner,
     BudgetSnapshot,
     BulkReviewStorage,
     CalendarDay,
@@ -143,7 +144,6 @@ lazy from .sdk import (
     UserInterface,
     WebhookResult,
     WorkspaceImporter,
-    BudgetPlanner,
     WorkspacePeriods,
 )
 

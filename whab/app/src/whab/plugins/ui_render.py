@@ -23,7 +23,7 @@ from .sdk import (
     StackedMonthlyChart,
     TransactionCalendar,
 )
-from .wire import MAX_METADATA_BYTES, Frame, WireError
+from .wire import MAX_METADATA_BYTES, WireError
 
 MAX_UI_QUERY_FIELDS = 128
 
@@ -65,11 +65,18 @@ def _public(value, budget, depth=0):
             raise WireError()
     elif value is not None and type(value) is not bool:
         raise WireError()
-    try:
-        encoded = json.encoder.encode_basestring(value) if type(value) is str else json.dumps(value, allow_nan=False)
-        _reserve(budget, len(encoded.encode("utf-8")))
-    except (ValueError, UnicodeError):
-        raise WireError() from None
+    # Count the exact compact JSON bytes here. The transport encodes and
+    # validates the actual frame, including its surrounding protocol fields.
+    if type(value) is str:
+        try:
+            size = len(json.encoder.encode_basestring(value).encode("utf-8"))
+        except UnicodeError:
+            raise WireError() from None
+    elif type(value) in (int, float):
+        size = len(str(value))
+    else:
+        size = 5 if value is False else 4  # false, true or null
+    _reserve(budget, size)
     return value
 
 
@@ -132,7 +139,6 @@ def read_arguments(value, *, workspace_pages=()):
                    or type(content) is not str for name, content in templates.items())
             or sum(len(content.encode("utf-8")) for content in templates.values()) > 4 * 1024 * 1024):
         raise WireError()
-    Frame(value).encode()
     return value
 
 
@@ -164,6 +170,9 @@ def render_page(ui, arguments, *, template=None):
     """Build a new context and render it inside the trusted visual worker."""
     value = read_arguments(arguments, workspace_pages=ui.workspace_pages)
     inputs, routing, request = value["input"], value["routing"], value["request"]
+    if ui.lightweight_budget:
+        for name in ("data", "status"):
+            value["context"].setdefault(name, inputs[name])
     context = ui.build_context(inputs["data"], inputs["status"], inputs["items"],
                                **{name: inputs[name] for name in ("workspace", "page", "month", "selected")})
     if type(context) is not dict:

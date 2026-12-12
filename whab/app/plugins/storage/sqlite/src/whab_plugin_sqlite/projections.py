@@ -22,7 +22,7 @@ def budget_planner(store, workspace: str, month: str, count: int, currency: str)
     with store._lock:
         # Uncommitted changes, including a read inside a later rollback, never
         # populate or reuse the last committed planner.
-        if store.db.in_transaction:
+        if store.db.in_transaction or type(count) is not int:
             return planner_projection(store.workspace_periods(workspace, month, count), currency)
         with store._snapshot():
             # data_version tracks other connections. total_changes tracks this one.

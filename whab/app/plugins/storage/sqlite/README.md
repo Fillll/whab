@@ -1,7 +1,13 @@
 # SQLite storage plugin
 
-This version requires WHAB 2.83 or newer for the public local-authority and
-single-primary copy contracts. See [copies and promotion](../../../../docs/storage-replicas.md)
+This version requires WHAB 2.98 or newer for compact Budget projections.
+Each open store can reuse one transaction-free planner result. Its key includes
+workspace, start month, period count, currency, current month, connection change
+count and SQLite data version. The store checks these in a read snapshot, copies
+results before returning them and bypasses reuse in an existing transaction.
+Closing the store discards the result. This adds no persisted data.
+
+For the public local-authority and single-primary copy contracts, see [copies and promotion](../../../../docs/storage-replicas.md)
 for host-coordinated synchronization and explicit handover.
 
 Distributed independently as `whab_plugin_sqlite`. Its version and dependency compatibility range are defined in [pyproject.toml](pyproject.toml); its dated history belongs in [CHANGELOG.md](CHANGELOG.md). Material changes confined to this plugin update its version and changelog, without an app version or app changelog change.

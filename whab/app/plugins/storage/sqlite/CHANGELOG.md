@@ -1,5 +1,11 @@
 # SQLite budget storage plugin changelog
 
+## 1.33.0 — 2026-12-12
+
+PR: [#241](https://github.com/Fillll/whab/pull/241)
+
+- Reuse the last compact planner view while the database and month context are unchanged. Recalculate after local edits, changes from other connections or a change of period, currency or workspace.
+
 ## 1.32.0 — 2026-11-18
 
 PR: [#218](https://github.com/Fillll/whab/pull/218)

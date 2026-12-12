@@ -505,6 +505,19 @@ Canonical browser pages use `/budgets/<budget-slug>/<page>/<month>/<currency>`; 
 
 From WHAB 2.51, `UserInterface(..., workspace_pages=("reports",))` declares up to 16 additional canonical workspace page names. Names are unique lowercase letter/digit segments with optional hyphens, at most 200 characters, and cannot replace standard pages or API/static/UI/bank/import transport prefixes. Undeclared pages return 404. These pages use the same budget/month/currency scope, safe workspace projection, rendering and fragment contracts; the visual plugin owns their templates, navigation and any optional-feature availability message. Declared names survive immutable resource capture and native worker transport and contribute to the visual generation. The empty default preserves existing encoded generations. This does not add financial rules or expose new ledger operations.
 
+From WHAB 2.98, visual interfaces may opt into a compact Budget view with
+`UserInterface(..., budget_months=5, lightweight_budget=True)`. For example,
+`?months=2` requests two periods. The default is three, capped by the declared
+maximum and the last supported month. The first currency-scoped projection keeps
+shared metadata, an empty `transactions` list, `toReview` and `uncategorizedSpending`.
+Its `periods` entries include month, summary, budget rows, funding and rollover
+flags, and uncategorized spending. The ordinary view remains the default.
+
+Backends implementing `WorkspacePeriods` can also provide
+`BudgetPlanner.budget_planner(workspace, month, count, currency)`. It must match
+`whab.plugins.storage_model.planner_projection(workspace_periods(...), currency)`
+at the same snapshot. The host supplies that projection for other backends.
+
 From WHAB 2.2, a visual descriptor can set `UserInterface(..., budget_months=3)`. This optional integer accepts 1 through 12 and defaults to 1, preserving existing interface input shapes. For budget pages requesting multiple months, the host adds `data['periods']`, a list of consecutive public workspace projections starting with the selected month, each restricted to the selected currency. The list stops at `2200-12`; the ordinary top-level projection remains the selected month. Other pages retain their single-month inputs. The ledger service reads these projections under the shared local command lock using the existing storage `workspace` queries. UI plugins format and arrange those values; core budgeting rules and validated assignment commands remain authoritative. Using this option requires `whab>=2.2,<3`.
 
 From WHAB 2.12, `UserInterface(..., lightweight_transactions=True)` optionally requests a transaction-register projection instead of envelope calculations on transaction pages. It contains selected-currency `accounts`, `categories`, `categoryGroups`, `transactions`, `currency`, `currencyMinorUnits` and available `currencies`; account/date filters apply before rendering. Envelope `budget`, `summary` and `trend` keys are absent. The default remains `False`, preserving the full single-month workspace contract for existing visual plugins. The bundled web plugin opts in.

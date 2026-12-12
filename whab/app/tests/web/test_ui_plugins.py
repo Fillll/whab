@@ -177,3 +177,39 @@ def test_transaction_ui_projection_is_opt_in_and_preserves_filters(tmp_path, sto
             assert len(seen[-1]["transactions"]) == expected
             assert {row["accountId"] for row in seen[-1]["transactions"]} == {account}
             assert ("summary" in seen[-1]) is not lightweight
+
+
+@pytest.mark.parametrize("compact", [True, False])
+def test_budget_planner_uses_only_visible_currency_scoped_periods(tmp_path, store, monkeypatch, compact):
+    if not compact:
+        monkeypatch.setattr(store, "budget_planner", None)
+    account = store.add_account("personal", {"name": "Cash", "type": "depository", "balance": 20000})
+    store.add_transaction("personal", {
+        "accountId": account, "date": "2026-10-10", "merchant": "Synthetic", "amount": 250,
+    })
+    seen = []
+
+    def build(data, *args, **options):
+        seen.append(data)
+        return {}
+
+    (tmp_path / "base.html").write_text("Planner")
+    ui = UserInterface(tmp_path, tmp_path, build, budget_months=5, lightweight_budget=True)
+    registry = PluginRegistry((Plugin("alternate", "Alternate UI", ui=ui),))
+    with TestClient(
+        create_app(store=store, settings=settings(tmp_path, "alternate"), plugins=registry),
+        base_url="https://127.0.0.1:5173",
+    ) as client:
+        for query, count in [("", 3), ("?months=1", 1), ("?months=5", 5), ("?months=100", 3)]:
+            assert client.get(f"/budgets/home/budget/2026-10/usd{query}").status_code == 200
+            data = seen[-1]
+            assert len(data["periods"]) == count
+            assert all("transactions" not in period and "accounts" not in period for period in data["periods"])
+            assert data["transactions"] == []
+            assert data["toReview"] == 1
+            assert data["periods"][0]["uncategorizedSpending"] == 250
+            assert data["periods"][0]["summary"] == data["summary"]
+        assert client.get("/budgets/home/budget/2026-10/eur").status_code == 200
+        assert seen[-1]["toReview"] == seen[-1]["uncategorizedSpending"] == 0
+        assert client.get("/budgets/home/budget/2200-12/usd?months=5").status_code == 200
+        assert len(seen[-1]["periods"]) == 1

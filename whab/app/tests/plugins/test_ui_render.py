@@ -89,3 +89,40 @@ def test_malformed_ui_requests_fail_before_rendering(change):
     change(value)
     with pytest.raises(WireError):
         read_arguments(value)
+
+
+def test_worker_reuses_only_compiled_templates_and_refreshes_extensions(tmp_path, monkeypatch):
+    import whab.plugins.ui_render as rendering
+
+    (tmp_path / "base.html").write_text('{{ data.balance }} {% include "imports/fictional/accounts.html" %}')
+    ui = UserInterface(tmp_path, tmp_path, lambda data, *args, **kw: {"data": data})
+    builds = []
+    original = rendering._base_template
+
+    def compile_template(ui, extensions):
+        builds.append(extensions)
+        return original(ui, extensions)
+
+    monkeypatch.setattr(rendering, "_base_template", compile_template)
+    render = rendering.visual_renderer(ui)
+    request = arguments()
+    request["templates"]["imports/fictional/accounts.html"] = "one"
+    assert render(request) == b"1234 one"
+    request["input"]["data"]["balance"] = 5678
+    assert render(request) == b"5678 one"
+    assert len(builds) == 1
+    request["templates"]["imports/fictional/accounts.html"] = "two"
+    assert render(request) == b"5678 two"
+    assert len(builds) == 2
+
+
+def test_encoder_counts_compact_utf8_exactly(monkeypatch):
+    import whab.plugins.ui_render as rendering
+
+    value = {"rows": [1, -1.5, True, False, None, '★"']}
+    encoded = rendering.json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode()
+    monkeypatch.setattr(rendering, "MAX_METADATA_BYTES", len(encoded))
+    assert public_value(value) == value
+    monkeypatch.setattr(rendering, "MAX_METADATA_BYTES", len(encoded) - 1)
+    with pytest.raises(WireError):
+        public_value(value)

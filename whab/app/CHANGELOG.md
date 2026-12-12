@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.98.0 — 2026-12-12
+
+PR: [#241](https://github.com/Fillll/whab/pull/241)
+
+- Keep the active visual worker and its compiled templates available across page switches. Add an optional currency-scoped planner view with the visible months, review count and uncategorized spending.
+
 ## 2.97.1 — 2026-12-12
 
 PR: [#240](https://github.com/Fillll/whab/pull/240)

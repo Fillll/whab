@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.79.0 — 2026-12-12
+
+PR: [#241](https://github.com/Fillll/whab/pull/241)
+
+- Request only the visible Budget months and their totals when switching pages. Keep the same editing controls, review badge and month selector.
+
 ## 1.78.1 — 2026-12-12
 
 PR: [#240](https://github.com/Fillll/whab/pull/240)
