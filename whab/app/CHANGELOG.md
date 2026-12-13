@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.99.0 — 2026-12-12
+
+PR: [#243](https://github.com/Fillll/whab/pull/243)
+
+- Serve budget-scoped Insights to authenticated local clients even when Web is disabled. Share category, payee and purchase totals between interfaces and reject reports that span ledger revisions.
+
 ## 2.98.0 — 2026-12-12
 
 PR: [#241](https://github.com/Fillll/whab/pull/241)

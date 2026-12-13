@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.80.0 — 2026-12-12
+
+PR: [#243](https://github.com/Fillll/whab/pull/243)
+
+- Choose dates inside each report. The gallery keeps the period on each preview and drops the shared month field. Single-month reports and the calendar gain month and year menus alongside previous and next arrows.
+
 ## 1.79.1 — 2026-12-12
 
 PR: [#242](https://github.com/Fillll/whab/pull/242)
