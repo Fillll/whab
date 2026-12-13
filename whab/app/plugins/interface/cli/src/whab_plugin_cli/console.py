@@ -39,6 +39,7 @@ lazy from .bank_commands import add_bank_parser, bank_error, bank_request
 lazy from .bulk_commands import add_edit_many, bulk_table, execute_accounts, execute_transactions
 lazy from .category_commands import add_category_parser, category_table, execute_categories
 lazy from .history_commands import add_history_parser, execute_history
+lazy from .insight_commands import add_insights, read_report
 lazy from .plan_commands import add_plan_parser, execute_plan, plan_table
 lazy from .plugin_commands import (
     add_marketplace,
@@ -169,12 +170,7 @@ def parser(options, argv=()):
             if stage == "commit":
                 operation.add_argument("--fingerprint", required=True, help="Exact SHA-256 fingerprint returned by the reviewed preview")
     if requested in (None, "insights"):
-        insights = commands.add_parser("insights", help="Read financial reports without AI")
-        reports = insights.add_subparsers(dest="report", required=True)
-        summary = reports.add_parser("summary", help="Read the core monthly budget summary in one currency",
-            epilog="Example: whab empty-budget insights summary --month 2026-11 --currency USD\nAmounts are integer currency minor units. No AI or bank sync is started.")
-        summary.add_argument("--month", help="YYYY-MM; default: current month")
-        summary.add_argument("--currency", help="Override the budget default currency for this report, e.g. EUR")
+        add_insights(commands)
     if requested in (None, "transactions", "trnx"):
         transactions = commands.add_parser("transactions", aliases=["trnx"], help="Read/edit/create/void transactions; atomic splits and annotations; review transfers", epilog=VOID_HELP + "\n\n" + TRANSFER_HELP + "\n\n" + BULK_HELP + "\n\n" + CHANGE_HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
         reads = transactions.add_subparsers(dest="filter", required=True)
@@ -395,6 +391,8 @@ def execute(args, home, environment, ca):
                 result = exchange(connection, "POST", prefix + "/plugins", plugin_errors=True,
                                   json={"action": args.action, "plugin": host_id(args.plugin)})
             return plugin_identifiers(result)
+        if args.command == "insights" and args.report != "summary":
+            return read_report(connection, identifier, prefix, args, exchange, CommandError)
         if args.command == "insights":
             from .currency import budget_currency
             currency = args.currency or budget_currency(connection, identifier, prefix, exchange, CommandError)

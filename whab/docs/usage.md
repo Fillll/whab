@@ -303,7 +303,14 @@ Open **Transactions → Add transaction** to record spending or an inflow in any
 Open **Insights** to see previews of spending, categories, top payees, and the
 Insights plugins enabled for this budget. Select a tile to open its full report.
 Use **All insights** to return to the gallery. Report links keep the budget,
-currency, and selected month.
+currency, and selected month. The gallery shows each preview's period. Open
+a report to change its month using the menus or arrows, or use the date
+controls inside a multi-month report.
+
+For JSON data, start with `whab Practice insights list` and
+`whab Practice insights overview --month 2024-02`. Replace Practice with
+your budget name. See [Insights for agents](../app/plugins/interface/cli/README.md#insights-for-agents)
+for monthly stacks, spending comparisons, calendar details and filters.
 
 ## Monthly spending
 

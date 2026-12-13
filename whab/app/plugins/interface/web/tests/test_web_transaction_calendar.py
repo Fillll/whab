@@ -43,6 +43,7 @@ def test_gallery_and_selected_day_route(store, tmp_path, client_for):
         assert day.status_code == 200 and day.text.count('class="calendar-day"') == 29
         assert "Thursday, February 29" in day.text and 'end_date=2024-02-29' in day.text
         assert "No posted on-budget transactions for this day." in day.text
-        assert 'aria-label="Insights month"' not in day.text
+        assert day.text.count('aria-label="Insights month"') == day.text.count('aria-label="Insights year"') == 1
+        assert 'data-month-picker' not in gallery.text
         assert '/insights/2024-03/usd?insight_report=' in day.text
         assert client.get("/budgets/demo/insights/1900-01/usd").text.count('class="calendar-mini"') == 1

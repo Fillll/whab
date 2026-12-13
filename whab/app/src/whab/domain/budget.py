@@ -180,6 +180,42 @@ def _currency_history(state: dict) -> dict:
             "openingCredit": opening_credit}
 
 
+def spending_breakdown(categories, accounts_by_id, transactions):
+    """Rank one currency's expense categories and top five payees, and count purchases.
+
+    Accept the public monthly view with transactions newest first. Stable sorting
+    retains the same tie order for both interactive and machine-readable reports.
+    """
+    category_kinds = {row["id"]: row.get("kind", "expense") for row in categories}
+    spending = defaultdict(int)
+    payees = defaultdict(int)
+    purchases = 0
+    for transaction in transactions:
+        account = accounts_by_id.get(transaction.get("accountId"))
+        if (
+            transaction["pending"] or transaction.get("isTransfer")
+            or (account is not None and not is_on_budget(account))
+        ):
+            continue
+        if category_kinds.get(transaction.get("categoryId")) in {"income", "transfer", "opening_balance"}:
+            continue
+        if transaction["amount"] > 0:
+            purchases += 1
+        if transaction["categoryId"]:
+            spending[transaction["categoryId"]] += transaction["amount"]
+        if transaction["amount"] > 0 or transaction["categoryId"]:
+            payees[transaction["merchant"]] += transaction["amount"]
+    spending_rows = [
+        {"category": c, "spent": spending[c["id"]]} for c in categories if spending[c["id"]] > 0
+    ]
+    spending_rows.sort(key=lambda row: row["spent"], reverse=True)
+    top_payees = sorted(
+        ((name, amount) for name, amount in payees.items() if amount > 0),
+        key=lambda row: row[1], reverse=True,
+    )[:5]
+    return spending_rows, top_payees, purchases
+
+
 def uncategorized_spending(data):
     """Sum the displayed cleared purchases that have no category to review."""
     accounts = {account["id"]: account for account in data["accounts"]}

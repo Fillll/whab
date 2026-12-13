@@ -177,3 +177,12 @@ test('compound sorting survives register filters and is cleared outside transact
   }
   assert.equal(navigate({page: 'budget'}).searchParams.has('sort'), false);
 });
+
+test('report month navigation keeps the plugin and clears a stale calendar day', () => {
+  const go = navigation('https://localhost:5173/budgets/home/insights/2026-10/usd?insight_report=plugin%3Atransaction-calendar&calendar_day=2026-10-31#calendar-day-detail', {page: 'insights'});
+  const next = go({month: '2026-11'});
+  assert.equal(next.pathname, '/budgets/home/insights/2026-11/usd');
+  assert.equal(next.searchParams.get('insight_report'), 'plugin:transaction-calendar');
+  assert.equal(next.searchParams.has('calendar_day'), false);
+  assert.equal(next.hash, '');
+});

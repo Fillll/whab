@@ -123,6 +123,16 @@ def create_router(app, preferences):
                 ]
             return {"budgetId": result["budgetId"], "revision": result["revision"], "data": data}
 
+    @router.get("/insights/{report}")
+    async def insights(report: str, request: Request):
+        from whab.web.local_insights import read_insights
+
+        personal(request)
+        async with app.state.budget_runtime.request():
+            result = await run_in_threadpool(read_insights, app.state.ledger_service, app.state.plugins,
+                                             preferences, report, request.query_params)
+            return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
     @router.post("/leases")
     def acquire(body: LeaseBody):
         try:

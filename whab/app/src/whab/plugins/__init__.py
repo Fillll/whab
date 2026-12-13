@@ -12,7 +12,7 @@ lazy from whab.domain.accounts import (
     normalize_account,
     normalize_manual_account,
 )
-lazy from whab.domain.budget import uncategorized_spending
+lazy from whab.domain.budget import spending_breakdown, uncategorized_spending
 lazy from whab.domain.bulk import validate_edits as validate_bulk_edits
 lazy from whab.domain.errors import StoreError
 lazy from whab.domain.file_imports import WorkspaceImport
@@ -223,6 +223,7 @@ __all__ = [
     "ClassifiedReview",
     "OpeningBalanceClassification",
     "review_status",
+    "spending_breakdown",
     "uncategorized_spending",
     "CategoryClassification",
     "CategoryRenaming",

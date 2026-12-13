@@ -1,0 +1,83 @@
+"""Name-addressed Insights, including reports installed after the CLI was built."""
+
+import argparse
+
+_BUNDLED = ("monthly-spending", "spending-pace", "transaction-calendar")
+_REPORTS = {
+    "list": ("Discover built-in and enabled plugin reports on this budget", ""),
+    "filters": ("List eligible account, group and category labels and IDs", "--currency USD"),
+    "summary": ("Read the core monthly budget summary", "--month 2026-02 --currency USD"),
+    "overview": ("Read income, spending, purchase count, change and the six-month trend", "--month 2026-02"),
+    "categories": ("Rank positive net expense totals with uncategorized spending separate", "--month 2026-02"),
+    "payees": ("Read the five largest payees after categorized refunds", "--month 2026-02"),
+    "monthly-spending": ("Read monthly totals and aligned stacked series",
+                         "--from 2025-09 --to 2026-02 --group-by category"),
+    "spending-pace": ("Read cumulative daily values and comparison lines",
+                      "--month 2026-02 --compare average3 --exclude-group Travel"),
+    "transaction-calendar": ("Read daily inflows and outflows, optionally expand one day", "--day 2026-02-14"),
+    "plugin": ("Run any enabled Insights plugin by exact ID", "monthly-spending --group-by group"),
+}
+_HELP = """Read-only JSON for graphing. Start with whab BUDGET insights list.
+Use insights filters for exact labels or IDs. Repeat a filter to include several
+choices. Different filters intersect. Omit filters for all. No bank sync or edits.
+Check budgetId, revision and data.currency before combining reads. Monetary values
+are integer minor units. Divide by 10 ** data.currencyMinorUnits for display.
+Plugin records are in data.insights. Chart values follow chart.months in order.
+Daily arrays start on day 1 and stop at the last observed day. A calendar day
+shows signed cash flow (outgoing negative), unlike positive spending totals.
+If a report is missing, verify plugin status. Correct filters or retry a changed
+revision. Only enabled plugins can run. Detailed output can contain private data."""
+_FIELDS = ("plugin", "month", "currency", "from", "to", "group_by", "contributors", "compare",
+           "reference", "day", "account", "group", "category", "exclude_account", "exclude_group", "exclude_category")
+
+
+def add_insights(commands):
+    parser = commands.add_parser("insights", help="Inspect reports and chart data as JSON",
+                                 epilog=_HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
+    reports = parser.add_subparsers(dest="report", required=True)
+    for report, (description, example) in _REPORTS.items():
+        command = reports.add_parser(report, help=description, description=description,
+            epilog=f"Example: whab example-budget insights {report} {example}\n\n{_HELP}",
+            formatter_class=argparse.RawDescriptionHelpFormatter)
+        if report == "list":
+            continue
+        command.add_argument("--month", help="YYYY-MM, default current month. Sets the focus or reporting month.")
+        command.add_argument("--currency", help="One ISO currency, e.g. EUR. Defaults to the budget currency.")
+        if report == "plugin":
+            command.add_argument("plugin", help="Enabled ID from insights list. Only use options supported by its report.")
+        if report in {"monthly-spending", "spending-pace", "plugin"}:
+            command.add_argument("--from", help="Inclusive first YYYY-MM for monthly bars or a range average (up to 24 months)")
+            command.add_argument("--to", help="Inclusive last YYYY-MM. Monthly bars default to six months ending at --month.")
+            for key, label in (("account", "account name"), ("group", "category group"), ("category", "Group / Child or Uncategorized")):
+                selection = command.add_mutually_exclusive_group()
+                selection.add_argument("--" + key, action="append", help=f"Include by {label} or ID. Repeatable.")
+                selection.add_argument("--exclude-" + key, action="append", help=f"Exclude by {label} or ID. Repeatable.")
+        if report in {"monthly-spending", "plugin"}:
+            command.add_argument("--group-by", choices=("group", "category"), help="Stack by category group (default) or category")
+            command.add_argument("--contributors", action="store_const", const="1",
+                                 help="Include up to five contributing payees, accounts, categories and amounts per bucket")
+        if report in {"spending-pace", "plugin"}:
+            command.add_argument("--compare", choices=("previous", "month", "months", "average3", "average6",
+                                                        "average12", "selected", "range"),
+                                 help="Previous month (default), specific month, separate months, trailing average, "
+                                      "selected average or range average (--from and --to). Averages use completed months.")
+            command.add_argument("--reference", action="append",
+                                 help="YYYY-MM for month, repeat for months (up to 6 lines) or selected (up to 24 averaged)")
+        if report in {"transaction-calendar", "plugin"}:
+            command.add_argument("--day", help="YYYY-MM-DD. Sets the month and includes this day's transactions and category totals.")
+
+
+def read_report(connection, identifier, prefix, args, exchange, error):
+    params = {key: value for key in _FIELDS if (value := getattr(args, key, None)) is not None}
+    report = args.report
+    if report in _BUNDLED:
+        params["plugin"] = report
+        report = "plugin"
+    result = exchange(connection, "GET", f"{prefix}/insights/{report}", params=params, ledger_errors=True)
+    data = result.get("data")
+    if (result.get("budgetId") != identifier or not result.get("revision") or not isinstance(data, dict)
+            or data.get("report") != report or data.get("plugin") != params.get("plugin")
+            or ("currency" in params and data.get("currency") != params["currency"].upper())
+            or ("month" in params and data.get("month") != params["month"])):
+        raise error("WHAB returned an invalid or mismatched Insights report. Check the budget and refresh.")
+    return result
