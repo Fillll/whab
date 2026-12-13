@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.102.0 — 2026-12-13
+
+PR: [#249](https://github.com/Fillll/whab/pull/249)
+
+- Trace financial changes, provider updates, annotations and reversals by transaction or agent session. Preserve existing checksums and explicitly show missing origins.
+
 ## 2.101.0 — 2026-12-13
 
 PR: [#248](https://github.com/Fillll/whab/pull/248)

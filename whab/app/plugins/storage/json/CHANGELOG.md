@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.25.0 — 2026-12-13
+
+PR: [#249](https://github.com/Fillll/whab/pull/249)
+
+- Index transaction and session history on demand. Save provenance with financial edits, bank replacements and receipt changes.
+
 ## 1.24.0 — 2026-11-18
 
 PR: [#218](https://github.com/Fillll/whab/pull/218)

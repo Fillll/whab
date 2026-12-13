@@ -1,5 +1,11 @@
 # SQLite budget storage plugin changelog
 
+## 1.35.0 — 2026-12-13
+
+PR: [#249](https://github.com/Fillll/whab/pull/249)
+
+- Look up transaction and session history using an on-demand index. Verify canonical journal baselines without decoding every untouched payment during inspection.
+
 ## 1.34.0 — 2026-12-13
 
 PR: [#248](https://github.com/Fillll/whab/pull/248)

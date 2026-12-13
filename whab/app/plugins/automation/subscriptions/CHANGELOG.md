@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0 — 2026-12-13
+
+PR: [#249](https://github.com/Fillll/whab/pull/249)
+
+- Record subscription and billing interval decisions with the actor, operation and available agent context.
+
 ## 1.6.0 — 2026-12-13
 
 PR: [#248](https://github.com/Fillll/whab/pull/248)
