@@ -1,5 +1,11 @@
 # SQLite budget storage plugin changelog
 
+## 1.35.1 — 2026-12-13
+
+PR: [#250](https://github.com/Fillll/whab/pull/250)
+
+- Open saved budgets and recovery copies from before 1.34 without requiring the tag-count index. Accept its exact definition in existing images and rebuild missing indexes locally when opening the ledger.
+
 ## 1.35.0 — 2026-12-13
 
 PR: [#249](https://github.com/Fillll/whab/pull/249)

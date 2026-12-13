@@ -11,7 +11,12 @@ from .store import Store
 MAX_DATABASE_BYTES = 50 * 1024 * 1024
 _FILENAME = "budget.sqlite"
 _FORMAT_VERSION = 3
-_ADDITIVE_INDEXES = ("tx_register", "tx_register_account", "tx_account_history", "tx_uncategorized", "tx_uncategorized_recent", "tx_confirmed_transfer_account", "tx_transfer_peer")
+# Runtime query indexes are optional in saved images. Compare any that
+# are present with the trusted schema before omitting them from comparison.
+_ADDITIVE_INDEXES = (
+    "tx_register", "tx_register_account", "tx_account_history", "tx_tag_counts",
+    "tx_uncategorized", "tx_uncategorized_recent", "tx_confirmed_transfer_account", "tx_transfer_peer",
+)
 _ROW_LIMITS = {"accounts": 1000, "categories": 10000, "transactions": 250000, "budget": 250000, "future_funding": 250000, "rollover_modes": 250000, "transaction_receipts": 10000, "budget_history": 1}
 
 

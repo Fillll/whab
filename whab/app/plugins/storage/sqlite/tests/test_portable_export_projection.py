@@ -102,9 +102,12 @@ def test_export_matches_public_restore_data_with_one_full_validation(populated_e
     connection = sqlite3.connect(":memory:")
     try:
         connection.deserialize(read_journal(files["budget.sqlite"])[0])
-        indexes = {row[0] for row in connection.execute("SELECT name FROM sqlite_schema WHERE type='index'")}
-        assert not indexes.intersection(portable._ADDITIVE_INDEXES)
-        assert "tx_month" in indexes
+        # Pin the original portable contract independently of the writer's
+        # allowlist. New native query indexes must never become required data.
+        indexes = {row[0] for row in connection.execute(
+            "SELECT name FROM sqlite_schema WHERE type='index' AND sql IS NOT NULL"
+        )}
+        assert indexes == {"tx_month"}
     finally:
         connection.close()
     assert store.state("personal") == before
