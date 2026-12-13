@@ -112,6 +112,11 @@ adds no storage/SDK API or financial rule. Very large explicitly sorted selectio
 can cost more than native default paging; financial history is never cached or
 silently limited to the loaded rows.
 
+The streamed Insights gallery sends current totals immediately. It waits 300 ms
+before starting the history projection so a quick exit can cancel that work
+before it takes the shared ledger lock. The wait holds no worker thread or
+ledger lock. Direct report requests and ordinary page loads skip this wait.
+
 Page composition shares each provider’s bank connection listing between its status
 summary and panel within that request. The next page or status request reads again;
 bank connection status stays scoped to that request. Concrete backends own

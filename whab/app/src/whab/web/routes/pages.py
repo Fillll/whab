@@ -1,9 +1,11 @@
 """Server-rendered pages and public connection status."""
 
+import asyncio
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
+from starlette.concurrency import iterate_in_threadpool
 
 from whab import __version__
 from whab.domain.accounts import account_summary
@@ -434,8 +436,15 @@ def gallery_response(service, load, identifier, workspace, month, currency, ui_g
 
     first = totals(register_activity(register, month))
 
-    def frames():
+    async def frames():
         yield first
+        # Debounce only the expensive history pass. An aborted gallery stream
+        # can now stop before it occupies the ledger lock needed by the next page.
+        await asyncio.sleep(0.3)
+        async for frame in iterate_in_threadpool(details()):
+            yield frame
+
+    def details():
         # Always replace the initial figures with the gallery projection. A save
         # may have committed between the month-only read and the history read.
         try:

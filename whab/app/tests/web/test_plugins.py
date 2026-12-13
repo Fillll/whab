@@ -270,6 +270,26 @@ def test_gallery_stream_is_opt_in_scoped_and_skips_unrequested_hooks(store, tmp_
         assert header["currency"] == "JPY" and header["digits"] == 0 and header["spent"] == "0"
 
 
+def test_leaving_gallery_after_totals_cancels_history_before_taking_the_ledger_lock(store, monkeypatch):
+    service = LedgerService(store)
+    calls = []
+    monkeypatch.setattr(service, "workspace", lambda *args: calls.append("history"))
+
+    async def exit_early():
+        response = gallery_response(service, calls.append, "demo", "demo", "2026-10", "USD", None)
+        frames = response.body_iterator
+        assert "spent" in json.loads(await anext(frames))
+        pending = asyncio.create_task(anext(frames))
+        await asyncio.sleep(0)  # Let the server request the next frame.
+        pending.cancel()
+        await asyncio.gather(pending, return_exceptions=True)
+        assert pending.cancelled()
+        assert not calls
+        await frames.aclose()
+
+    asyncio.run(exit_early())
+
+
 def test_gallery_emits_totals_before_projecting_history_and_recovers_render_errors(store, monkeypatch):
     service = LedgerService(store)
     workspace = service.workspace

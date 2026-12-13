@@ -4,7 +4,7 @@
 
 PR: [#241](https://github.com/Fillll/whab/pull/241)
 
-- Keep the active visual worker and its compiled templates available across page switches. Add an optional currency-scoped planner view with the visible months, review count and uncategorized spending. Allow register fragments to request smaller batches within the interface limit.
+- Keep the active visual worker and its compiled templates available across page switches. Add an optional currency-scoped planner view with the visible months, review count and uncategorized spending. Allow register fragments to request smaller batches within the interface limit. Let a quick exit from Insights cancel the full history calculation after the first totals.
 
 ## 2.97.1 — 2026-12-12
 
