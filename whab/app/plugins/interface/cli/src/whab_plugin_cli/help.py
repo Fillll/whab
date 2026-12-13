@@ -41,6 +41,7 @@ and request ID for an exact retry. Never create a new intent just to retry.
 Discovery:
   whab BUDGET --help                     name-addressed local commands
   whab BUDGET category --help            create, move and safely delete by name/ID
+  whab BUDGET insights --help            discover reports and get chart data as JSON
   whab BUDGET plan --help                inspect spending, assign funds and choose rollover
   whab BUDGET account --help             inspect/classify by unique name or ID
   whab BUDGET bank --help                mappings, schedules and investments

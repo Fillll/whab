@@ -754,6 +754,883 @@
       "availability": "whab BUDGET insights summary [--month YYYY-MM] [--currency USD]; GET /budgets/{id}/api/local/v1/summary"
     },
     {
+      "name": "insights.list",
+      "kind": "local",
+      "summary": "List builtin reports and enabled plugin IDs without invoking reports.",
+      "input": {
+        "type": "object",
+        "description": "Named command options. Use hyphens for underscores. Choose inclusion or exclusion per filter.",
+        "properties": {"budget": {"type": "string", "description": "Unique registered budget name or permanent UUID."}},
+        "required": ["budget"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "One local read at one ledger revision.",
+        "properties": {
+          "budgetId": {"type": "string", "description": "Addressed budget ID."},
+          "revision": {"type": "string", "description": "Opaque ledger revision."},
+          "data": {
+            "type": "object",
+            "description": "Report data for the requested scope.",
+            "properties": {
+              "report": {"type": "string", "description": "Selected built-in operation or plugin."},
+              "reports": {
+                "type": "array",
+                "description": "Each entry has report and title. Plugin entries also have plugin and capability versions.",
+                "items": {"type": "object"}
+              }
+            },
+            "required": ["report", "reports"]
+          }
+        },
+        "required": ["budgetId", "revision", "data"]
+      },
+      "examples": [
+        {
+          "input": {"budget": "Practice"},
+          "output": {
+            "budgetId": "default",
+            "revision": "sample-revision",
+            "data": {
+              "report": "list",
+              "reports": [
+                {"report": "overview", "title": "Spending overview"},
+                {"report": "categories", "title": "By category"},
+                {"report": "payees", "title": "Top payees"}
+              ]
+            }
+          }
+        }
+      ],
+      "side_effects": "Read only. No activation, bank sync or ledger edits. Keep output private.",
+      "permissions": "Device-local authenticated HTTPS host with ordinary Host/origin protections. Budget management and these reports are personal-workspace only; not a remote ledger API.",
+      "scope": "One addressed budget, one currency. Production by default. Choose --environment sandbox for tests.",
+      "errors": ["Unknown or disabled report, invalid or ambiguous filter, oversized result or concurrent ledger edit."],
+      "retry": "Check insights list and insights filters, correct the options or narrow the period and read again.",
+      "availability": "whab BUDGET insights list (WHAB 2.99+, CLI 2.30+). See this command with --help."
+    },
+    {
+      "name": "insights.filters",
+      "kind": "local",
+      "summary": "Discover the IDs and labels accepted by spending filters.",
+      "input": {
+        "type": "object",
+        "description": "Named command options. Use hyphens for underscores. Choose inclusion or exclusion per filter.",
+        "properties": {
+          "budget": {"type": "string", "description": "Unique registered budget name or permanent UUID."},
+          "month": {"type": "string", "description": "Optional YYYY-MM; defaults to the current month.", "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"},
+          "currency": {
+            "type": "string",
+            "description": "Optional supported uppercase ISO currency. Omit to use the addressed budget default, initially USD."
+          }
+        },
+        "required": ["budget"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "One local read at one ledger revision.",
+        "properties": {
+          "budgetId": {"type": "string", "description": "Addressed budget ID."},
+          "revision": {"type": "string", "description": "Opaque ledger revision."},
+          "data": {
+            "type": "object",
+            "description": "Report data for the requested scope.",
+            "properties": {
+              "report": {"type": "string", "description": "Selected built-in operation or plugin."},
+              "month": {"type": "string", "description": "Report month YYYY-MM."},
+              "currency": {"type": "string", "description": "ISO currency."},
+              "currencyMinorUnits": {"type": "integer", "description": "Decimal places."},
+              "accounts": {"type": "array", "description": "Eligible IDs and labels. Categories also include group_id.", "items": {"type": "object"}},
+              "category_groups": {"type": "array", "description": "Eligible IDs and labels. Categories also include group_id.", "items": {"type": "object"}},
+              "categories": {"type": "array", "description": "Eligible IDs and labels. Categories also include group_id.", "items": {"type": "object"}}
+            },
+            "required": ["report", "month", "currency", "currencyMinorUnits", "accounts", "category_groups", "categories"]
+          }
+        },
+        "required": ["budgetId", "revision", "data"]
+      },
+      "examples": [
+        {
+          "input": {"budget": "Practice", "month": "2024-02"},
+          "output": {
+            "budgetId": "default",
+            "revision": "sample-revision",
+            "data": {
+              "report": "filters",
+              "month": "2024-02",
+              "currency": "USD",
+              "currencyMinorUnits": 2,
+              "accounts": [],
+              "category_groups": [],
+              "categories": [{"id": "uncategorized", "label": "Uncategorized", "group_id": ""}]
+            }
+          }
+        }
+      ],
+      "side_effects": "Read only. No activation, bank sync or ledger edits. Keep output private.",
+      "permissions": "Device-local authenticated HTTPS host with ordinary Host/origin protections. Budget management and these reports are personal-workspace only; not a remote ledger API.",
+      "scope": "One addressed budget, one currency. Production by default. Choose --environment sandbox for tests.",
+      "errors": ["Unknown or disabled report, invalid or ambiguous filter, oversized result or concurrent ledger edit."],
+      "retry": "Check insights list and insights filters, correct the options or narrow the period and read again.",
+      "availability": "whab BUDGET insights filters (WHAB 2.99+, CLI 2.30+). See this command with --help."
+    },
+    {
+      "name": "insights.overview",
+      "kind": "local",
+      "summary": "Inspect the monthly summary, prior comparison and six-month trend.",
+      "input": {
+        "type": "object",
+        "description": "Named command options. Use hyphens for underscores. Choose inclusion or exclusion per filter.",
+        "properties": {
+          "budget": {"type": "string", "description": "Unique registered budget name or permanent UUID."},
+          "month": {"type": "string", "description": "Optional YYYY-MM; defaults to the current month.", "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"},
+          "currency": {
+            "type": "string",
+            "description": "Optional supported uppercase ISO currency. Omit to use the addressed budget default, initially USD."
+          }
+        },
+        "required": ["budget"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "One local read at one ledger revision.",
+        "properties": {
+          "budgetId": {"type": "string", "description": "Addressed budget ID."},
+          "revision": {"type": "string", "description": "Opaque ledger revision."},
+          "data": {
+            "type": "object",
+            "description": "Report data for the requested scope.",
+            "properties": {
+              "report": {"type": "string", "description": "Selected built-in operation or plugin."},
+              "month": {"type": "string", "description": "Report month YYYY-MM."},
+              "currency": {"type": "string", "description": "ISO currency."},
+              "currencyMinorUnits": {"type": "integer", "description": "Decimal places."},
+              "summary": {"type": "object", "description": "Core summary in minor units, as in insights summary."},
+              "purchases": {"type": "integer", "description": "Posted purchases."},
+              "changePercent": {"type": ["number", "null"], "description": "Change against prior spending, null when unavailable."},
+              "trend": {"type": "array", "description": "Monthly spent and income in minor units.", "items": {"type": "object"}}
+            },
+            "required": ["report", "month", "currency", "currencyMinorUnits", "summary", "purchases", "changePercent", "trend"]
+          }
+        },
+        "required": ["budgetId", "revision", "data"]
+      },
+      "examples": [
+        {
+          "input": {"budget": "Practice", "month": "2024-02"},
+          "output": {
+            "budgetId": "default",
+            "revision": "sample-revision",
+            "data": {
+              "report": "overview",
+              "month": "2024-02",
+              "currency": "USD",
+              "currencyMinorUnits": 2,
+              "summary": {"spent": 200, "income": 0},
+              "purchases": 1,
+              "changePercent": null,
+              "trend": [{"month": "2024-02", "spent": 200, "income": 0}]
+            }
+          }
+        }
+      ],
+      "side_effects": "Read only. No activation, bank sync or ledger edits. Keep output private.",
+      "permissions": "Device-local authenticated HTTPS host with ordinary Host/origin protections. Budget management and these reports are personal-workspace only; not a remote ledger API.",
+      "scope": "One addressed budget, one currency. Production by default. Choose --environment sandbox for tests.",
+      "errors": ["Unknown or disabled report, invalid or ambiguous filter, oversized result or concurrent ledger edit."],
+      "retry": "Check insights list and insights filters, correct the options or narrow the period and read again.",
+      "availability": "whab BUDGET insights overview (WHAB 2.99+, CLI 2.30+). See this command with --help."
+    },
+    {
+      "name": "insights.categories",
+      "kind": "local",
+      "summary": "Read ranked net expense categories and separate uncategorized spending.",
+      "input": {
+        "type": "object",
+        "description": "Named command options. Use hyphens for underscores. Choose inclusion or exclusion per filter.",
+        "properties": {
+          "budget": {"type": "string", "description": "Unique registered budget name or permanent UUID."},
+          "month": {"type": "string", "description": "Optional YYYY-MM; defaults to the current month.", "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"},
+          "currency": {
+            "type": "string",
+            "description": "Optional supported uppercase ISO currency. Omit to use the addressed budget default, initially USD."
+          }
+        },
+        "required": ["budget"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "One local read at one ledger revision.",
+        "properties": {
+          "budgetId": {"type": "string", "description": "Addressed budget ID."},
+          "revision": {"type": "string", "description": "Opaque ledger revision."},
+          "data": {
+            "type": "object",
+            "description": "Report data for the requested scope.",
+            "properties": {
+              "report": {"type": "string", "description": "Selected built-in operation or plugin."},
+              "month": {"type": "string", "description": "Report month YYYY-MM."},
+              "currency": {"type": "string", "description": "ISO currency."},
+              "currencyMinorUnits": {"type": "integer", "description": "Decimal places."},
+              "categories": {
+                "type": "array",
+                "description": "Positive net spending by category.",
+                "items": {
+                  "type": "object",
+                  "description": "Category",
+                  "properties": {
+                    "id": {"type": "string", "description": "Category ID."},
+                    "group": {"type": "string", "description": "Group name."},
+                    "name": {"type": "string", "description": "Child name."},
+                    "spent": {"type": "integer", "description": "Integer currency minor units."}
+                  },
+                  "required": ["id", "group", "name", "spent"]
+                }
+              },
+              "uncategorized": {"type": "integer", "description": "Integer currency minor units."}
+            },
+            "required": ["report", "month", "currency", "currencyMinorUnits", "categories", "uncategorized"]
+          }
+        },
+        "required": ["budgetId", "revision", "data"]
+      },
+      "examples": [
+        {
+          "input": {"budget": "Practice", "month": "2024-02"},
+          "output": {
+            "budgetId": "default",
+            "revision": "sample-revision",
+            "data": {"report": "categories", "month": "2024-02", "currency": "USD", "currencyMinorUnits": 2, "categories": [], "uncategorized": 200}
+          }
+        }
+      ],
+      "side_effects": "Read only. No activation, bank sync or ledger edits. Keep output private.",
+      "permissions": "Device-local authenticated HTTPS host with ordinary Host/origin protections. Budget management and these reports are personal-workspace only; not a remote ledger API.",
+      "scope": "One addressed budget, one currency. Production by default. Choose --environment sandbox for tests.",
+      "errors": ["Unknown or disabled report, invalid or ambiguous filter, oversized result or concurrent ledger edit."],
+      "retry": "Check insights list and insights filters, correct the options or narrow the period and read again.",
+      "availability": "whab BUDGET insights categories (WHAB 2.99+, CLI 2.30+). See this command with --help."
+    },
+    {
+      "name": "insights.payees",
+      "kind": "local",
+      "summary": "Read the five highest positive net payee totals after refunds.",
+      "input": {
+        "type": "object",
+        "description": "Named command options. Use hyphens for underscores. Choose inclusion or exclusion per filter.",
+        "properties": {
+          "budget": {"type": "string", "description": "Unique registered budget name or permanent UUID."},
+          "month": {"type": "string", "description": "Optional YYYY-MM; defaults to the current month.", "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"},
+          "currency": {
+            "type": "string",
+            "description": "Optional supported uppercase ISO currency. Omit to use the addressed budget default, initially USD."
+          }
+        },
+        "required": ["budget"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "One local read at one ledger revision.",
+        "properties": {
+          "budgetId": {"type": "string", "description": "Addressed budget ID."},
+          "revision": {"type": "string", "description": "Opaque ledger revision."},
+          "data": {
+            "type": "object",
+            "description": "Report data for the requested scope.",
+            "properties": {
+              "report": {"type": "string", "description": "Selected built-in operation or plugin."},
+              "month": {"type": "string", "description": "Report month YYYY-MM."},
+              "currency": {"type": "string", "description": "ISO currency."},
+              "currencyMinorUnits": {"type": "integer", "description": "Decimal places."},
+              "payees": {
+                "type": "array",
+                "description": "Ranked payees.",
+                "items": {
+                  "type": "object",
+                  "description": "Payee",
+                  "properties": {
+                    "payee": {"type": "string", "description": "Payee name."},
+                    "spent": {"type": "integer", "description": "Integer currency minor units."}
+                  },
+                  "required": ["payee", "spent"]
+                }
+              }
+            },
+            "required": ["report", "month", "currency", "currencyMinorUnits", "payees"]
+          }
+        },
+        "required": ["budgetId", "revision", "data"]
+      },
+      "examples": [
+        {
+          "input": {"budget": "Practice", "month": "2024-02"},
+          "output": {
+            "budgetId": "default",
+            "revision": "sample-revision",
+            "data": {"report": "payees", "month": "2024-02", "currency": "USD", "currencyMinorUnits": 2, "payees": [{"payee": "Cafe", "spent": 200}]}
+          }
+        }
+      ],
+      "side_effects": "Read only. No activation, bank sync or ledger edits. Keep output private.",
+      "permissions": "Device-local authenticated HTTPS host with ordinary Host/origin protections. Budget management and these reports are personal-workspace only; not a remote ledger API.",
+      "scope": "One addressed budget, one currency. Production by default. Choose --environment sandbox for tests.",
+      "errors": ["Unknown or disabled report, invalid or ambiguous filter, oversized result or concurrent ledger edit."],
+      "retry": "Check insights list and insights filters, correct the options or narrow the period and read again.",
+      "availability": "whab BUDGET insights payees (WHAB 2.99+, CLI 2.30+). See this command with --help."
+    },
+    {
+      "name": "insights.monthly-spending",
+      "kind": "local",
+      "summary": "Monthly spending",
+      "input": {
+        "type": "object",
+        "description": "Named command options. Use hyphens for underscores. Choose inclusion or exclusion per filter.",
+        "properties": {
+          "budget": {"type": "string", "description": "Unique registered budget name or permanent UUID."},
+          "month": {"type": "string", "description": "Optional YYYY-MM; defaults to the current month.", "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"},
+          "currency": {
+            "type": "string",
+            "description": "Optional supported uppercase ISO currency. Omit to use the addressed budget default, initially USD."
+          },
+          "from": {"type": "string", "description": "First YYYY-MM, inclusive."},
+          "to": {"type": "string", "description": "Last YYYY-MM, inclusive. Up to 24 months."},
+          "account": {
+            "type": "array",
+            "description": "Include by account label or ID from insights filters. Repeat as needed.",
+            "items": {"type": "string"}
+          },
+          "exclude_account": {
+            "type": "array",
+            "description": "Exclude by account label or ID from insights filters. Repeat as needed.",
+            "items": {"type": "string"}
+          },
+          "group": {
+            "type": "array",
+            "description": "Include by category group label or ID from insights filters. Repeat as needed.",
+            "items": {"type": "string"}
+          },
+          "exclude_group": {
+            "type": "array",
+            "description": "Exclude by category group label or ID from insights filters. Repeat as needed.",
+            "items": {"type": "string"}
+          },
+          "category": {
+            "type": "array",
+            "description": "Include by category (Group / Child or Uncategorized) label or ID from insights filters. Repeat as needed.",
+            "items": {"type": "string"}
+          },
+          "exclude_category": {
+            "type": "array",
+            "description": "Exclude by category (Group / Child or Uncategorized) label or ID from insights filters. Repeat as needed.",
+            "items": {"type": "string"}
+          },
+          "group_by": {"type": "string", "description": "Series grouping.", "enum": ["category", "group"], "default": "group"},
+          "contributors": {"type": "boolean", "description": "Include top five per bucket using --contributors.", "default": false}
+        },
+        "required": ["budget"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "One local read at one ledger revision.",
+        "properties": {
+          "budgetId": {"type": "string", "description": "Addressed budget ID."},
+          "revision": {"type": "string", "description": "Opaque ledger revision."},
+          "data": {
+            "type": "object",
+            "description": "Report data for the requested scope.",
+            "properties": {
+              "report": {"type": "string", "description": "Selected built-in operation or plugin."},
+              "month": {"type": "string", "description": "Report month YYYY-MM."},
+              "currency": {"type": "string", "description": "ISO currency."},
+              "currencyMinorUnits": {"type": "integer", "description": "Decimal places."},
+              "plugin": {"type": "string", "description": "Exact enabled ID from insights list."},
+              "insights": {
+                "type": "array",
+                "description": "Ordered plugin results. Chart amounts are integer minor units.",
+                "items": {
+                  "type": "object",
+                  "description": "Validated plugin result.",
+                  "properties": {
+                    "title": {"type": "string", "description": "Title."},
+                    "value": {"type": "string", "description": "Display value."},
+                    "detail": {"type": "string", "description": "Explanation."},
+                    "chart": {
+                      "type": "object",
+                      "description": "Aligned stacks and net totals.",
+                      "properties": {
+                        "currency": {"type": "string", "description": "ISO currency."},
+                        "months": {"type": "array", "description": "Calendar order.", "items": {"type": "string"}},
+                        "totals": {"type": "array", "description": "Minor units in axis order, starting at the first month or day 1.", "items": {"type": "integer"}},
+                        "series": {
+                          "type": "array",
+                          "description": "Each id and label has monthly values and optional aligned contributors (account, category, payee, amount_cents).",
+                          "items": {"type": "object"}
+                        }
+                      },
+                      "required": ["currency", "months", "totals", "series"]
+                    }
+                  },
+                  "required": ["title", "value", "detail"]
+                }
+              }
+            },
+            "required": ["report", "month", "currency", "currencyMinorUnits", "plugin", "insights"]
+          }
+        },
+        "required": ["budgetId", "revision", "data"]
+      },
+      "examples": [
+        {
+          "input": {"budget": "Practice", "month": "2024-02", "from": "2024-02", "to": "2024-02"},
+          "output": {
+            "budgetId": "default",
+            "revision": "sample-revision",
+            "data": {
+              "report": "plugin",
+              "month": "2024-02",
+              "currency": "USD",
+              "currencyMinorUnits": 2,
+              "plugin": "monthly-spending",
+              "insights": [
+                {
+                  "title": "Monthly spending",
+                  "value": "",
+                  "detail": "",
+                  "chart": {"currency": "USD", "months": ["2024-02"], "totals": [0], "series": []}
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "side_effects": "Read only. No activation, bank sync or ledger edits. Keep output private.",
+      "permissions": "Device-local authenticated HTTPS host with ordinary Host/origin protections. Budget management and these reports are personal-workspace only; not a remote ledger API.",
+      "scope": "One addressed budget, one currency. Production by default. Choose --environment sandbox for tests.",
+      "errors": ["Unknown or disabled report, invalid or ambiguous filter, oversized result or concurrent ledger edit."],
+      "retry": "Check insights list and insights filters, correct the options or narrow the period and read again.",
+      "availability": "whab BUDGET insights monthly-spending [--from YYYY-MM --to YYYY-MM] [--group-by group|category] [--contributors] (WHAB 2.99+, CLI 2.30+). See this command with --help."
+    },
+    {
+      "name": "insights.spending-pace",
+      "kind": "local",
+      "summary": "Spending pace",
+      "input": {
+        "type": "object",
+        "description": "Named command options. Use hyphens for underscores. Choose inclusion or exclusion per filter.",
+        "properties": {
+          "budget": {"type": "string", "description": "Unique registered budget name or permanent UUID."},
+          "month": {"type": "string", "description": "Optional YYYY-MM; defaults to the current month.", "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"},
+          "currency": {
+            "type": "string",
+            "description": "Optional supported uppercase ISO currency. Omit to use the addressed budget default, initially USD."
+          },
+          "from": {"type": "string", "description": "First YYYY-MM, inclusive."},
+          "to": {"type": "string", "description": "Last YYYY-MM, inclusive. Up to 24 months."},
+          "account": {
+            "type": "array",
+            "description": "Include by account label or ID from insights filters. Repeat as needed.",
+            "items": {"type": "string"}
+          },
+          "exclude_account": {
+            "type": "array",
+            "description": "Exclude by account label or ID from insights filters. Repeat as needed.",
+            "items": {"type": "string"}
+          },
+          "group": {
+            "type": "array",
+            "description": "Include by category group label or ID from insights filters. Repeat as needed.",
+            "items": {"type": "string"}
+          },
+          "exclude_group": {
+            "type": "array",
+            "description": "Exclude by category group label or ID from insights filters. Repeat as needed.",
+            "items": {"type": "string"}
+          },
+          "category": {
+            "type": "array",
+            "description": "Include by category (Group / Child or Uncategorized) label or ID from insights filters. Repeat as needed.",
+            "items": {"type": "string"}
+          },
+          "exclude_category": {
+            "type": "array",
+            "description": "Exclude by category (Group / Child or Uncategorized) label or ID from insights filters. Repeat as needed.",
+            "items": {"type": "string"}
+          },
+          "compare": {
+            "type": "string",
+            "description": "Comparison mode. Range needs both dates. Averages use completed months.",
+            "enum": ["previous", "month", "months", "average3", "average6", "average12", "selected", "range"],
+            "default": "previous"
+          },
+          "reference": {"type": "array", "description": "One YYYY-MM for month, up to six for months or 24 for selected.", "items": {"type": "string"}}
+        },
+        "required": ["budget"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "One local read at one ledger revision.",
+        "properties": {
+          "budgetId": {"type": "string", "description": "Addressed budget ID."},
+          "revision": {"type": "string", "description": "Opaque ledger revision."},
+          "data": {
+            "type": "object",
+            "description": "Report data for the requested scope.",
+            "properties": {
+              "report": {"type": "string", "description": "Selected built-in operation or plugin."},
+              "month": {"type": "string", "description": "Report month YYYY-MM."},
+              "currency": {"type": "string", "description": "ISO currency."},
+              "currencyMinorUnits": {"type": "integer", "description": "Decimal places."},
+              "plugin": {"type": "string", "description": "Exact enabled ID from insights list."},
+              "insights": {
+                "type": "array",
+                "description": "Ordered plugin results. Chart amounts are integer minor units.",
+                "items": {
+                  "type": "object",
+                  "description": "Validated plugin result.",
+                  "properties": {
+                    "title": {"type": "string", "description": "Title."},
+                    "value": {"type": "string", "description": "Display value."},
+                    "detail": {"type": "string", "description": "Explanation."},
+                    "daily_chart": {
+                      "type": "object",
+                      "description": "Cumulative values from day 1 through the observed day.",
+                      "properties": {
+                        "currency": {"type": "string", "description": "ISO currency."},
+                        "month": {"type": "string", "description": "Optional YYYY-MM; defaults to the current month.", "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"},
+                        "focus": {"type": "array", "description": "Minor units in axis order, starting at the first month or day 1.", "items": {"type": "integer"}},
+                        "comparisonMonths": {"type": "array", "description": "Input months.", "items": {"type": "string"}},
+                        "comparisons": {
+                          "type": "array",
+                          "description": "Comparison lines.",
+                          "items": {
+                            "type": "object",
+                            "description": "Line",
+                            "properties": {
+                              "label": {"type": "string", "description": "Line caption."},
+                              "values": {"type": "array", "description": "Minor units in axis order, starting at the first month or day 1.", "items": {"type": "integer"}},
+                              "total": {"type": "integer", "description": "Comparison spending through that day."},
+                              "difference": {"type": "integer", "description": "Focus minus comparison through that day."}
+                            },
+                            "required": ["label", "values", "total", "difference"]
+                          }
+                        },
+                        "throughDay": {"type": "integer", "description": "Last day common to all series."},
+                        "focusTotal": {"type": "integer", "description": "Focus spending through that day in minor units."}
+                      },
+                      "required": ["currency", "month", "focus", "comparisonMonths", "comparisons", "throughDay", "focusTotal"]
+                    }
+                  },
+                  "required": ["title", "value", "detail"]
+                }
+              }
+            },
+            "required": ["report", "month", "currency", "currencyMinorUnits", "plugin", "insights"]
+          }
+        },
+        "required": ["budgetId", "revision", "data"]
+      },
+      "examples": [
+        {
+          "input": {"budget": "Practice", "month": "2024-02", "compare": "previous"},
+          "output": {
+            "budgetId": "default",
+            "revision": "sample-revision",
+            "data": {
+              "report": "plugin",
+              "month": "2024-02",
+              "currency": "USD",
+              "currencyMinorUnits": 2,
+              "plugin": "spending-pace",
+              "insights": [
+                {
+                  "title": "Spending pace",
+                  "value": "",
+                  "detail": "",
+                  "daily_chart": {
+                    "currency": "USD",
+                    "month": "2024-02",
+                    "focus": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                    "comparisonMonths": ["2024-01"],
+                    "comparisons": [
+                      {
+                        "label": "January 2024",
+                        "values": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                        "total": 0,
+                        "difference": 0
+                      }
+                    ],
+                    "throughDay": 29,
+                    "focusTotal": 0
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "side_effects": "Read only. No activation, bank sync or ledger edits. Keep output private.",
+      "permissions": "Device-local authenticated HTTPS host with ordinary Host/origin protections. Budget management and these reports are personal-workspace only; not a remote ledger API.",
+      "scope": "One addressed budget, one currency. Production by default. Choose --environment sandbox for tests.",
+      "errors": ["Unknown or disabled report, invalid or ambiguous filter, oversized result or concurrent ledger edit."],
+      "retry": "Check insights list and insights filters, correct the options or narrow the period and read again.",
+      "availability": "whab BUDGET insights spending-pace [--month YYYY-MM] [--compare MODE] [--reference YYYY-MM ...] (WHAB 2.99+, CLI 2.30+). See this command with --help."
+    },
+    {
+      "name": "insights.transaction-calendar",
+      "kind": "local",
+      "summary": "Transaction calendar",
+      "input": {
+        "type": "object",
+        "description": "Named command options. Use hyphens for underscores. Choose inclusion or exclusion per filter.",
+        "properties": {
+          "budget": {"type": "string", "description": "Unique registered budget name or permanent UUID."},
+          "month": {"type": "string", "description": "Optional YYYY-MM; defaults to the current month.", "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"},
+          "currency": {
+            "type": "string",
+            "description": "Optional supported uppercase ISO currency. Omit to use the addressed budget default, initially USD."
+          },
+          "day": {"type": "string", "description": "YYYY-MM-DD to expand one day with categories and signed transactions."}
+        },
+        "required": ["budget"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "One local read at one ledger revision.",
+        "properties": {
+          "budgetId": {"type": "string", "description": "Addressed budget ID."},
+          "revision": {"type": "string", "description": "Opaque ledger revision."},
+          "data": {
+            "type": "object",
+            "description": "Report data for the requested scope.",
+            "properties": {
+              "report": {"type": "string", "description": "Selected built-in operation or plugin."},
+              "month": {"type": "string", "description": "Report month YYYY-MM."},
+              "currency": {"type": "string", "description": "ISO currency."},
+              "currencyMinorUnits": {"type": "integer", "description": "Decimal places."},
+              "plugin": {"type": "string", "description": "Exact enabled ID from insights list."},
+              "insights": {
+                "type": "array",
+                "description": "Ordered plugin results. Chart amounts are integer minor units.",
+                "items": {
+                  "type": "object",
+                  "description": "Validated plugin result.",
+                  "properties": {
+                    "title": {"type": "string", "description": "Title."},
+                    "value": {"type": "string", "description": "Display value."},
+                    "detail": {"type": "string", "description": "Explanation."},
+                    "calendar": {
+                      "type": "object",
+                      "description": "Monthly cash flow.",
+                      "properties": {
+                        "month": {"type": "string", "description": "Optional YYYY-MM; defaults to the current month.", "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"},
+                        "currency": {"type": "string", "description": "ISO currency."},
+                        "inflow": {"type": "integer", "description": "Integer currency minor units."},
+                        "outflow": {"type": "integer", "description": "Integer currency minor units."},
+                        "days": {
+                          "type": "array",
+                          "description": "ISO date, inflow, outflow, transactionCount. Only --day includes categories and transactions with signed amount, outflows negative.",
+                          "items": {"type": "object"}
+                        }
+                      },
+                      "required": ["month", "currency", "inflow", "outflow", "days"]
+                    }
+                  },
+                  "required": ["title", "value", "detail"]
+                }
+              }
+            },
+            "required": ["report", "month", "currency", "currencyMinorUnits", "plugin", "insights"]
+          }
+        },
+        "required": ["budgetId", "revision", "data"]
+      },
+      "examples": [
+        {
+          "input": {"budget": "Practice", "month": "2024-02", "day": "2024-02-01"},
+          "output": {
+            "budgetId": "default",
+            "revision": "sample-revision",
+            "data": {
+              "report": "plugin",
+              "month": "2024-02",
+              "currency": "USD",
+              "currencyMinorUnits": 2,
+              "plugin": "transaction-calendar",
+              "insights": [
+                {
+                  "title": "Transaction calendar",
+                  "value": "",
+                  "detail": "",
+                  "calendar": {
+                    "month": "2024-02",
+                    "currency": "USD",
+                    "inflow": 0,
+                    "outflow": 0,
+                    "days": [
+                      {"date": "2024-02-01", "inflow": 0, "outflow": 0, "transactionCount": 0, "transactions": [], "categories": []},
+                      {"date": "2024-02-02", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-03", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-04", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-05", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-06", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-07", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-08", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-09", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-10", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-11", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-12", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-13", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-14", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-15", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-16", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-17", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-18", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-19", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-20", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-21", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-22", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-23", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-24", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-25", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-26", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-27", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-28", "inflow": 0, "outflow": 0, "transactionCount": 0},
+                      {"date": "2024-02-29", "inflow": 0, "outflow": 0, "transactionCount": 0}
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "side_effects": "Read only. No activation, bank sync or ledger edits. Keep output private.",
+      "permissions": "Device-local authenticated HTTPS host with ordinary Host/origin protections. Budget management and these reports are personal-workspace only; not a remote ledger API.",
+      "scope": "One addressed budget, one currency. Production by default. Choose --environment sandbox for tests.",
+      "errors": ["Unknown or disabled report, invalid or ambiguous filter, oversized result or concurrent ledger edit."],
+      "retry": "Check insights list and insights filters, correct the options or narrow the period and read again.",
+      "availability": "whab BUDGET insights transaction-calendar [--day YYYY-MM-DD] (WHAB 2.99+, CLI 2.30+). See this command with --help."
+    },
+    {
+      "name": "insights.plugin",
+      "kind": "local",
+      "summary": "Invoke one enabled Insights plugin by ID. Only use options for its declared report capability.",
+      "input": {
+        "type": "object",
+        "description": "Named command options. Use hyphens for underscores. Choose inclusion or exclusion per filter.",
+        "properties": {
+          "budget": {"type": "string", "description": "Unique registered budget name or permanent UUID."},
+          "month": {"type": "string", "description": "Optional YYYY-MM; defaults to the current month.", "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"},
+          "currency": {
+            "type": "string",
+            "description": "Optional supported uppercase ISO currency. Omit to use the addressed budget default, initially USD."
+          },
+          "plugin": {"type": "string", "description": "Exact enabled ID from insights list."},
+          "account": {
+            "type": "array",
+            "description": "Include by account label or ID from insights filters. Repeat as needed.",
+            "items": {"type": "string"}
+          },
+          "exclude_account": {
+            "type": "array",
+            "description": "Exclude by account label or ID from insights filters. Repeat as needed.",
+            "items": {"type": "string"}
+          },
+          "group": {
+            "type": "array",
+            "description": "Include by category group label or ID from insights filters. Repeat as needed.",
+            "items": {"type": "string"}
+          },
+          "exclude_group": {
+            "type": "array",
+            "description": "Exclude by category group label or ID from insights filters. Repeat as needed.",
+            "items": {"type": "string"}
+          },
+          "category": {
+            "type": "array",
+            "description": "Include by category (Group / Child or Uncategorized) label or ID from insights filters. Repeat as needed.",
+            "items": {"type": "string"}
+          },
+          "exclude_category": {
+            "type": "array",
+            "description": "Exclude by category (Group / Child or Uncategorized) label or ID from insights filters. Repeat as needed.",
+            "items": {"type": "string"}
+          },
+          "from": {"type": "string", "description": "First YYYY-MM, inclusive."},
+          "to": {"type": "string", "description": "Last YYYY-MM, inclusive. Up to 24 months."},
+          "group_by": {"type": "string", "description": "Series grouping.", "enum": ["category", "group"], "default": "group"},
+          "contributors": {"type": "boolean", "description": "Include top five per bucket using --contributors.", "default": false},
+          "compare": {
+            "type": "string",
+            "description": "Comparison mode. Range needs both dates. Averages use completed months.",
+            "enum": ["previous", "month", "months", "average3", "average6", "average12", "selected", "range"],
+            "default": "previous"
+          },
+          "reference": {"type": "array", "description": "One YYYY-MM for month, up to six for months or 24 for selected.", "items": {"type": "string"}},
+          "day": {"type": "string", "description": "YYYY-MM-DD to expand one day with categories and signed transactions."}
+        },
+        "required": ["budget", "plugin"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "One local read at one ledger revision.",
+        "properties": {
+          "budgetId": {"type": "string", "description": "Addressed budget ID."},
+          "revision": {"type": "string", "description": "Opaque ledger revision."},
+          "data": {
+            "type": "object",
+            "description": "Report data for the requested scope.",
+            "properties": {
+              "report": {"type": "string", "description": "Selected built-in operation or plugin."},
+              "month": {"type": "string", "description": "Report month YYYY-MM."},
+              "currency": {"type": "string", "description": "ISO currency."},
+              "currencyMinorUnits": {"type": "integer", "description": "Decimal places."},
+              "plugin": {"type": "string", "description": "Exact enabled ID from insights list."},
+              "insights": {
+                "type": "array",
+                "description": "Validated title, value and detail records with optional chart, daily_chart or calendar as in the individual commands.",
+                "items": {"type": "object"}
+              }
+            },
+            "required": ["report", "month", "currency", "currencyMinorUnits", "plugin", "insights"]
+          }
+        },
+        "required": ["budgetId", "revision", "data"]
+      },
+      "examples": [
+        {
+          "input": {"budget": "Practice", "month": "2024-02", "plugin": "sample-count"},
+          "output": {
+            "budgetId": "default",
+            "revision": "sample-revision",
+            "data": {
+              "report": "plugin",
+              "month": "2024-02",
+              "currency": "USD",
+              "currencyMinorUnits": 2,
+              "plugin": "sample-count",
+              "insights": [{"title": "Count", "value": "3", "detail": ""}]
+            }
+          }
+        }
+      ],
+      "side_effects": "Read only. No activation, bank sync or ledger edits. Keep output private.",
+      "permissions": "Device-local authenticated HTTPS host with ordinary Host/origin protections. Budget management and these reports are personal-workspace only; not a remote ledger API.",
+      "scope": "One addressed budget, one currency. Production by default. Choose --environment sandbox for tests.",
+      "errors": ["Unknown or disabled report, invalid or ambiguous filter, oversized result or concurrent ledger edit."],
+      "retry": "Check insights list and insights filters, correct the options or narrow the period and read again.",
+      "availability": "whab BUDGET insights plugin PLUGIN_ID [--month YYYY-MM] (WHAB 2.99+, CLI 2.30+). See this command with --help."
+    },
+    {
       "name": "transactions.non-reviewed",
       "kind": "local",
       "summary": "List unreviewed, non-deleted transactions from the public core transaction query.",

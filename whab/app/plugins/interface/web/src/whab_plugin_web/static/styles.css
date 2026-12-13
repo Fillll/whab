@@ -1738,7 +1738,9 @@ strong {
   gap: 7px 10px;
   align-items: center;
 }
-.insight-page-period input { width: 100px; min-height: 32px; padding: 6px 9px; }
+.report-month { display: inline-flex; align-items: center; gap: 5px; }
+.report-month select { width: auto; min-height: 36px; padding: 5px 26px 5px 9px; font-size: 13px; }
+.report-month .icon-button { width: 30px; height: 36px; }
 .insight-back {
   display: inline-flex;
   align-items: center;
@@ -5641,8 +5643,8 @@ html[data-amounts='hidden'] [data-money-display] { display: none !important; }
 .cash-calendar { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: clamp(12px, 2vw, 24px); }
 .calendar-head, .calendar-detail header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .calendar-head { margin-bottom: 20px; }
-.calendar-month-switch, .calendar-day-switch, .calendar-totals { display: flex; align-items: center; gap: 12px; }
-.calendar-month-switch h2, .calendar-detail h2 { margin: 0; }
+.calendar-day-switch, .calendar-totals { display: flex; align-items: center; gap: 12px; }
+.calendar-detail h2 { margin: 0; }
 .calendar-step { display: grid; place-content: center; width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 6px; }
 .calendar-totals { gap: 24px; margin: 0; }
 .calendar-totals dt, .calendar-week { color: var(--muted); font-size: .82rem; }

@@ -50,6 +50,7 @@ export function pageUrl(overrides = {}) {
   const accountId = accounts.length === 1 ? accounts[0] : null;
   const accountSlug = accountId && accountSlugs[accountId];
   url.pathname = pagePath(context.budgetUrl, page, month, currency, accountSlug);
+  if (page === 'insights' && 'month' in overrides) url.searchParams.delete('calendar_day');
   url.searchParams.delete('account');
   url.searchParams.delete('accounts');
   const clearPeriod = () => ['all_dates', 'period', 'start_date', 'end_date'].forEach(key => url.searchParams.delete(key));

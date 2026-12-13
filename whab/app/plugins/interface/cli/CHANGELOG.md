@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.30.0 — 2026-12-12
+
+PR: [#243](https://github.com/Fillll/whab/pull/243)
+
+- Discover enabled Insights with `whab BUDGET insights list`. Read overview, categories, payees, monthly stacks, spending pace and calendar data as JSON. Request transaction details by day or chart bucket.
+
 ## 2.29.0 — 2026-12-06
 
 PR: [#238](https://github.com/Fillll/whab/pull/238)

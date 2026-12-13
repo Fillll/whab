@@ -1,6 +1,5 @@
 """Web presentation helpers over already-calculated public ledger views."""
 
-from collections import defaultdict
 from importlib.metadata import version as package_version
 from pathlib import Path
 from urllib.parse import quote, urlencode
@@ -20,6 +19,7 @@ from whab.plugins import (
     format_money,
     is_liability,
     is_on_budget,
+    spending_breakdown,
 )
 from whab.plugins import (
     uncategorized_spending as calculate_uncategorized,
@@ -216,7 +216,6 @@ def build_context(data, status, items, *, workspace, page, month, selected=None)
     categories = data["categories"]
     from whab.plugins import review_status
     category_map = {row["id"]: row for row in categories}
-    category_kinds = {row["id"]: row.get("kind", "expense") for row in categories}
     all_accounts = data.get("allAccounts", data["accounts"])
     account_positions = {account["id"]: account_balance_position(account) for account in all_accounts}
     currency = currency_code(data.get("currency", "USD"))
@@ -295,28 +294,7 @@ def build_context(data, status, items, *, workspace, page, month, selected=None)
     transactions = (list(data["transactions"]) if page == "transactions" and "transactionPage" in data
                     else sorted(data["transactions"], key=lambda t: t["date"], reverse=True))
     accounts_by_id = {a["id"]: a for a in data["accounts"]}
-    spending = defaultdict(int)
-    payees = defaultdict(int)
-    purchases = 0
-    for transaction in transactions:
-        account = accounts_by_id.get(transaction.get("accountId"))
-        if (
-            transaction["pending"] or transaction.get("isTransfer")
-            or (account is not None and not is_on_budget(account))
-        ):
-            continue
-        if category_kinds.get(transaction.get("categoryId")) in {"income", "transfer", "opening_balance"}:
-            continue
-        if transaction["amount"] > 0:
-            purchases += 1
-        if transaction["categoryId"]:
-            spending[transaction["categoryId"]] += transaction["amount"]
-        if transaction["amount"] > 0 or transaction["categoryId"]:
-            payees[transaction["merchant"]] += transaction["amount"]
-    spending_rows = [
-        {"category": c, "spent": spending[c["id"]]} for c in categories if spending[c["id"]] > 0
-    ]
-    spending_rows.sort(key=lambda row: row["spent"], reverse=True)
+    spending_rows, payees, purchases = spending_breakdown(categories, accounts_by_id, transactions)
     previous = next((t for t in data.get("trend", []) if t["month"] == period_shift(month, -1)), None)
     change = (
         (data["summary"]["spent"] - previous["spent"]) / previous["spent"] * 100
@@ -446,11 +424,7 @@ def build_context(data, status, items, *, workspace, page, month, selected=None)
             and not a.get("stale") and not a.get("balanceUnknown")
         ),
         "spending": spending_rows,
-        "payees": sorted(
-            ((name, amount) for name, amount in payees.items() if amount > 0),
-            key=lambda row: row[1],
-            reverse=True,
-        )[:5],
+        "payees": payees,
         "purchases": purchases,
         "change": change,
         "points": points,

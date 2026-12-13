@@ -198,6 +198,14 @@ Amounts are **integer minor units of `snapshot.currency`**, never floats. The le
 
 ### Insights hook
 
+WHAB 2.99 also invokes the selected enabled report from the authenticated
+local CLI. The same allowlisted snapshot and validated result records apply.
+Use `whab Practice insights plugin PLUGIN_ID` after `whab Practice insights list`.
+The built-in reports share `whab.plugins.spending_breakdown(categories, accounts_by_id, transactions)`.
+Supply the public category list, account map and newest-first monthly register
+for one currency. It returns positive category spending rows, up to five
+positive net payee totals and the posted purchase count.
+
 `AccountSnapshot.on_budget` is a boolean after construction. Its compatible default is true for cash/credit accounts and false for other account types. Report hooks receive all accounts and transactions; spending and income reports should filter transaction account IDs to accounts with `on_budget=True`. Off-budget records remain available for asset and liability reports and complete exports. `ACCOUNT_TYPES`, `ACCOUNT_SUBTYPES`, `ON_BUDGET_ACCOUNT_TYPES`, `LIABILITY_ACCOUNT_TYPES`, `normalize_account`, `is_on_budget` and `is_liability` are public classification helpers in `whab.plugins`.
 
 WHAB 2.84 adds the pure `account_balance_position(account)` helper for public
@@ -300,7 +308,7 @@ def export(snapshot: BudgetSnapshot) -> ExportTable:
 
 `ExportTable(columns: tuple[str, ...], rows: tuple[tuple[str | int | bool | None, ...], ...])` has 1–50 text headings, at most 100,000 rows, and matching row widths. Headings are at most 200 characters, string cells at most 10,000. Cells may be exact plain strings, integers, booleans, or `None`; floats, dicts, paths, iterators, and custom objects are rejected. The host owns CSV serialization, spreadsheet-formula protection for headings and text cells, response headers, and the download filename. Return text as text, without implementing your own escaping. A plugin returns no output filesystem path and cannot customize content type or headers through this API. Plugin export failures return a sanitized error instead of a partial download.
 
-Exports are limited to the selected workspace and month. `/api/plugins` reports enabled descriptors, and `/api/plugins/{id}/export?workspace=demo&month=2026-10` requests an enabled export through the same local access checks as other APIs. Insights hooks run when the Insights page is requested, not on every page or background synchronization. These routes do not provide a plugin route-registration API.
+Exports are limited to the selected workspace and month. `/api/plugins` reports enabled descriptors, and `/api/plugins/{id}/export?workspace=demo&month=2026-10` requests an enabled export through the same local access checks as other APIs. Insights hooks run on explicit Insights page or local report requests. These routes do not provide a plugin route-registration API.
 
 ### Descriptor and package metadata
 

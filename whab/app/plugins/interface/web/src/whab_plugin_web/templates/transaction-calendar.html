@@ -10,11 +10,7 @@
   {% for account in data.accounts %}{% set _ = navigation.accounts.update({account.id: account.name}) %}{% endfor %}
   <section class="cash-calendar" aria-label="Monthly cash flow">
     <header class="calendar-head">
-      <div class="calendar-month-switch">
-        {% if month > '1900-01' %}<a class="calendar-step" aria-label="Previous month" href="{{ url('insights', month=shift_month(month, -1), insight_report=selection.report) }}">{{ icon('chevron-left', 18) }}</a>{% endif %}
-        <h2>{{ month_label(month) }}</h2>
-        {% if month < '2200-12' %}<a class="calendar-step" aria-label="Next month" href="{{ url('insights', month=shift_month(month, 1), insight_report=selection.report) }}">{{ icon('chevron-right', 18) }}</a>{% endif %}
-      </div>
+      {{ report_month() }}
       <dl class="calendar-totals">
         <div><dt><i class="flow-in"></i>Money in</dt><dd data-private-amount>{{ money(inflows|sum) }}</dd></div>
         <div><dt><i class="flow-out"></i>Money out</dt><dd data-private-amount>{{ money(outflows|sum) }}</dd></div>

@@ -519,6 +519,13 @@ and currency. Existing filtered Monthly spending links continue to open that
 report, including links with multiple filter choices. Hide amounts also conceals
 financial values and chart shapes in tile previews.
 
+The gallery labels the period on each tile. Open a report to change it.
+Use the month and year menus or adjacent arrows in Spending overview, By
+category, Top payees, Transaction calendar and single-month plugin reports.
+Changing the calendar month clears the previous day selection. Monthly
+spending and Spending pace keep their own range and comparison controls.
+The [CLI](../cli/README.md#insights-for-agents) can read the same reports.
+
 When you select **Insights** in the sidebar, you can open a report as soon as
 its link appears. You do not have to wait for **Loading charts…** to finish.
 If you start on the same month's Budget, its totals appear immediately. WHAB

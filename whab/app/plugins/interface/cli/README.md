@@ -470,6 +470,8 @@ use guarded history preview/apply undo or redo for the entire atomic change.
 
 ## Simple console
 
+See [Insights for agents](#insights-for-agents) for chart series, filters and daily drill-downs.
+
 `whab` provides name-addressed local commands. **Production is the default** for
 both `whab` and `whab-cli` from CLI 2.0; use `--environment sandbox` for tests, or
 keep an explicit sandbox environment in a profile. Existing profiles and explicit
@@ -521,7 +523,7 @@ by their current runtimes. Unknown, ambiguous, busy or failed operations never
 silently target another budget or automatically replay a mutation. After an
 uncertain result, inspect `whab budget list` and plugin status before trying again.
 
-`insights summary` reads the shared core's monthly projection (USD by default,
+`insights summary` reads the shared core's monthly projection (budget default currency,
 `--currency` selects another ISO currency). Money remains in integer minor units;
 no unlike currencies are combined. No AI or bank sync is started. `trnx
 non-reviewed` reads unreviewed, non-deleted public transactions, optionally limited
@@ -1788,3 +1790,70 @@ support. Transaction-list JSON exposes `categoryKind`; its table shows a readabl
 Type column (Opening Balance). Older optimized authorities may omit this field,
 shown as unavailable rather than inferring a type from its name. Root,
 category, create/classify and review `--help` work offline.
+
+## Insights for agents
+
+Use `whab BUDGET insights --help` to see the commands. Start with `list` on the
+intended budget. Only enabled plugins appear there. Web can be disabled.
+Each command prints one JSON object on stdout. Save it privately or pipe it to a
+plotting tool. For a fictional budget called Practice, try the following.
+
+```sh
+whab Practice insights list
+whab Practice insights overview --month 2024-02
+whab Practice insights categories --month 2024-02
+whab Practice insights payees --month 2024-02
+whab Practice insights filters --currency USD
+whab Practice insights monthly-spending --from 2023-09 --to 2024-02 --group-by category --account Checking
+whab Practice insights spending-pace --month 2024-02 --compare average3 --exclude-group Trips
+whab Practice insights spending-pace --month 2024-02 --compare range --from 2023-01 --to 2023-12
+whab Practice insights spending-pace --month 2024-02 --compare months --reference 2023-12 --reference 2024-01
+whab Practice insights transaction-calendar --day 2024-02-14
+whab Practice insights plugin monthly-spending --group Trips --contributors
+```
+
+Check `budgetId`, `revision` and `data.currency` before joining results. Each
+read uses one ledger revision. A changed revision means you should read again.
+Money is in **integer minor units**. Divide by `10 ** data.currencyMinorUnits`
+when plotting. For example, USD 25000 is 250.00. Never sum different currencies.
+Omit `--month` for this month and `--currency` for the budget's default.
+The local CLI returns real values even when the browser hides amounts.
+
+| Command | What to plot from `data` |
+| --- | --- |
+| `overview` | `summary`, `purchases`, `trend` by month and `changePercent` (null without a positive prior total) |
+| `categories` | `categories` ranked by positive net `spent`, plus `uncategorized` |
+| `payees` | `payees` ranked by positive net `spent`, up to five after categorized refunds |
+| `monthly-spending` | `insights[0].chart.months` along the x-axis, each `series[].values` stack and the net `totals` line |
+| `spending-pace` | `insights[0].daily_chart.focus` and `comparisons[].values` are cumulative from day 1. `comparisonMonths` lists the inputs. `throughDay` is the last day shared by all lines. `focusTotal` and each comparison's `total` and `difference` (focus minus comparison) use that day. |
+| `transaction-calendar` | `insights[0].calendar.days` with ISO dates, `inflow`, `outflow` and `transactionCount`. Monthly totals are on the calendar. |
+
+Use the plugin ID after `insights plugin` to read additional reports.
+Inspect `data.insights[]` for title, value, detail and any chart. Text-only
+plugins own their display strings. Discovery does not invoke a reporting hook.
+If a plugin is missing, inspect `whab Practice plugin status`. Reading never
+enables a plugin, syncs a bank or changes the ledger.
+
+Monthly spending defaults to six months ending at `--to` or `--month`. Use
+`--from` and `--to` for up to 24 inclusive months and `--group-by group` or
+`category`. Add `--contributors` for up to five transactions per bucket. Each
+series' optional `contributors` arrays line up with the months. Positive
+`amount_cents` means spending and negative means a refund, in the currency's
+minor units. Calendar flow totals are positive magnitudes. Only `--day` expands
+one day with category outflows and signed transactions (outgoing negative).
+Treat payees and transaction details as private.
+
+Spending pace compares with `previous` by default. Use `--compare month` with
+one `--reference`, `months` for up to six separate lines, or `selected` for the
+average of up to 24 references. Use `average3`, `average6`, `average12` or
+`range` for completed months. A range needs both endpoints. Missing future
+days of the current month have no values. Completed shorter months carry
+their final total forward.
+
+Both spending charts accept repeated `--account`, `--group` and `--category`
+options. Pass an exact label or ID from `insights filters` for that currency,
+including `Group / Child` or `Uncategorized`. Use `--exclude-account`,
+`--exclude-group` or `--exclude-category` to remove choices. Pick one direction
+per filter. Choices within a filter are combined and filters intersect.
+Omitted filters include all eligible activity. Narrow the range on size errors.
+Correct unknown or ambiguous labels using IDs, then rerun the read.
