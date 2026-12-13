@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.82.0 — 2026-12-13
+
+PR: [#246](https://github.com/Fillll/whab/pull/246)
+
+- Open Insights → Subscriptions to switch between Overview and Manage subscriptions for the selected month. Existing bookmarks still open management. The Insights sidebar entry shows classification progress.
+
 ## 1.81.0 — 2026-12-12
 
 PR: [#244](https://github.com/Fillll/whab/pull/244)

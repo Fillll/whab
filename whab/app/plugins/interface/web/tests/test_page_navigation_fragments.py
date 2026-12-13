@@ -96,7 +96,15 @@ def test_every_view_fragment_matches_full_page_context_and_runtime_assets(client
     expected = parsed_full.transaction_context if page == "transactions" else full_context(full)
     assert data["context"] == expected
     assert data["context"]["pageFragments"] is True
-    assert data["context"]["workspace"] == workspace and data["context"]["page"] == page
+    assert data["context"]["workspace"] == workspace
+    if page == "subscriptions":
+        # Legacy bookmarks retain the requested period and open management in Insights.
+        assert data["context"]["page"] == "insights"
+        assert data["context"]["canonicalUrl"].endswith(
+            "/insights/current-month/usd?insight_report=subscriptions&subscription_view=manage"
+        )
+    else:
+        assert data["context"]["page"] == page
     assert data["context"]["monthToken"] == "current-month" and data["context"]["month"] == "2026-10"
     assert data["context"]["currency"] == "USD"
     assert data["context"]["apiPrefix"] == f"/budgets/{key}/api"

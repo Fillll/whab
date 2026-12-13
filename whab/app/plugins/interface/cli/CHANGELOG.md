@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.32.0 — 2026-12-13
+
+PR: [#246](https://github.com/Fillll/whab/pull/246)
+
+- Review plans and payments with `whab BUDGET insights subscriptions plans` and `payments`. Use `set-label` for explicit manual decisions. Offline help includes filters, JSON schemas and examples.
+
 ## 2.31.0 — 2026-12-12
 
 PR: [#244](https://github.com/Fillll/whab/pull/244)

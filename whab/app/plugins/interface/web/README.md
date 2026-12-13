@@ -512,7 +512,14 @@ accounts or frequencies and choose **Apply**. **Reset** restores all choices.
 Filters stay in memory while switching months inside the report. Returning to the
 gallery clears them. Hide amounts masks the figures and hides the chart.
 
-When the Subscriptions plugin is enabled, the main sidebar adds **Subscriptions**. Its workspace page shows per-currency monthly estimates, actual charge history, ranked categories/merchants and editable subscription labels. Data and report arithmetic belong to the [Subscriptions plugin](../../automation/subscriptions/README.md). The page uses the shared sidebar, breadcrumb, typography and active navigation state, with a distinct recurring-payment icon. It opens at `/budgets/<budget>/subscriptions/<month>/<currency>` and participates in in-place navigation, Back/Forward and pending-edit guards. Review lists render at most 100 rows at once with Show more.
+**Overview** and **Manage subscriptions** share a month picker and the same
+**Insights** sidebar entry. Open Manage subscriptions to review plans, correct
+payments or expand **Cost breakdown and history**. The payment list initially
+shows 100 rows. Choose **Show more** to see the rest. Classification progress
+appears on Insights while a job runs. The [Subscriptions plugin](../../automation/subscriptions/README.md)
+owns the data and calculations. Links to `/budgets/<budget>/subscriptions/<month>/<currency>`
+still open management for that month and currency. New links use
+`/budgets/<budget>/insights/<month>/<currency>?insight_report=subscriptions&subscription_view=manage`.
 
 **Your plans** uses the same compact spreadsheet grid as the register, with Plan, Category, Account, Charge / frequency, Monthly, Annual, Total charges, Charges in the last 12 months and Last charge columns. Click any heading to sort and again to reverse it. Each column's dropdown selects its filter controls: text contains, inclusive amount/count ranges, billing frequency or inclusive dates. Filters combine across columns; the filtered count and Clear all filters remain visible, and sorting/filtering survives report refresh and leaving/returning to the page. Unknown equivalents remain unavailable and sort last. A scrollable, keyboard-focusable table keeps every column accessible on compact screens. Subscriptions 1.2+ supplies annual values and rolling-year counts; older reports show unavailable values rather than invented equivalents/counts.
 

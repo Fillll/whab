@@ -1908,6 +1908,22 @@ strong {
 }
 
 /* Subscriptions shares the gallery shell and the monthly report selectors. */
+.subscription-views {
+  display: flex;
+  gap: 22px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.subscription-views a {
+  padding: 10px 0;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.subscription-views a:hover { color: var(--ink); }
+.subscription-views a[aria-current] { color: var(--ink); border-color: var(--action); }
 .subscription-setup { display: grid; align-content: start; gap: 15px; text-align: left; color: var(--muted); }
 .subscription-setup .insight-tile-heading { color: var(--ink); font-size: 16px; }
 @container insight-page (max-width: 540px) {
@@ -5375,6 +5391,8 @@ main:has(.budget-planner) > .demo-ribbon,
 
 /* Workspace pages share the shell typography and scrolling. */
 .subscriptions-workspace { min-width: 0; }
+.subscription-costs { margin: 20px 0; }
+.subscription-costs > summary { cursor: pointer; font-size: 14px; font-weight: 600; }
 .subscriptions-workspace .subscription-header { position: sticky; top: 0; padding-top: 0; background: var(--page); z-index: 3; }
 .subscriptions-workspace .subscription-plans-scroll { max-height: min(60vh, 660px); }
 

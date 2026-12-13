@@ -159,7 +159,7 @@ export function initSubscriptionInsight(root) {
   const preview = root.querySelector('[data-subscription-preview]');
   const report = root.querySelector('[data-subscription-insight]');
   if (!report && !preview) {
-    selected = {};
+    if (!root.querySelector('[data-subscriptions-mount]')) selected = {};
     return;
   }
   const {apiPrefix, workspace, currency, month} = getContext();

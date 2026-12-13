@@ -135,9 +135,14 @@ def test_host_scopes_non_categorizer_settings_and_persists_review_without_ledger
     assert store.export_budget() == before
     assert request(client, "status", workspace="demo").json()["config"]["consent"] is False
     page = client.get("/budgets/home/insights/2026-10/usd")
-    assert page.status_code == 200 and '/subscriptions/2026-10/usd"' in page.text
-    workspace = client.get("/budgets/home/subscriptions/2026-10/usd")
+    assert page.status_code == 200 and 'data-insight-tile="subscriptions"' in page.text
+    assert '/subscriptions/2026-10/usd"' not in page.text
+    detail = "/budgets/home/insights/2026-10/usd?insight_report=subscriptions"
+    assert 'insight_report=subscriptions&amp;subscription_view=manage' in client.get(detail).text
+    workspace = client.get(detail + "&subscription_view=manage")
     assert workspace.status_code == 200 and 'data-subscriptions-mount' in workspace.text
+    assert 'data-subscriptions-progress' in workspace.text
+    assert 'data-subscriptions-mount' in client.get("/budgets/home/subscriptions/2026-10/usd").text
     assert '<dialog id="subscriptions-dialog"' not in workspace.text
 
 

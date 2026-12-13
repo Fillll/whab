@@ -568,7 +568,12 @@ function renderPluginSettings(dialog, settings) {
   if (dialog.dataset.pluginId === 'subscriptions') {
     const opener = settingsText('button', 'Open subscriptions', 'button secondary');
     opener.type = 'button';
-    opener.addEventListener('click', () => { document.getElementById('settings-dialog').close(); document.getElementById('subscriptions-dialog').showModal(); });
+    opener.addEventListener('click', async () => {
+      document.getElementById('settings-dialog').close();
+      const target = pageUrl({page: 'insights'});
+      target.search = '?insight_report=subscriptions&subscription_view=manage';
+      if (!(await accountNavigation.navigate(target))) location.assign(target);
+    });
     content.append(opener); return;
   }
   if (settings.categorization) {

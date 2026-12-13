@@ -66,7 +66,7 @@ function harness({page = 'budget', href = address(page), initial = {}, flush = a
   const accountList = element();
   const accountUpdates = [];
   accountList.replaceChildren = value => accountUpdates.push(value);
-  const navigationLinks = ['budget', 'transactions', 'insights', 'accounts', 'subscriptions'].map(name => link(address(name)));
+  const navigationLinks = ['budget', 'transactions', 'insights', 'accounts'].map(name => link(address(name)));
   navigationLinks[0].setAttribute('aria-current', 'page');
   const account = link(`${address('transactions')}?account=first`, ['sidebar-account']);
   account.dataset.accountId = 'first';
@@ -627,4 +627,14 @@ test('an explicit transaction page keeps the original bookmark offset', async ()
   state.respond(0);
   await pending;
   assert.equal(state.replacements.length, 1);
+});
+
+test('bookmarked subscription workspace becomes the same month in Insights', () => {
+  const href = address('subscriptions', '2024-06');
+  const canonicalUrl = address('insights', '2024-06', '?insight_report=subscriptions&subscription_view=manage');
+  const state = harness({page:'insights', href, initial:{canonicalUrl}});
+  assert.equal(state.location.href, canonicalUrl);
+  assert.equal(state.runtime.pageUrl({month:'2024-07'}).href, canonicalUrl.replace('2024-06', '2024-07'));
+  const changed = harness({page:'insights', href, initial:{canonicalUrl:canonicalUrl.replace('2024-06','2024-07')}});
+  assert.equal(changed.location.href, href);
 });

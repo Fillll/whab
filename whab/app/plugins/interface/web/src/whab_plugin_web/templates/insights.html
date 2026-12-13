@@ -1,4 +1,7 @@
-{% set selection = insight_selection(request.query_params, plugins, plugin_insights) %}
+{% set manage_subscriptions = legacy_subscriptions|default(false) or
+    (request.query_params.getlist('insight_report') == ['subscriptions'] and
+     request.query_params.getlist('subscription_view') == ['manage']) %}
+{% set selection = dict(report='subscriptions') if manage_subscriptions else insight_selection(request.query_params, plugins, plugin_insights) %}
 {% from 'insights-preview.html' import builtins %}
 {% set plugin_id = selection.report[7:] if selection.report[:7] == 'plugin:' else '' %}
 {% set descriptor = plugins|selectattr('id', 'equalto', plugin_id)|first|default(none) %}
@@ -8,7 +11,7 @@
 {% macro report_month() %}
   <div class="report-month" data-month-picker role="group" aria-label="Report period">
     {% if month > '1900-01' %}
-      <a class="icon-button" aria-label="Previous month" href="{{ url('insights', month=shift_month(month, -1), insight_report=selection.report) }}">{{ icon('chevron-left', 17) }}</a>
+      <a class="icon-button" aria-label="Previous month" href="{{ url('insights', month=shift_month(month, -1), insight_report=selection.report, subscription_view='manage' if manage_subscriptions else none) }}">{{ icon('chevron-left', 17) }}</a>
     {% endif %}
     <select data-navigation="month" data-month-number aria-label="Insights month">
       {% for n in range(1, 13) %}
@@ -22,7 +25,7 @@
       {% endfor %}
     </select>
     {% if month < '2200-12' %}
-      <a class="icon-button" aria-label="Next month" href="{{ url('insights', month=shift_month(month, 1), insight_report=selection.report) }}">{{ icon('chevron-right', 17) }}</a>
+      <a class="icon-button" aria-label="Next month" href="{{ url('insights', month=shift_month(month, 1), insight_report=selection.report, subscription_view='manage' if manage_subscriptions else none) }}">{{ icon('chevron-right', 17) }}</a>
     {% endif %}
   </div>
 {% endmacro %}
@@ -42,7 +45,18 @@
   {% if selection.report == 'gallery' %}
     {% include 'insights-gallery.html' %}
   {% elif selection.report == 'subscriptions' %}
-    {% include 'subscription-insight.html' %}
+    {% set subscription_plugin = plugins|selectattr('id', 'equalto', 'subscriptions')|first %}
+    {% if subscription_plugin and subscription_plugin.capabilities|selectattr('name', 'equalto', 'subscriptions.insight')|list %}
+      <nav class="subscription-views" aria-label="Subscription views">
+        <a href="{{ url('insights', insight_report='subscriptions') }}"{% if not manage_subscriptions %} aria-current="page"{% endif %}>Overview</a>
+        <a href="{{ url('insights', insight_report='subscriptions', subscription_view='manage') }}"{% if manage_subscriptions %} aria-current="page"{% endif %}>Manage subscriptions</a>
+      </nav>
+    {% endif %}
+    {% if manage_subscriptions %}
+      {% include 'subscriptions.html' %}
+    {% else %}
+      {% include 'subscription-insight.html' %}
+    {% endif %}
   {% elif descriptor %}
     {% if is_calendar %}
       {% include 'transaction-calendar.html' %}

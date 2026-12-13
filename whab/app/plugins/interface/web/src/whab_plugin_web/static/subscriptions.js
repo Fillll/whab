@@ -1,4 +1,4 @@
-/* Independent subscription workspace; labels never change budget categories. */
+/* Manage subscriptions in Insights. Labels never change budget categories. */
 import {api, getContext} from './client.js';
 import {credentials, element as el, field, option} from './ai-credentials-settings.js';
 import {classificationRunning, createSubscriptionJobs, renderSubscriptionProgress} from './subscription-jobs.js';
@@ -14,7 +14,7 @@ export function initSubscriptions() {
   const dialog = document.getElementById('subscriptions-workspace');
   if (!dialog) return;
   const cache = document.getElementById('subscriptions-workspace-cache');
-  const active = () => getContext().page === 'subscriptions' && dialog.parentElement?.hasAttribute('data-subscriptions-mount');
+  const active = () => dialog.parentElement?.hasAttribute('data-subscriptions-mount');
   const content = dialog.querySelector('[data-subscriptions-content]');
   const status = dialog.querySelector('[data-subscriptions-status]');
   const error = dialog.querySelector('[data-subscriptions-error]');
@@ -174,7 +174,7 @@ export function initSubscriptions() {
     renderSubscriptionPlans(plans, data, planState, {format, digits:new Intl.NumberFormat('en', {style:'currency',currency:getContext().currency}).resolvedOptions().maximumFractionDigits});
     content.append(plans);
     const breakdowns = el('div', '', 'subscription-breakdowns');
-    breakdown(breakdowns, 'Monthly cost by category', data.byCategory); breakdown(breakdowns, 'Largest merchants', data.byMerchant); content.append(breakdowns);
+    breakdown(breakdowns, 'Monthly cost by category', data.byCategory); breakdown(breakdowns, 'Largest merchants', data.byMerchant);
     const history = el('section', '', 'subscription-history'); history.append(el('h3', 'Actual charges by month'));
     const maximum = Math.max(1, ...data.months.map(row => row.amount));
     for (const row of data.months) {
@@ -184,7 +184,9 @@ export function initSubscriptions() {
       if (row.change > 0) change.append(amount('span', `+${format(row.change)}`), document.createTextNode(' from prior month'));
       line.append(meter, amount('strong', format(row.amount)), change); history.append(line);
     }
-    content.append(history);
+    const costs = el('details', '', 'subscription-costs');
+    costs.append(el('summary', 'Cost breakdown and history'), breakdowns, history);
+    content.append(costs);
     if (mode.value === 'ai') {
       const configuration = el('details', '', 'llm-disclosure'); configuration.open = !data.config.consent;
       configuration.append(el('summary', 'AI classification settings')); content.append(configuration);
@@ -200,9 +202,11 @@ export function initSubscriptions() {
   function mount() {
     const target = document.querySelector('[data-subscriptions-mount]');
     if (!target) return;
+    content.replaceChildren();
+    status.textContent = 'Loading subscriptions…';
     target.replaceChildren(dialog);
     if (busy) {refreshOnIdle = true; return;}
-    status.textContent = 'Loading subscriptions…'; void perform(refresh);
+    void perform(refresh);
   }
   window.addEventListener('pagehide', () => jobs.dispose(), {once:true});
   document.addEventListener('whab:page-ready', () => {mount(); if (!busy) void jobs.refresh();});
