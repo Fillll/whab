@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.34.0 — 2026-12-13
+
+PR: [#248](https://github.com/Fillll/whab/pull/248)
+
+- Manage custom tags and Subscription membership with `whab BUDGET tags`. Preview bulk edits, inspect history, query transactions and filter Insights. Discover schemas and examples offline.
+
 ## 2.33.0 — 2026-12-13
 
 PR: [#247](https://github.com/Fillll/whab/pull/247)

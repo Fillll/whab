@@ -1,5 +1,11 @@
 # SQLite budget storage plugin changelog
 
+## 1.34.0 — 2026-12-13
+
+PR: [#248](https://github.com/Fillll/whab/pull/248)
+
+- Filter the register by tag before counting and paging. Add a covering index and a narrow read for subscription matching without changing existing transactions.
+
 ## 1.33.0 — 2026-12-12
 
 PR: [#241](https://github.com/Fillll/whab/pull/241)

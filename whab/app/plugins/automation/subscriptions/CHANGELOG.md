@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0 — 2026-12-13
+
+PR: [#248](https://github.com/Fillll/whab/pull/248)
+
+- Expose existing classifications as the Subscription tag. Record manual payment-level corrections and their actors without requiring AI. Filter subscription charges by tag.
+
 ## 1.5.1 — 2026-12-12
 
 PR: [#245](https://github.com/Fillll/whab/pull/245)
