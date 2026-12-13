@@ -65,11 +65,17 @@ def router(context):
             if body.preview and body.filters:
                 raise StoreError("Preview uses all plans. Open the report to filter.")
             with context.service.operation_lock:
-                snapshot, rows = feature.snapshot(body.workspace)
                 engine = Engine(feature.budget(body.workspace))
-            data = snapshot["data"]
-            report = engine.report(rows, data["accounts"], data["categories"], body.month, body.currency, insight=True)
-            return {"budgetId": context.budget_id, "revision": snapshot["revision"],
+                # An unlabelled budget has no plan candidates. Opening Insights
+                # should not scan the entire register to display an empty tile.
+                if engine.saved["labels"]:
+                    snapshot, rows = feature.snapshot(body.workspace)
+                    accounts, categories = snapshot["data"]["accounts"], snapshot["data"]["categories"]
+                else:
+                    rows, accounts, categories = (), (), ()
+                revision = context.service.revision
+            report = engine.report(rows, accounts, categories, body.month, body.currency, insight=True)
+            return {"budgetId": context.budget_id, "revision": revision,
                     "data": project(report, body.month, body.currency, body.filters, preview=body.preview)}
         if body.action == "job":
             return jobs.status(body.workspace) if jobs is not None else idle()

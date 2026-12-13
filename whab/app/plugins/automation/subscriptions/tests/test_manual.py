@@ -28,6 +28,35 @@ def payment(store, **values):
         "merchant": "Fictional plan", "amount": 1200, "categoryId": None, **values})
 
 
+def test_subscriptions_need_no_budget_export(app, store, monkeypatch):
+    """A budget may be readable even when it cannot be serialized for transfer."""
+    identifier = payment(store, date="2024-02-14")
+    service = app.state.ledger_service
+    path = "/api/plugin-settings/subscriptions"
+    body = {"workspace": "personal", "month": "2024-02", "currency": "USD", "action": "insight"}
+
+    def unavailable(*args, **kwargs):
+        raise StoreError("Invalid or unsupported local storage transfer records.")
+
+    monkeypatch.setattr(store, "export_budget", unavailable)
+    with TestClient(app, base_url="https://127.0.0.1:5173") as client:
+        with monkeypatch.context() as empty:
+            empty.setattr(store, "transactions", unavailable)
+            preview = client.post(path, json={**body, "preview": True})
+            assert preview.status_code == 200
+            assert preview.json()["revision"] == service.revision
+            assert preview.json()["data"]["estimatedMonthly"] == 0
+        row = client.post(path, json={**body, "action": "status"}).json()["transactions"][0]
+        saved = client.post(path, json={**body, "action": "override", "transactionId": identifier,
+            "fingerprint": row["fingerprint"], "decision": {"isSubscription": True, "cadence": "monthly", "score": 1}})
+        assert saved.status_code == 200
+        preview = client.post(path, json={**body, "preview": True}).json()
+        detail = client.post(path, json={**body, "filters": {"payee": ["Fictional plan"]}}).json()
+        assert preview["revision"] == detail["revision"] == service.revision
+        assert preview["data"]["estimatedMonthly"] == detail["data"]["actualMonth"] == 1200
+        assert detail["data"]["byPayee"][0]["name"] == "Fictional plan"
+
+
 def test_manual_http_and_feature_commands_preserve_ledger_and_reuse_new_payments(app, store):
     identifier = payment(store)
     client = TestClient(app, base_url="https://127.0.0.1:5173")
