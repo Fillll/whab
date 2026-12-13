@@ -6,6 +6,7 @@ from itertools import combinations
 import pytest
 from whab_plugin_sqlite import Store
 from whab_plugin_sqlite.portable import read_files
+from whab_plugin_sqlite.portable_journal import append, snapshot
 from whab_plugin_sqlite.portable_journal import read as read_journal
 
 from whab.plugins import StoreError
@@ -109,3 +110,42 @@ def test_new_portable_exports_keep_bank_setup_metadata_native_only(store):
         assert read_files(files) == store.export_budget()
     finally:
         connection.close()
+
+
+# Frozen SQLite 1.34 / 1.35 definition, independent of the installed schema.
+TAG_COUNTS = "CREATE INDEX tx_tag_counts ON transactions(workspace,account_id,date,id,reviewed,pending) WHERE deleted=0"
+
+
+@pytest.mark.parametrize("indexed", [False, True], ids=["sqlite-1.33", "sqlite-1.34"])
+def test_tag_index_is_optional_in_raw_images_and_journal_bases(store, indexed):
+    account = store.add_account("personal", {"name": "Practice", "type": "depository", "balance": 4500})
+    tx = store.add_transaction("personal", {
+        "accountId": account, "date": "2026-10-03", "merchant": "Fictional shop",
+        "amount": 875, "categoryId": "groceries",
+    })
+    initial = store.export_budget()
+    base, _ = read_journal(store.export_budget_files()["budget.sqlite"])
+    files = alter({"budget.sqlite": base}, ["DROP INDEX IF EXISTS tx_tag_counts", *([TAG_COUNTS] if indexed else [])])
+    assert read_files(files) == initial
+    store.edit_transaction("personal", tx, note="Journal edit", reviewed=True)
+    expected = store.export_budget()
+    entries = expected["history"]["entries"][len(initial["history"]["entries"]):]
+    assert len(entries) == 1
+    framed = append(snapshot(files["budget.sqlite"]), entries, 0)
+    assert read_files({"budget.sqlite": framed}) == expected
+    with pytest.raises(StoreError):
+        read_files({"budget.sqlite": framed[:-1]})
+
+
+@pytest.mark.parametrize("definition", [
+    TAG_COUNTS.replace("reviewed,pending", "pending,reviewed"),
+    TAG_COUNTS.replace("deleted=0", "deleted=1"),
+    "CREATE INDEX tx_tag_counts ON accounts(workspace,id)",
+])
+def test_wrong_tag_index_is_rejected_even_in_a_checksummed_base(store, portable_payload, definition):
+    before = store.export_budget()
+    raw = alter(portable_payload, ["DROP INDEX IF EXISTS tx_tag_counts", definition])["budget.sqlite"]
+    for body in (raw, snapshot(raw)):
+        with pytest.raises(StoreError, match="unsupported database schema"):
+            store.prepare_budget_files("personal", {"budget.sqlite": body}, existing=True)
+    assert store.export_budget() == before

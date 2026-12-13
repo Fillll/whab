@@ -66,6 +66,73 @@ def test_new_session_saves_ledger_and_keeps_runtime_credentials_and_paths_off_bu
     assert str(session.storage_home) not in json.dumps([manifest, ledger])
 
 
+@pytest.mark.parametrize("count", [1, 2])
+def test_saved_sqlite_budgets_survive_index_upgrade_and_independent_recovery(tmp_path, count):
+    from contextlib import closing
+
+    from tests.receipt_images import png
+
+    home = tmp_path / "practice"
+    budgets = []
+    for number in range(count):
+        name = f"Practice {number}"
+        path = tmp_path / f"{number}.whab"
+        session = BudgetSession.create(home, "sandbox", name, ("extra",), path=path)
+        with closing(database(session)) as store:
+            session.bind(store)
+            account = store.add_account("personal", {"name": name, "type": "depository", "balance": 12500})
+            tx = store.add_transaction("personal", {
+                "accountId": account, "date": "2026-10-03", "merchant": name,
+                "amount": 875 + number, "categoryId": "groceries",
+            })
+            store.save_item("fixture", "synthetic-ciphertext", "Fictional bank")
+            store.apply_sync("fixture", {"added": [], "modified": [], "removed": []}, f"cursor-{number}")
+            store.save_receipt("personal", tx, png())
+            session.write_file("extra", "sample.bin", name.encode())
+            session.checkpoint()
+            store.edit_transaction("personal", tx, note="Journal edit")
+            session.checkpoint()
+            assert session.status == "saved"
+            saved = store.export_budget()
+            # Preserve both original files before opening can checkpoint a new base.
+            recovery = session.storage_home / "plugin-data.whab"
+            originals = path.read_bytes(), recovery.read_bytes()
+            # A populated local ledger may have newer work than either file.
+            store.edit_transaction("personal", tx, note="Local edit")
+            local = store.export_budget()
+            item = store.get_item("fixture")
+            store.db.execute("DROP INDEX tx_tag_counts")
+            budgets.append((path, session.id, tx, item, originals, saved, local))
+
+    for path, identifier, tx, item, originals, saved, local in budgets:
+        for _ in range(2):
+            session = BudgetSession.open(home, "sandbox", path)
+            with closing(database(session)) as store:
+                session.bind(store)
+                assert session.id == identifier
+                assert store.db.execute("SELECT 1 FROM sqlite_schema WHERE name='tx_tag_counts'").fetchone()
+                assert store.export_budget() == local
+                assert store.get_item("fixture") == item
+                assert store.get_receipt("personal", tx) == png()
+                assert session.read_file("extra", "sample.bin") == session.name.encode()
+
+        for label, raw in zip(("primary", "recovery"), originals, strict=True):
+            copy = tmp_path / f"{label}-{path.name}"
+            copy.write_bytes(raw)
+            # Old copies must still be refused against a more recent local revision.
+            with pytest.raises(StoreError, match="differs"):
+                BudgetSession.open(home, "sandbox", copy)
+            assert copy.read_bytes() == raw
+            restored = BudgetSession.open(tmp_path / label, "sandbox", copy)
+            with closing(database(restored)) as store:
+                restored.bind(store)
+                assert restored.id == identifier
+                assert store.export_budget() == saved
+                assert store.get_receipt("personal", tx) == png()
+                assert store.get_item("fixture") is None
+                assert restored.read_file("extra", "sample.bin") == restored.name.encode()
+
+
 def test_plain_checkpoint_compresses_once_and_durably_saves_identical_recovery_archive(opened, monkeypatch):
     session, store = opened
     encode = module.encode_container
