@@ -1945,6 +1945,31 @@ strong {
   padding-inline-end: 28px;
   text-overflow: ellipsis;
 }
+/* A single compact month/year field for browsers without a month picker. */
+.insight-month {
+  min-width: 0;
+  width: 9.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+  font-size: .85rem;
+  font-weight: 600;
+}
+.insight-month legend { padding: 0 0 .35rem; }
+.insight-month > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.16fr); }
+.insight-month select {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 8px 21px;
+  background-position: right 7px center;
+  background-size: 9px;
+}
+.insight-month select:first-child { border-radius: 7px 0 0 7px; }
+.insight-month select:last-child { border-radius: 0 7px 7px 0; border-left: 0; }
+.insight-month select:focus-visible { position: relative; z-index: 1; }
+.monthly-insight-dates .insight-month { flex: 1 1 135px; font-size: 11px; }
+.monthly-insight-dates .insight-month select { min-height: 36px; font-size: 12px; padding-block: 6px; }
 .monthly-insight-multiselect {
   padding: 0;
   margin: 0;
@@ -5587,6 +5612,7 @@ html[data-amounts='hidden'] [data-money-display] { display: none !important; }
 @media (max-width: 600px) {
   .insight-page .pace-controls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: end; }
   .pace-controls .pace-selected, .pace-controls label:has(select) { grid-column: 1 / -1; }
+  .pace-controls .insight-month { width: 100%; }
   .pace-totals { gap: .75rem 1rem; }
 }
 
