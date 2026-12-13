@@ -11,6 +11,7 @@ from hashlib import sha256
 from operator import itemgetter
 from uuid import uuid4
 
+from .attribution import ACTORS, validate_origin
 from .errors import StoreError
 from .portable import (
     ACCOUNT_FIELDS,
@@ -43,6 +44,7 @@ REVERSIBLE = frozenset({'match_transfer', 'apply_transfer_match', 'match_transfe
     'edit_transactions', 'change_transactions', 'classify_accounts', 'edit_transaction', 'edit_transaction_details', 'review_transactions', 'classify_category', 'rename_category', 'append_transaction_note',
     'assign', 'assign_next_month', 'set_rollover_mode',
 })
+_OPTIONAL = {'origin', 'postedPairs', 'receiptTransaction'}
 _ENTRY_FIELDS = {'id', 'time', 'actor', 'actorKind', 'batchId', 'operation', 'requestId',
                  'changes', 'beforeDigest', 'afterDigest', 'reversible', 'action',
                  'target', 'previousHash', 'hash'}
@@ -72,7 +74,7 @@ def label(value, *, nullable=False, limit=100):
 
 def context(value=None, *, operation='change'):
     value = {} if value is None else value
-    if type(value) is not dict or value.keys() - {'actor', 'actorKind', 'batchId', 'requestId', 'operation', 'action', 'target'}:
+    if type(value) is not dict or value.keys() - _OPTIONAL - {'actor', 'actorKind', 'batchId', 'requestId', 'operation', 'action', 'target'}:
         raise StoreError('Invalid history context.')
     result = {'actor': value.get('actor', 'User'), 'actorKind': value.get('actorKind', 'user'),
               'batchId': value.get('batchId'), 'requestId': value.get('requestId'),
@@ -82,8 +84,17 @@ def context(value=None, *, operation='change'):
         label(result[key], limit=100)
     for key in ('batchId', 'requestId', 'target'):
         label(result[key], nullable=True, limit=200)
-    if result['actorKind'] not in {'user', 'agent', 'provider', 'system'} or result['action'] not in {'change', 'undo', 'redo', 'restore', 'snapshot'}:
+    if type(result['actorKind']) is not str or result['actorKind'] not in ACTORS or result['action'] not in {'change', 'undo', 'redo', 'restore', 'snapshot'}:
         raise StoreError('Invalid history context.')
+    if 'origin' in value:
+        result['origin'] = validate_origin(value['origin'], result['actorKind'])
+    if 'receiptTransaction' in value:
+        result['receiptTransaction'] = label(value['receiptTransaction'], limit=200)
+    if 'postedPairs' in value:
+        pairs = value['postedPairs']
+        if type(pairs) is not list or any(type(pair) is not list or len(pair) != 2 for pair in pairs):
+            raise StoreError('Invalid posted transaction references.')
+        result['postedPairs'] = [[label(key, limit=200) for key in pair] for pair in pairs]
     return result
 
 
@@ -144,27 +155,62 @@ def _change(change):
             raise StoreError('Invalid original history fields.')
 
 
+def encode_history(journal):
+    """Keep entries last for incremental SQLite writes. Preserve the canonical baseline bytes."""
+    baseline = json.dumps(journal['baseline'], sort_keys=True, separators=(',', ':'), allow_nan=False)
+    entries = json.dumps(journal['entries'], separators=(',', ':'), allow_nan=False)
+    return ('{"formatVersion":' + str(journal['formatVersion']) + ',"baseline":' + baseline
+            + ',"entries":' + entries + '}')
+
+
+def read_history(raw, *, omit_rows=False):
+    """Check entry hashes and the baseline for a read-only projection, never a write or recovery.
+
+    Canonical native records keep transactions last inside the baseline. The
+    register can supply untouched rows by ID, so avoid decoding that entire
+    array when its original bytes match the first entry's baseline checksum.
+    All other encodings use ordinary JSON parsing and canonical hashing.
+    """
+    prefix = '{"formatVersion":'
+    start = len(prefix + '1,"baseline":')
+    if raw[:start] in (prefix + '1,"baseline":', prefix + '2,"baseline":'):
+        end = raw.find(',"entries":[', start)
+        cut = raw.find(',"transactions":[', start, end)
+        if cut > start and raw[end-2:end] == ']}':
+            root = sha256(raw[start:end].encode()).hexdigest()
+            entries = json.loads('{' + raw[end+1:])['entries']
+            if isinstance(entries, list) and entries and isinstance(entries[0], dict) and root == entries[0].get('previousHash'):
+                baseline = json.loads(raw[start:cut] + '}' if omit_rows else raw[start:end])
+                value = {'formatVersion': int(raw[len(prefix)]), 'baseline': baseline, 'entries': entries}
+                return _verify_history(value, replay=False, root=root)
+    return _verify_history(json.loads(raw), replay=False)
+
+
 def validate_history(value, *, final_snapshot=None):
+    return _verify_history(value, replay=True, final_snapshot=final_snapshot)
+
+
+def _verify_history(value, *, replay, final_snapshot=None, root=None):
     if type(value) is not dict or value.keys() != {'formatVersion', 'baseline', 'entries'} or type(value['formatVersion']) is not int or value['formatVersion'] not in {1, 2}:
         raise StoreError('Invalid budget history.')
     if type(value['entries']) is not list:
         raise StoreError('Invalid budget history entries.')
     if type(value['baseline']) is not dict or 'history' in value['baseline']:
         raise StoreError('Nested budget history is not allowed.')
-    baseline = financial(value['baseline'])
-    previous = digest(baseline)
+    baseline = financial(value['baseline']) if replay else value['baseline']
+    previous = root or digest(baseline)
     previous_state_digest = previous
     previous_version = 1
-    rows = flatten(baseline)
+    rows = flatten(baseline) if replay else None
     seen = set()
     for entry in value['entries']:
-        if type(entry) is not dict or not _ENTRY_FIELDS <= entry.keys() or entry.keys() - _ENTRY_FIELDS - ({'snapshot', 'digestVersion'} if value['formatVersion'] == 2 else {'snapshot'}):
+        if type(entry) is not dict or not _ENTRY_FIELDS <= entry.keys() or entry.keys() - _ENTRY_FIELDS - _OPTIONAL - ({'snapshot', 'digestVersion'} if value['formatVersion'] == 2 else {'snapshot'}):
             raise StoreError('Invalid history entry fields.')
         label(entry['id'], limit=200)
         if entry['id'] in seen or entry['previousHash'] != previous:
             raise StoreError('Budget history chain is inconsistent.')
         seen.add(entry['id'])
-        context({k: entry[k] for k in ('actor', 'actorKind', 'batchId', 'operation', 'requestId', 'action', 'target')})
+        context({k: entry[k] for k in entry.keys() & (_OPTIONAL | {'actor', 'actorKind', 'batchId', 'operation', 'requestId', 'action', 'target'})})
         try:
             stamp = datetime.fromisoformat(entry['time'])
         except (ValueError, TypeError):
@@ -176,7 +222,7 @@ def validate_history(value, *, final_snapshot=None):
         version = entry.get('digestVersion', 1)
         if type(version) is not int or version not in {1, 2} or version < previous_version:
             raise StoreError('Unsupported history integrity version.')
-        if version != previous_version:
+        if replay and version != previous_version:
             # The baseline root was already checked above. At a later boundary,
             # prove the previous algorithm's final root before adopting the new
             # root; a rehashed entry chain alone is not financial-state evidence.
@@ -184,19 +230,22 @@ def validate_history(value, *, final_snapshot=None):
             if len(seen) > 1 and state_digest(current, previous_version) != previous_state_digest:
                 raise StoreError('Budget history state chain is inconsistent.')
             previous_state_digest = state_digest(current, version)
-        if entry['beforeDigest'] != previous_state_digest:
+        if (replay or version == previous_version) and entry['beforeDigest'] != previous_state_digest:
             raise StoreError('Budget history state chain is inconsistent.')
-        _apply(rows, entry['changes'], inverse=False)
+        if replay:
+            _apply(rows, entry['changes'], inverse=False)
         previous_state_digest = entry['afterDigest']
         previous_version = version
         if any(type(entry[k]) is not str or len(entry[k]) != 64 or any(c not in '0123456789abcdef' for c in entry[k]) for k in ('beforeDigest', 'afterDigest', 'hash')):
             raise StoreError('Invalid history digest.')
-        if 'snapshot' in entry:
+        if replay and 'snapshot' in entry:
             if type(entry['snapshot']) is not dict or 'history' in entry['snapshot'] or state_digest(financial(entry['snapshot']), version) != entry['afterDigest']:
                 raise StoreError('Invalid history snapshot.')
         if digest({k: v for k, v in entry.items() if k != 'hash'}) != entry['hash']:
             raise StoreError('Budget history entry checksum does not match.')
         previous = entry['hash']
+    if not replay:
+        return value
     if final_snapshot is not None and rows != flatten(final_snapshot):
         raise StoreError('Budget history does not match the final financial state.')
     if state_digest(unflatten(rows), previous_version) != previous_state_digest:
@@ -209,6 +258,12 @@ def append(journal, before, after, metadata=None, *, trusted=False, before_diges
         before, after = financial(before), financial(after)
     changes = difference(before, after) if changes is None else changes
     info = context(metadata)
+    if info.get('actorKind') == 'system' and 'origin' not in info:
+        info['origin'] = {'interface': 'background'}
+    if 'postedPairs' in info:
+        posted = {c['path'][1] for c in changes if c['path'][0] == 'transactions'
+                  and c['after'] and not c['after']['pending']}
+        info['postedPairs'] = [p for p in info['postedPairs'] if p[1] in posted]
     if not changes and info['action'] != 'snapshot' and info['operation'] not in {'apply_sync', 'save_receipt', 'delete_receipt', 'import_workspace'}:
         return journal
     digest_version = digest_version or (2 if journal and journal['formatVersion'] == 2 else 1)
@@ -413,6 +468,9 @@ def record_financial(journal, before, after, metadata=None, *, digest_snapshot=N
 def record_states(before, after, metadata=None):
     """Record one adapter-owned commit without resetting imported journals."""
     from .ledger_state import portable_snapshot
+    if (metadata and metadata.get("operation") in ("save_receipt", "delete_receipt")
+            and before.get("receipts") == after.get("receipts")):
+        return
     journal = after.get('history') or before.get('history')
     updated = record_financial(journal, portable_snapshot(before, validate=False),
                                portable_snapshot(after, validate=False), metadata)

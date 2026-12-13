@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.35.0 — 2026-12-13
+
+PR: [#249](https://github.com/Fillll/whab/pull/249)
+
+- Inspect transaction timelines and agent sessions with JSON or tables. Supply reusable agent metadata and discover the filters, examples and schemas offline.
+
 ## 2.34.0 — 2026-12-13
 
 PR: [#248](https://github.com/Fillll/whab/pull/248)

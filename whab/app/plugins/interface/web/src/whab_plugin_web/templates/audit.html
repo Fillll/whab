@@ -1,0 +1,35 @@
+<section data-audit class="audit">
+  <div class="audit-top">
+    <button type="button" class="settings-back" data-audit-back hidden>{{ icon('chevron-left', 14) }} Back</button>
+    <h2 tabindex="-1" data-audit-title>Budget history</h2>
+    <div class="audit-actions">
+      <button type="button" class="button secondary small" data-audit-sessions>Agent sessions</button>
+      <button type="button" class="button secondary small" data-dialog="budget-reversals-page" data-audit-safeguards>Snapshots and undo</button>
+    </div>
+  </div>
+  <div data-audit-intro></div>
+  <form class="audit-form" autocomplete="off">
+    <div class="audit-search">
+      <label>Search<input type="search" name="search" placeholder="Search history"></label>
+      <label>Changed field<input name="field" list="audit-fields" placeholder="Any field"></label>
+      <datalist id="audit-fields">{% for field in ['category','memo','payee','account','date','amount','currency','pending','review','tags','subscription','transfer','voided','deleted','receipt','categoryAgent','providerValues'] %}<option value="{{ field }}">{% endfor %}</datalist>
+      <button type="submit" class="button primary">Apply</button>
+      <button type="button" class="text-link" data-audit-clear>Reset</button>
+    </div>
+    <details data-audit-filters>
+      <summary>More filters</summary>
+      <div class="audit-options">
+        {% for key, title in [('transaction','Transaction ID'),('account','Account'),('payee','Payee'),('category','Category'),('actor','Actor'),('agent','Agent'),('sessionId','Session ID'),('batchId','Batch ID'),('operation','Operation')] %}
+        <label>{{ title }}<input type="text" name="{{ key }}" maxlength="200"></label>
+        {% endfor %}
+        <label>Actor type<select name="actorType"><option value="">Any actor</option>{% for key in ['user','agent','provider','importer','plugin','system'] %}<option value="{{ key }}">{{ key|capitalize }}</option>{% endfor %}</select></label>
+        <label>Interface<select name="interface"><option value="">Any interface</option>{% for key,title in [('web','Web UI'),('cli','CLI'),('api','API'),('import','Import'),('bank','Bank synchronization'),('plugin','Plugin'),('background','Background service')] %}<option value="{{ key }}">{{ title }}</option>{% endfor %}</select></label>
+        <label>From, local time<input type="datetime-local" step="1" name="since"></label>
+        <label>Through, local time<input type="datetime-local" step="1" name="until"></label>
+      </div>
+    </details>
+  </form>
+  <p role="status" class="settings-notice" data-audit-status></p>
+  <div data-audit-list></div>
+  <button class="button secondary" type="button" data-audit-more hidden>Older results</button>
+</section>

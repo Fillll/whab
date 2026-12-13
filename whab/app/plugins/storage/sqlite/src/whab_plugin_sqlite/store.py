@@ -285,7 +285,8 @@ class Store(Authority):
             writing['metadata']['formatVersion'] = max(writing['metadata']['formatVersion'], required)
         workspace = state["_id"]
         if "history" in state:
-            self.db.execute("INSERT INTO budget_history(workspace,record) VALUES(?,?) ON CONFLICT(workspace) DO UPDATE SET record=excluded.record", (workspace, json.dumps(state["history"])))
+            from whab.domain.history import encode_history
+            self.db.execute("INSERT INTO budget_history(workspace,record) VALUES(?,?) ON CONFLICT(workspace) DO UPDATE SET record=excluded.record", (workspace, encode_history(state["history"])))
         self.db.execute(
             "INSERT INTO meta(workspace,budget_start_month) VALUES(?,?) ON CONFLICT(workspace) DO UPDATE SET budget_start_month=excluded.budget_start_month",
             (workspace, state["budgetStartMonth"]),
@@ -405,6 +406,7 @@ class Store(Authority):
         operation: Callable[[dict], Any],
         *,
         write_if: Callable[[Any], bool] | None = None,
+        source=None,
     ) -> Any:
         with self._authority_write(workspace=workspace) as transaction:
             transaction["workspace"] = workspace
@@ -412,6 +414,9 @@ class Store(Authority):
             result = operation(state)
             if write_if is None or write_if(result):
                 self._write_state(state)
+                if source:
+                    from whab.domain.attribution import source_context
+                    transaction["history_action"] = source_context(*source)
                 transaction["dirty"] = True
             return result
 
@@ -463,7 +468,8 @@ class Store(Authority):
             return {"counts": counts, "alreadyImported": False}
 
         return self._mutate(
-            workspace, operation, write_if=lambda result: not result["alreadyImported"]
+            workspace, operation, write_if=lambda result: not result["alreadyImported"],
+            source=("import_workspace", {"pluginId": plugin_id})
         )
 
     @staticmethod
@@ -776,16 +782,26 @@ class Store(Authority):
         from .receipts import save
 
         with self._authority_write() as transaction:
+            from whab.domain.attribution import source_context
+            before = self.get_receipt(workspace, transaction_id)
             save(self, workspace, transaction_id, raw)
-            transaction.update(workspace=workspace, history_operation="save_receipt")
+            metadata = source_context("save_receipt", {"transactionId": transaction_id})
+            if before == raw:
+                return
+            transaction.update(workspace=workspace, history_action=metadata)
             transaction["dirty"] = True
 
     def delete_receipt(self, workspace: str, transaction_id: str) -> None:
         from .receipts import delete
 
         with self._authority_write() as transaction:
+            from whab.domain.attribution import source_context
+            before = self.get_receipt(workspace, transaction_id)
             delete(self, workspace, transaction_id)
-            transaction.update(workspace=workspace, history_operation="delete_receipt")
+            metadata = source_context("delete_receipt", {"transactionId": transaction_id})
+            if before is None:
+                return
+            transaction.update(workspace=workspace, history_action=metadata)
             transaction["dirty"] = True
 
     def account_latest_dates(self, workspace):
@@ -1247,7 +1263,7 @@ class Store(Authority):
             )
             return {kind: len(sync_changes.get(kind, [])) for kind in ("added", "modified", "removed")}
 
-        return self._mutate("personal", operation)
+        return self._mutate("personal", operation, source=("apply_sync", {"changes": changes}))
 
     @contextmanager
     def history_scope(self, metadata):
@@ -1259,6 +1275,38 @@ class Store(Authority):
                 yield
             finally:
                 self._history_context = previous
+
+    def history_search(self, workspace, parameters, annotations):
+        from whab.domain.audit import AuditIndex
+        from whab.domain.history import read_history
+
+        from .export_reads import snapshot
+
+        with self._snapshot():
+            self._require_workspace(workspace)
+            stamp = self.db.total_changes, self.db.execute("PRAGMA data_version").fetchone()[0]
+            cache = getattr(self, "_audit_indexes", {})
+            if workspace not in cache or cache[workspace][0] != stamp:
+                head = getattr(self, "_history_heads", {}).get(workspace) if stamp == getattr(self, "_history_stamp", None) else None
+                if head is None:
+                    record = self.db.execute("SELECT record FROM budget_history WHERE workspace=?", (workspace,)).fetchone()
+                    journal = read_history(record[0], omit_rows=True) if record else None
+                else:
+                    journal = head.get("history")
+                if journal is None:
+                    # A pre-history workspace has a current row but no known original.
+                    index = AuditIndex(None, snapshot(self, workspace, transaction_ids=[], include_history=False))
+                else:
+                    index = AuditIndex(journal)
+                cache[workspace] = stamp, index
+                self._audit_indexes = cache
+
+            def lookup(ids):
+                for start in range(0, len(ids), 800):
+                    yield from snapshot(self, workspace, transaction_ids=ids[start:start+800],
+                                        include_history=False)["transactions"]
+
+            return cache[workspace][1].query(parameters, annotations, lookup=lookup)
 
     def budget_history(self, workspace, limit=50, before=None, target=None, snapshot=False):
         from whab.domain.history import listing, snapshot_at, validate_history

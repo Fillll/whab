@@ -528,6 +528,12 @@ InsightsHook: TypeAlias = Callable[[BudgetSnapshot], tuple[Insight, ...]]
 ExportHook: TypeAlias = Callable[[BudgetSnapshot], ExportTable]
 
 
+class AuditHistory(Protocol):
+    """Optional paginated read over permanent entries and local annotation decisions."""
+
+    def history_search(self, workspace: str, parameters: dict, annotations: list) -> dict: ...
+
+
 class BudgetHistoryStorage(Protocol):
     """Optional atomic permanent financial history and guarded replay."""
 

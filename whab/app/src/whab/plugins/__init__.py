@@ -12,6 +12,7 @@ lazy from whab.domain.accounts import (
     normalize_account,
     normalize_manual_account,
 )
+lazy from whab.domain.attribution import annotation as history_annotation
 lazy from whab.domain.budget import spending_breakdown, uncategorized_spending
 lazy from whab.domain.bulk import validate_edits as validate_bulk_edits
 lazy from whab.domain.errors import StoreError
@@ -54,6 +55,7 @@ lazy from .sdk import (
     AgentCategoryStorage,
     AtomicBulkEdits,
     AtomicTransactionChanges,
+    AuditHistory,
     BankAdapter,
     BankContext,
     BankContinuationService,
@@ -196,6 +198,8 @@ __all__ = [
     "API_VERSION",
     "AgentCategoryStorage",
     "AccountLifecycleStorage",
+    "AuditHistory",
+    "history_annotation",
     "BudgetHistoryStorage",
     "ENTRYPOINT_GROUP",
     "UNSET",

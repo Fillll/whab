@@ -1889,3 +1889,23 @@ A report may provide `reporting.insights` version 5 and return one `Insight(cale
 The local budget authority owns custom tag definitions, membership and actor history. Version 1 `transaction-tags-personal.json` and `transaction-tags-demo.json` live in the retained shared preferences namespace per budget. Missing files mean empty custom membership. The files are separate from the ledger and must travel with budget plugin state. Accepted pending-to-posted ID replacements carry custom membership forward. Older storage backends can use the public transaction projection. SQLite can filter before pagination. No existing transaction needs rewriting on startup.
 
 The optional Subscriptions adapter resolves live membership and writes its own labels. Its history is stored with those labels. Disabling that plugin leaves labels in its retained state. Re-enable it to see them. Custom tags still work without it. A combined edit validates all targets, serializes changes under the budget lock and restores the previous custom file on an adapter write error. Back up both files together. There is no cross-file crash transaction. The local tag API does not add a remote mutation method.
+
+## Read-only transaction history
+
+The optional AuditHistory storage contract accepts a workspace, filters and
+portable annotation events. It projects the existing journal. A remote authority
+uses its own records. No financial history is stored in an interface.
+The history query accepts parameters.audit with view events, transaction,
+sessions, session or show. See the packaged core history and CLI history.session
+operations for field schemas. Existing list and snapshot shapes still work.
+
+Command history may carry actor, actorKind, batchId, sessionId, sessionName,
+instanceId, parentSessionId and reason. The host validates these labels and
+adds the interface. User is generic and agent names are declared. A plugin
+can call whab.plugins.history_annotation() once for a logical annotation edit
+to capture the allowed context and a stable operation ID. Never persist
+request headers, credentials, conversation text or raw authentication tokens.
+Providers own pending replacements. Imports and syncs remain guarded barriers.
+The optional origin, postedPairs and receiptTransaction fields are covered by
+the enclosing entry hash. Upgrade readers and authorities before sending new
+fields. Never downgrade a writer by discarding unknown event data.

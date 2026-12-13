@@ -26,11 +26,22 @@ def test_tags_follow_bank_replacement_and_survive_reopening(store, tmp_path):
         key = edit("create", name="Reimburse")["tag"]["id"]
         edit("assign", tags=[key], transactionIds=["old"])
         assert not service.tags.index("demo").members
+        saved_events = service.tags.audit_records("personal")
         posted = dict(tx, id="posted", pending=False, pendingTransactionId="old")
         bank.apply_sync("item", dict(added=[posted], modified=[], removed=["old"]), "two")
         assert service.tags.index("personal").ids("posted") == [key]
         bank.apply_sync("item", dict(added=[], modified=[dict(posted, merchant="Changed")], removed=[]), "three")
         assert service.tags.index("personal").ids("posted") == [key]
+        assert service.tags.audit_records("personal") == saved_events
         assert edit("history", transactionIds=["posted"])["data"][0]["originalTransactionId"] == "old"
+        filters = dict(view="transaction", transaction="posted")
+        data = client.post("/api/history/search", json={"workspace":"personal", "filters":filters}).json()["data"]
+        assert data == service.query("history", "personal", parameters={"audit":filters})["data"]
+        assert data["transaction"]["original"]["pending"] is True
+        assert data["transaction"]["current"]["merchant"] == "Changed"
+        assert data["transaction"]["relatedIds"] == ["old"]
+        assert data["events"][0]["actor"]["type"] == "provider"
+        assert data["events"][0]["actor"]["interface"] == "bank"
+        assert any(row["actor"]["interface"] == "web" for row in data["events"])
         from whab.services.transaction_tags import TransactionTags
         assert TransactionTags(service, service.tags.context).index("personal").ids("posted") == [key]

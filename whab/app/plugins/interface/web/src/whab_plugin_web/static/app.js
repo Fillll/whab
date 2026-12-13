@@ -2,6 +2,7 @@
 import {initPluginFilter} from './plugin-filter.js';
 import {api, apiUrl, getContext, notify, pageUrl} from './client.js';
 import {initBudgetHistory} from './budget-history.js';
+import {initAudit} from './audit.js';
 import {initBudgetEdits, syncBudgetGroups} from './budget-edits.js';
 import {initMonthRange} from './month-range.js';
 import {initBudgetSourceLinks} from './budget-source-links.js';
@@ -185,6 +186,7 @@ let historyChanged = false;
 initBudgetHistory({api, getContext, beforeChange: requireSavedEdits, onChanged: () => {historyChanged = true;}});
 document.getElementById('settings-dialog').addEventListener('close', () => {if (historyChanged) location.reload();});
 const settingsNavigation = initSettingsNavigation({beforeOpen: () => accountNavigation.cancelPending()});
+initAudit({api, getContext, pageUrl, settingsNavigation});
 
 document.addEventListener('click', event => {
   const button = event.target.closest('[data-dialog]');

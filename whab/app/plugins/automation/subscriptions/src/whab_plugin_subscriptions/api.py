@@ -74,7 +74,7 @@ class Subscriptions:
                 for row in data["transactions"] if not row.get("deleted")]
         return snapshot, rows
 
-    def transaction_tags(self, workspace, *, ids=(), adding=False, actor=None, cadence=None, save=False, history=False):
+    def transaction_tags(self, workspace, *, ids=(), adding=False, actor=None, cadence=None, save=False, history=False, audit=None):
         """Local adapter. Resolve labels and edits with the same matching rules as the report."""
         budget = self.budget(workspace)
         if not ids and not history:
@@ -109,7 +109,7 @@ class Subscriptions:
             decision = {"isSubscription": adding, "cadence": interval, "score": 1}
             if not valid_decision(decision):
                 raise StoreError("Invalid subscription billing interval.")
-            engine.put(row, decision, "manual", actor=actor, manual=manual)
+            engine.put(row, decision, "manual", actor=actor, manual=manual, audit=audit)
         if save:
             engine.write()
         return engine.saved.get("tagHistory", [])[start:]

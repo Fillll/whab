@@ -74,6 +74,9 @@ for args in (["--help"], ["budget", "--help"], ["budget", "create", "--help"],
              ["fictional", "trnx", "non-reviewed", "--help"],
              ["fictional", "trnx", "uncategorized", "--help"],
              ["fictional", "trnx", "list", "--help"],
+             ["fictional", "trnx", "history", "--help"],
+             ["fictional", "history", "sessions", "--help"],
+             ["fictional", "history", "session", "--help"],
              ["fictional", "trnx", "edit", "--help"],
              ["fictional", "trnx", "create", "--help"],
              ["fictional", "trnx", "edit-many", "--help"],
@@ -114,6 +117,8 @@ assert metadata.version("whab") == whab.__version__ == expected["whab"]["version
 for stylesheet in ("investments.css", "settings.css"):
     assert metadata.distribution("whab_plugin_plaid").locate_file(f"whab_plugin_plaid/static/{stylesheet}").is_file()
 assert metadata.distribution("whab_plugin_web").locate_file("whab_plugin_web/static/budget-history.js").is_file()
+assert metadata.distribution("whab_plugin_web").locate_file("whab_plugin_web/static/audit.js").is_file()
+assert metadata.distribution("whab_plugin_web").locate_file("whab_plugin_web/templates/audit.html").is_file()
 assert not metadata.distribution("whab").entry_points
 with patch.object(metadata, "entry_points", side_effect=AssertionError("Catalog must not discover code")):
     catalog = catalog_snapshot()
@@ -307,6 +312,9 @@ with TestClient(create_app(settings=json_settings), base_url="https://127.0.0.1:
         assert applied.status_code == 200
         assert client.get('/api/workspace?workspace=personal').json()['accounts'][0]['balance'] == (12345 if action == 'undo' else 12220)
     assert client.get('/api/history?workspace=personal').json()['data']['total'] == 4
+    response = client.post('/api/history/search', json={'workspace':'personal', 'filters':{'field':'payee'}})
+    assert response.status_code == 200
+    assert [item['action'] for item in response.json()['data']['events']] == ['redo','undo','change']
     exported = decode_container(client.get("/api/budget/export").content)
     assert exported.manifest["storage"] == "json" and "plugins/json/budget.json" in exported.files
     demo = decode_container(client.get("/api/budget/export?workspace=demo").content)

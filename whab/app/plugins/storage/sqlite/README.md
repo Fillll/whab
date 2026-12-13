@@ -684,3 +684,13 @@ whab "Fictional budget" trnx unvoid TX1 TX2 --agent Codex
 ## Tag selections
 
 The host resolves tags to an optional allow or deny set of transaction IDs. SQLite applies a bound JSON array before page counts, limits and samples. The read-only `transaction_tag_rows` projection validates live IDs and can narrow subscription candidates by workspace, account and amount. The additive `tx_tag_counts` index covers register counts on live rows. Existing ledger tables and stored transactions are unchanged.
+
+## Transaction history
+
+The native journal remains authoritative. The on-demand transaction and session
+index expires on database changes. For canonical baselines a read verifies
+the stored bytes against the chain and looks up untouched payments by ID.
+Other encodings fall back to ordinary JSON and canonical hashing. The index
+never participates in recovery or writes. Full validation still replays the journal.
+Run the fictional scale check with `.venv/bin/python scripts/benchmark_history.py`
+from the application directory.

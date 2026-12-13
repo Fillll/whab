@@ -54,6 +54,7 @@ METHODS = {
     "supports_atomic_bulk_edits": ((), {}),
     "preview_bulk_edits": (("workspace", "operation", "edits"), {}),
     "category_deletion_status": (("workspace", "category_id"), {}),
+    "history_search": (("workspace", "parameters", "annotations"), {}),
     "budget_history": (("workspace",), {"limit": 50, "before": None, "target": None, "snapshot": False}),
     "history_preview": (("workspace", "action"), {"target": None}),
     "supports_category_agent": ((), {}),

@@ -57,6 +57,10 @@ def test_hundred_pairs_one_commit_save_exact_restart_receipt_and_restored_budget
         generation = store.commit_evidence().generation
         first = service.command('match_transfers', 'personal', payload, **args)
         assert first['data'] == preview['data']
+        audit = service.query('history', 'personal', parameters={'audit': {
+            'agent': 'Codex', 'batchId': 'fictional-pairs', 'field': 'transfer'}})['data']
+        assert audit['summary']['transfersMatched'] == 100
+        assert audit['summary']['transactions'] == 200
         assert len(saves) == 1 and store.commit_evidence().generation == generation + 1
         assert service.command('match_transfers', 'personal', payload, **args) == first
         assert len(saves) == 1 and store.commit_evidence().generation == generation + 1

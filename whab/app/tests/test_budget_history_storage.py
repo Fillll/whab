@@ -129,7 +129,12 @@ def test_receipt_barriers_log_without_leaking_attachment_bytes(history_store):
     assert 'PNG' not in str(backend.export_budget('personal')['history'])
     with pytest.raises(StoreError, match='attachment'):
         backend.history_preview('personal', 'restore', 'baseline')
+    backend.save_receipt('personal', transaction, receipt_png())
+    assert backend.budget_history('personal')['entries'][0] == entry
     backend.delete_receipt('personal', transaction)
+    backend.delete_receipt('personal', transaction)
+    events = backend.history_search('personal', {'transaction':transaction,'field':'receipt'}, [])['events']
+    assert [event['operation'] for event in events] == ['delete_receipt','save_receipt']
     assert backend.budget_history('personal')['entries'][0]['operation'] == 'delete_receipt'
 
 

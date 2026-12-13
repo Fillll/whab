@@ -339,6 +339,12 @@ class LedgerService:
             if operation in {'history', 'history_preview'}:
                 from whab.domain.history import label
                 values = parameters or {}
+                if operation == 'history' and type(values) is dict and values.keys() == {'audit'}:
+                    read = getattr(self._store, 'history_search', None)
+                    if not callable(read):
+                        raise StoreError('Update the budget authority to use transaction history.')
+                    annotations = self.tags.audit_records(workspace) if self.tags else []
+                    return {'revision': self._revision, 'data': _public(read(workspace, values['audit'], annotations))}
                 allowed = {'limit', 'before', 'target', 'snapshot'} if operation == 'history' else {'action', 'target'}
                 if type(values) is not dict or values.keys() - allowed:
                     raise StoreError('Invalid history query fields.')
@@ -806,12 +812,9 @@ class LedgerService:
             supported = getattr(self._store, 'supports_manual_account_creation', None)
             if not callable(supported) or supported() is not True:
                 raise StoreError('Update the storage plugin/authority to create unknown-balance manual accounts with atomic unique-name validation. No account was created.')
-        from whab.domain.history import context
-        if history is not None and (type(history) is not dict or history.keys() - {'actor', 'actorKind', 'batchId'}):
-            raise StoreError('Invalid history context fields.')
-        info = context({**({'actor': payload['categoryAgent'], 'actorKind': 'agent'} if payload.get('categoryAgent') else {}),
-                        **(history or {}), 'operation': operation, 'requestId': request_id,
-                        **({'action': payload['action'], 'target': payload.get('target')} if operation == 'history_apply' else {})})
+        from whab.domain.attribution import attribution, declared
+        info = {**declared(history, payload.get('categoryAgent')), 'operation': operation, 'requestId': request_id,
+                **({'action': payload['action'], 'target': payload.get('target')} if operation == 'history_apply' else {})}
         intent = [operation, workspace, payload, expected_revision]
         if history is not None:
             intent.append(history)
@@ -844,7 +847,7 @@ class LedgerService:
             recorded = history_scope(info) if callable(history_scope) and operation not in {'feature', 'categorization'} else nullcontext()
             if history is not None and not callable(history_scope):
                 raise StoreError('Update the storage plugin to record labelled budget history.')
-            with scope, recorded:
+            with scope, recorded, attribution.set(info):
                 if operation == 'history_apply':
                     apply = getattr(self._store, 'history_apply', None)
                     if not callable(apply):

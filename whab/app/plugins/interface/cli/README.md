@@ -1948,3 +1948,61 @@ Replace the example IDs and REV with the reviewed transaction IDs and preview re
 Repeat `--tag` for any match and `--exclude-tag` to omit matches. Exclusions win. `--untagged` works alone or alongside includes. These filters combine with dates and merchant filters, and work on category, payee, overview, monthly spending, spending pace, calendar and subscription reports. Use `data.breakdown` for the filtered overview. Subscription management and whole-budget summaries have separate scopes. With Subscriptions enabled, posted expenses can be marked weekly, monthly, quarterly, annual or unknown without AI. Omit cadence to keep the current value. A negative correction prevents an automated positive match.
 
 Each subcommand has `--help`. Substitute `tags.list`, `tags.create`, `tags.rename`, `tags.delete`, `tags.remove` or `tags.history` for `tags.assign` above for its input and output schemas, side effects, errors and examples. No connection or credentials are needed for offline discovery.
+
+## Transaction history
+
+Use the history button next to a payee to see the current payment, the original
+record if known, provider values retained for overrides and the most recent
+editor of each recorded field. Expand an event for identifiers and exact values.
+A missing original means WHAB cannot prove the creation from the available
+journal. The earliest known state may already include edits. A payment that
+changed IDs when posted links to its pending history where the provider supplied
+a recorded replacement.
+
+Click a session name to see all its changes in this budget. **Back** returns to
+the payment. **Open in Transactions** locates the transaction in the register.
+**Settings → Budget history** also searches across transactions. Open **More
+filters** to combine IDs, actor, interface, account, category, payee, operation
+and local timestamps. Bookmark the internal URL to reopen the search. URLs can
+contain your search terms and IDs. Keep them private. Use **Snapshots and undo**
+for the existing guarded actions. Sessions are read-only and have no rollback.
+
+Run these examples only in a fictional practice budget. Substitute real IDs from
+that fixture. Set the label and ID once in a dedicated agent process.
+
+~~~sh
+export WHAB_AGENT=Codex WHAB_SESSION_ID=review-1 WHAB_SESSION_NAME='May review'
+whab Practice trnx categorize tx-1 --category Groceries --batch pass-1 --reason 'Checked receipt'
+whab Practice trnx note tx-2 --append 'Checked' --batch pass-2
+whab Practice trnx history tx-1 --original
+whab Practice trnx history tx-1 --field category --format table
+whab Practice history sessions --agent Codex
+whab Practice history session review-1 --agent Codex --summary
+whab Practice history session review-1 --agent Codex --limit 10
+whab Practice history list --events --actor-type user --interface web --since 2026-05-01 --until 2026-05-31
+whab Practice history show EVENT_ID
+whab api describe --offline --plugin cli --operation transactions.history --json
+whab api describe --offline --plugin cli --operation history.session --json
+unset WHAB_AGENT WHAB_SESSION_ID WHAB_SESSION_NAME
+~~~
+
+Use explicit `--agent`, `--session-id`, `--session-name`, `--agent-instance`,
+`--parent-session-id` or `--reason` to override the corresponding WHAB variables.
+Other defaults are `WHAB_AGENT_INSTANCE`, `WHAB_PARENT_SESSION_ID` and
+`WHAB_REASON`. With an explicit Codex label and no supplied session ID, the CLI
+can use `CODEX_THREAD_ID`. Metadata is optional, permanent and self-declared.
+Never send secrets, prompts or authentication session IDs. Repeat the same
+metadata on an exact retry. A session can span batches. The agent label and
+stable session ID together distinguish identically titled conversations.
+A generic User has no recorded personal identity. Older events may have no
+known channel or session. Missing metadata is null.
+
+By default commands print JSON. Amounts are exact integer minor units with
+positive outflows. Pass the returned `data.next` unchanged to `--before` with
+the same filters until it is null. A single date includes the whole UTC day.
+Plain `history list` and `history show ENTRY_OR_BATCH` keep their journal
+format. Filters or `--events` return record-level events with annotations.
+Tag history comes from the portable tag document. Subscription decisions come
+from the enabled plugin. The current category badge can change without
+erasing either the tags or the recorded editor. Older journals and plugin
+records retain their existing information and checksums.

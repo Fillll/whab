@@ -51,6 +51,11 @@ def test_legacy_empty_original_survives_native_worker_history_reopen_and_portabl
         before = native.export_budget('personal')
         journal = deepcopy(before['history'])
         assert before['transactions'][0]['original'] == {}
+        audit = native.history_search('personal', {'view':'transaction', 'transaction':'fictional-transaction'}, [])
+        assert audit['transaction']['original']['source'] == 'ynab'
+        assert audit['events'][-1]['actor'] == {
+            'type':'importer', 'name':'ynab', 'interface':'import', 'identitySource':'system'}
+        assert audit['events'][0]['actor']['name'] == 'Codex'
         evidence = native.commit_evidence()
         assert native.budget_history('personal',limit=1)['total'] == 2
         target = native.budget_history('personal')['entries'][0]['id']

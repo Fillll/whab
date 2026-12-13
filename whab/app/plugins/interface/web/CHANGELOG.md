@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.85.0 — 2026-12-13
+
+PR: [#249](https://github.com/Fillll/whab/pull/249)
+
+- Inspect a transaction beside the register, open an agent session across the budget and bookmark filtered Settings history. Keep guarded snapshots and undo accessible.
+
 ## 1.84.0 — 2026-12-13
 
 PR: [#248](https://github.com/Fillll/whab/pull/248)

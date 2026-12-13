@@ -7,6 +7,7 @@ lazy import httpx
 
 from whab.plugins import validate_category_agent
 
+from .audit_commands import GUIDE, add_read, parameters
 from .transaction_commands import checked
 
 
@@ -17,11 +18,15 @@ def add_history_parser(commands):
         formatter_class=argparse.RawDescriptionHelpFormatter)
     actions = history.add_subparsers(dest='history_action', required=True)
     listing = actions.add_parser('list', help='List recent changes, actors, batches and snapshots')
-    listing.add_argument('--limit', type=int, default=50, help='Page size 1–100 (default: 50)')
-    listing.add_argument('--before', help='Exact data.next cursor returned by the preceding page; omit for newest entries')
+    history.epilog += '\n\n' + GUIDE
+    add_read(listing, 'events')
+    add_read(actions.add_parser('sessions', help='List distinct agent sessions with change counts'), 'sessions')
+    add_read(actions.add_parser('session', help='Inspect one agent session across this budget'), 'session')
     for action in ('show', 'export'):
         parser = actions.add_parser(action, help='Inspect an entry/batch' if action == 'show' else 'Print the financial snapshot at an entry, or baseline')
         parser.add_argument('history_target', metavar='TARGET', help='Entry/batch ID from list; baseline is also accepted by export. Export prints JSON data.snapshot, not a .whab file')
+        if action == 'show':
+            add_read(parser, 'show')
     for action in ('undo', 'redo', 'restore'):
         parser = actions.add_parser(action, help='Preview changes; commit only with the reviewed fingerprint',
             epilog=f'whab "My budget" history {action} TARGET\nReview data.changes, then repeat with --apply data.fingerprint. Later conflicts refuse the complete action; no automatic retry.\nAn uncertain apply returns retry identifiers: keep the SAME target, --apply, --revision, --request-id and --agent (if used). Re-read before deciding whether to retry. Revision is an opaque concurrency guard, not a history version.', formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -42,6 +47,8 @@ def execute_history(connection, identifier, prefix, args, exchange, error):
     def query(operation, parameters):
         return checked(exchange(connection, 'POST', prefix + '/queries', ledger_errors=True, json={
             'operation': operation, 'workspace': 'personal', 'parameters': parameters}), identifier, error)
+    if getattr(args, 'audit_view', None) and (audit := parameters(args)):
+        return query('history', audit)
     action = args.history_action
     if action == 'list':
         return query('history', {'limit': args.limit, **({'before': args.before} if args.before else {})})

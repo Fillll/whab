@@ -12,6 +12,12 @@ from .identifiers import catalog_identifiers, cli_id, host_id
 
 
 class CommandParser(argparse.ArgumentParser):
+    def add_argument(self, *args, **options):
+        if "--agent" in args and options.get("dest") != "query_agent":
+            from .audit_commands import add_attribution
+            add_attribution(self)
+        return super().add_argument(*args, **options)
+
     def __init__(self, *args, **kwargs):
         kwargs.setdefault('color', sys.stdout.isatty())
         super().__init__(*args, **kwargs)
@@ -28,6 +34,8 @@ AGENT_WORKFLOW = """Agent workflow (examples use fictional names/IDs):
   whab "My budget" category rename "House / Rent" --name "Main Residence"
   whab "My budget" trnx note TRANSACTION_ID --append "Bicycle for Alex"
   whab "My budget" history list
+  whab "My budget" trnx history TRANSACTION_ID
+  whab "My budget" history sessions --agent Codex
 
 Read transactions and categories before deciding; leave ambiguous payees uncategorized.
 Use an explicit --agent LABEL for agent category edits. --batch groups history;
