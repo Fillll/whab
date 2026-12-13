@@ -52,6 +52,7 @@ lazy from .record_edits import add_note_parser, execute_note, note_table
 lazy from .review_commands import review_audit_table
 lazy from .runtime_commands import execute_runtime, runtime_table
 lazy from .settings_commands import add_settings_parser, execute_settings
+lazy from .tag_commands import add_tags, execute_tags
 lazy from .transaction_changes import add_change_parsers, execute_changes
 lazy from .transaction_commands import add_category_parsers, execute_category
 lazy from .transaction_reads import (
@@ -101,7 +102,7 @@ def parser(options, argv=()):
         return root
     root_help = len(argv) == 1 and argv[0] in {"-h", "--help"}
     requested = argv[2] if len(argv) > 2 and argv[0] == "BUDGET" else None
-    if requested not in {"account", "category", "plan", "settings", "plugin", "bank", "history", "import", "insights", "transactions", "trnx"}:
+    if requested not in {"account", "category", "plan", "settings", "plugin", "bank", "history", "import", "insights", "tags", "transactions", "trnx"}:
         requested = None
     discovery = requested in {"bank", "import", "plugin"} or bool(argv) and argv[0] == "plugin"
     action = argv[3] if requested in {"transactions", "trnx"} and len(argv) > 3 else None
@@ -137,7 +138,7 @@ def parser(options, argv=()):
     add_runtime_parser(groups)
     scoped = groups.add_parser("BUDGET", help=_ROOT_HELP["BUDGET"],
         epilog=VOID_HELP + "\n\n" + TRANSFER_HELP, formatter_class=argparse.RawDescriptionHelpFormatter,
-        usage="whab BUDGET {account,category,plan,settings,plugin,bank,history,import,insights,transactions,trnx} ...")
+        usage="whab BUDGET {account,category,plan,settings,plugin,bank,history,import,insights,tags,transactions,trnx} ...")
     scoped.add_argument("target", help=argparse.SUPPRESS)
     commands = scoped.add_subparsers(dest="command", required=True)
     if requested in (None, "plugin"):
@@ -169,6 +170,8 @@ def parser(options, argv=()):
             operation.add_argument("--currency", required=True, help="Confirm the export currency explicitly (USD for YNAB)")
             if stage == "commit":
                 operation.add_argument("--fingerprint", required=True, help="Exact SHA-256 fingerprint returned by the reviewed preview")
+    if requested in (None, "tags"):
+        add_tags(commands)
     if requested in (None, "insights"):
         add_insights(commands)
     if requested in (None, "transactions", "trnx"):
@@ -328,6 +331,8 @@ def execute(args, home, environment, ca):
                 json={"name": args.name, "path": create_path(args.name, args.path)})
         identifier = resolve_budget(connection, args.target)
         prefix = "/budgets/" + quote(identifier, safe="") + PREFIX
+        if args.command == "tags":
+            return execute_tags(connection, identifier, prefix, args, exchange, CommandError)
         if args.command == "settings":
             return execute_settings(connection, identifier, prefix, args, exchange, CommandError)
         if args.command == "plan":

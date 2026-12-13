@@ -85,3 +85,7 @@ Successful scheduled certification can publish a new declared app version as a s
 ## License
 
 WHAB's code, SDK, bundled plugins, example, documentation and assets use the [MIT License](LICENSE). Commercial use, proprietary plugins and forks are permitted with the required notices. Third-party dependencies, services and institution logos retain their own licenses or terms.
+
+## Transaction tags
+
+[Edit and filter transaction tags](../docs/usage.md#transaction-tags) from the register, Insights or [CLI](plugins/interface/cli/README.md#transaction-tags). Existing budgets need no conversion. An empty catalog starts with the reserved Subscription label. Only explicit changes write custom membership. Keep the whole budget, including its plugin state, together when moving or backing it up.

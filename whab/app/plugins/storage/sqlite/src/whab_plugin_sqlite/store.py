@@ -739,13 +739,18 @@ class Store(Authority):
     def transaction_register_page(
         self, workspace: str, start_date: str | None, end_date: str | None,
         currency: str, account_ids: tuple[str, ...] | None, search: str,
-        review: str, page: int, page_size: int,
+        review: str, page: int, page_size: int, tag_selection=None,
     ) -> dict:
         from .register import transaction_register_page
 
         return transaction_register_page(
-            self, workspace, start_date, end_date, currency, account_ids, search, review, page, page_size,
+            self, workspace, start_date, end_date, currency, account_ids, search, review, page, page_size, tag_selection,
         )
+
+    def transaction_tag_rows(self, workspace, ids, peers):
+        from .register import transaction_tag_rows
+
+        return transaction_tag_rows(self, workspace, ids, peers)
 
     def receipt_transaction_exists(self, workspace: str, transaction_id: str) -> bool:
         from .receipts import transaction_exists

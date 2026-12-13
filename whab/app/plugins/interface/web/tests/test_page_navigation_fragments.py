@@ -74,6 +74,12 @@ def fragment(client, path, **headers):
     assert not [tag for tag, _ in markup.tags if tag in {"html", "head", "body", "main", "aside", "script"}]
     assert not [attrs for _, attrs in markup.tags if attrs.get("class") in {"sidebar", "topbar", "app-shell"}]
     register_dialogs = {"data-transaction-receipt-dialog", "data-transfer-panel"}
+    if "/transactions/" in path:
+        register_dialogs.update({"data-tag-picker", "data-tag-editor"})
+        for marker in ("data-tag-picker", "data-tag-editor"):
+            assert sum(tag == "dialog" and marker in attrs for tag, attrs in markup.tags) == 1
+    elif "/insights/" in path and "insight_report=" in path:
+        register_dialogs.add("data-tag-picker")
     assert not [attrs for tag, attrs in markup.tags if tag == "dialog" and not register_dialogs.intersection(attrs)]
     assert 'id="whab-context"' not in response.text and "<!DOCTYPE" not in response.text
     for name in ("settings-dialog", "transaction-dialog", "category-dialog", "account-dialog", "account-classification-dialog", "account-currency-choices"):

@@ -5211,7 +5211,7 @@ main:has(.budget-planner) > .demo-ribbon,
 /* Category suggestions stay visibly provisional until manual review. */
 .transaction-category-editor { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .transaction-category-editor > select { flex: 1 1 0; min-width: 0; width: 0; }
-.category-agent-badge { display: block; flex: 0 1 auto; max-width: 48%; min-width: 48px; padding: 4px 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; font-weight: 650; line-height: 1.4; color: var(--yellow-ink); background: var(--accent); border: 1px solid var(--line); border-radius: 3px; }
+.category-agent-badge { flex: 0 1 auto; max-width: 44%; min-width: 36px; padding: 2px 5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 10px; font-weight: 550; line-height: 1.4; color: var(--muted); background: var(--current); border: 1px solid var(--line); border-radius: 4px; }
 .ml-suggestion { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; height: 26px; padding: 0 4px; white-space: nowrap; font-size: 10px; font-weight: 650; color: var(--yellow-ink); background: var(--accent); border-radius: 3px; }
 .ml-suggestion svg { flex: 0 0 auto; }
 .ml-suggestion button { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 22px; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; font-size: 14px; line-height: 1; }
@@ -5846,3 +5846,62 @@ html[data-amounts='hidden'] :is(.calendar-bars, .calendar-mini-day) i { visibili
   .calendar-days, .calendar-week { gap: 2px; }
   .calendar-register :is(th, td) { padding-inline: 3px; font-size: .82rem; }
 }
+
+/* Tag names describe a transaction. The muted category badge describes its editor. */
+.transactions-table .transaction-tags-cell { width: 150px; }
+.transactions-table:not([data-column-widths]):has(th.transaction-tags-cell:not([hidden])) .transaction-category-cell { width: clamp(192px, 15vw, 240px); }
+.transactions-table:not([data-column-widths]):has(th.transaction-tags-cell:not([hidden])) .transaction-memo-cell { width: clamp(132px, 11vw, 200px); }
+.transactions-table .transaction-tags-cell[hidden], .tag-dialog [hidden], .tag-cell [hidden] { display: none; }
+.tag-cell {
+  display: flex; align-items: center; gap: 4px; width: 100%; height: 26px;
+  padding: 0; border: 0; color: var(--muted); background: transparent; cursor: pointer;
+}
+.tag-add { padding: 0 6px; color: var(--quiet); font-size: 16px; opacity: 0; }
+.tag-cell:is(:hover, :focus-visible) .tag-add, .grid-current .tag-add { opacity: 1; }
+@media (hover: none) { .tag-add { opacity: 1; } }
+.tag-pill, .tag-more {
+  min-width: 0; padding: 2px 7px; border-radius: 999px;
+  font-size: 11px; font-weight: 600; line-height: 16px; color: var(--ink);
+  background: var(--table-heading); overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.tag-pill {
+  border: 1px solid color-mix(in srgb, var(--tag-color) 40%, var(--line));
+  background: color-mix(in srgb, var(--tag-color) 17%, var(--surface));
+}
+.tag-pill::before {
+  content: ""; display: inline-block; width: 7px; height: 7px;
+  background: var(--tag-color); margin-right: 5px; border-radius: 50%;
+}
+.tag-more { flex: none; color: var(--muted); }
+.tag-filter-toggle b { border-radius: 4px; background: var(--accent); color: var(--accent-ink); padding: 2px 4px; }
+.insight-tag-filter { margin: 12px 0; }
+dialog.tag-dialog {
+  width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 32px);
+  padding: 20px; color: var(--ink); background: var(--surface); overflow: auto;
+}
+dialog.tag-dialog[open] { display: grid; gap: 14px; }
+.tag-dialog .modal-heading, .tag-dialog h2, .tag-dialog p { margin: 0; }
+.tag-dialog input[type=search] { width: 100%; }
+.tag-dialog footer, .tag-tools, .tag-choice, .tag-modes, .tag-check {
+  display: flex; align-items: center; gap: 10px;
+}
+.tag-dialog footer, .tag-choice { justify-content: space-between; }
+.tag-dialog footer { border-top: 1px solid var(--line); padding-top: 14px; }
+.tag-dialog footer span, .tag-hint { font-size: 12px; color: var(--muted); line-height: 1.45; }
+.tag-options { max-height: min(36dvh, 325px); overflow: auto; overscroll-behavior: contain; }
+.tag-choice { min-height: 42px; padding: 4px; }
+.tag-choice + .tag-choice { border-top: 1px solid var(--line); }
+.tag-choice .tag-pill { font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
+.tag-modes { flex: none; gap: 4px; }
+.tag-modes button {
+  border: 1px solid var(--line); border-radius: 5px; background: var(--field); color: var(--ink);
+  padding: 6px 8px; font: inherit; font-size: 12px; cursor: pointer;
+}
+.tag-modes button:hover { background: var(--row-hover); }
+.tag-modes button[aria-pressed=true] { background: var(--selection); color: var(--selection-ink); border-color: transparent; }
+.tag-modes button[data-mode=exclude_tag][aria-pressed=true] { background: var(--action-fill); color: var(--action-ink); }
+.tag-dialog [data-tag-create] { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: end; }
+.tag-dialog [data-tag-create] label { min-width: 0; display: grid; gap: 5px; }
+.tag-dialog [data-tag-create] input[type=color] { width: 38px; height: 38px; padding: 3px; }
+.tag-dialog [data-tag-create] input[type=text] { width: 100%; min-width: 0; }
+.tag-check { font-size: 13px; cursor: pointer; }

@@ -1883,3 +1883,9 @@ The local host exposes an active plugin’s SDK insights, actions and settings-o
 ### Transaction calendar reports
 
 A report may provide `reporting.insights` version 5 and return one `Insight(calendar=TransactionCalendar(currency, month, days), ...)`. Each `CalendarDay(inflow, outflow, transactions)` contains nonnegative gross minor-unit amounts and an ordered tuple of transaction IDs from that day. Supply one record for every calendar day, including empty dates. The host validates dates, currency and membership against the selected snapshot. Web can request earlier months for gallery previews and resolves transaction details only for the selected month.
+
+## Transaction tags and subscription labels
+
+The local budget authority owns custom tag definitions, membership and actor history. Version 1 `transaction-tags-personal.json` and `transaction-tags-demo.json` live in the retained shared preferences namespace per budget. Missing files mean empty custom membership. The files are separate from the ledger and must travel with budget plugin state. Accepted pending-to-posted ID replacements carry custom membership forward. Older storage backends can use the public transaction projection. SQLite can filter before pagination. No existing transaction needs rewriting on startup.
+
+The optional Subscriptions adapter resolves live membership and writes its own labels. Its history is stored with those labels. Disabling that plugin leaves labels in its retained state. Re-enable it to see them. Custom tags still work without it. A combined edit validates all targets, serializes changes under the budget lock and restores the previous custom file on an adapter write error. Back up both files together. There is no cross-file crash transaction. The local tag API does not add a remote mutation method.

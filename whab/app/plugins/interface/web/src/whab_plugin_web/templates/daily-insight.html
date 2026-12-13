@@ -5,7 +5,8 @@
 <form id="pace-month-entry" hidden></form>
 <form data-pace-controls action="{{ request.url.path }}" method="get"{% if opts.accounts is defined %} data-monthly-filter-max-fields="{{ opts.max_fields }}"{% endif %}>
   <div class="pace-controls">
-  <input type="hidden" name="insight_report" value="{{ selection.report }}">
+  {% for key, values in tag_query|default({})|items %}{% for value in values %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}{% endfor %}
+    <input type="hidden" name="insight_report" value="{{ selection.report }}">
   <label>Focus month <input type="month" name="pace_focus" min="1900-01" max="{{ opts.latest }}" value="{{ opts.focus }}" required></label>
   <label>Compare with
     <select name="pace_mode">

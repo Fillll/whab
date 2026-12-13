@@ -5,7 +5,7 @@ import hashlib
 import json
 import math
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from whab.plugins import StoreError
 
@@ -85,6 +85,10 @@ def valid_decision(item):
     )
 
 
+def positive(item):
+    return bool(item and item["decision"]["isSubscription"] and item["decision"]["score"] >= 0.8)
+
+
 class Engine:
     def __init__(self, context):
         self.context = context
@@ -94,7 +98,8 @@ class Engine:
                 json.loads(raw) if raw else {"version": 1, "config": DEFAULTS.copy(), "labels": {}}
             )
             if (
-                set(self.saved) != {"version", "config", "labels"}
+                set(self.saved) - {"tagHistory"} != {"version", "config", "labels"}
+                or type(self.saved.get("tagHistory", [])) is not list
                 or self.saved["version"] != 1
                 or type(self.saved["labels"]) is not dict
                 or len(self.saved["labels"]) > 250000
@@ -125,31 +130,41 @@ class Engine:
 
     def label(self, row, manual=None):
         item = self.saved["labels"].get(row["id"])
-        if (
-            item
-            and item["fingerprint"] == fingerprint(row)
-            and (item["source"] == "manual" or item["policy"] == digest(self.saved["config"]))
-        ):
+        if item and item["source"] == "manual":
             return item
         candidate = (manual or {}).get(pattern(row))
-        return {**candidate, "fingerprint": fingerprint(row)} if candidate else None
+        if candidate:
+            return {**candidate, "fingerprint": fingerprint(row)}
+        if item and item["fingerprint"] == fingerprint(row) and item["policy"] == digest(self.saved["config"]):
+            return item
+        return None
 
     def manual_index(self, rows):
         """Read-only reuse of explicit decisions, including newly imported peers."""
         result = {}
         for row in sorted(rows, key=lambda peer: (peer["date"], peer["id"]), reverse=True):
             item = self.saved["labels"].get(row["id"])
-            if (item and item["source"] == "manual"
+            if (item and item["source"] == "manual" and item["policy"] != "payment-only"
                     and item["fingerprint"] == fingerprint(row) and not excluded(row)):
                 result.setdefault(pattern(row), item)
         return result
 
-    def put(self, row, decision, source):
+    def put(self, row, decision, source, *, actor=None, manual=None):
+        previous = self.label(row, manual)
+        if positive(previous) != positive({"decision": decision}):
+            self.saved.setdefault("tagHistory", []).append({
+                "at": datetime.now(UTC).isoformat(), "tagId": "subscription", "tag": "Subscription",
+                "transactionId": row["id"], "action": "assign" if positive({"decision": decision}) else "remove",
+                "actor": actor or ({"kind": "user", "name": "User"} if source == "manual"
+                                   else {"kind": "automation", "name": source}),
+            })
         self.saved["labels"][row["id"]] = {
             "fingerprint": fingerprint(row),
             "decision": decision,
             "source": source,
-            "policy": digest(self.saved["config"]),
+            # Tag edits name specific payments. The plan editor is the
+            # explicit way to apply a decision to an entire recurring pattern.
+            "policy": "payment-only" if actor else digest(self.saved["config"]),
         }
 
     def override(self, rows, transaction_id, expected, decision):
@@ -163,9 +178,10 @@ class Engine:
                 "Choose a posted expense and a valid subscription label and billing interval."
             )
         # Correct the complete matching payment pattern, including older AI guesses.
+        manual = self.manual_index(rows)
         for peer in rows:
             if pattern(peer) == pattern(row) and not excluded(peer):
-                self.put(peer, decision, "manual")
+                self.put(peer, decision, "manual", manual=manual)
         self.write()
 
     def insight_candidates(self, rows, currency):

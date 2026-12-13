@@ -1832,7 +1832,7 @@
           },
           "filters": {
             "type": "object",
-            "description": "Inclusive since/until/month, merchant OR terms, uncategorized/posted/excludeTransfers booleans and optional sample limit.",
+            "description": "Inclusive since/until/month, merchant OR terms, uncategorized/posted/excludeTransfers booleans and optional sample limit. The host can pass tagSelection with ids (string array) and exclude (boolean) to filter before counting.",
             "additionalProperties": true
           }
         },
@@ -1995,7 +1995,7 @@
           },
           "filters": {
             "type": "object",
-            "description": "Inclusive since/until/month, merchant OR terms, uncategorized/posted/excludeTransfers booleans and optional sample limit.",
+            "description": "Inclusive since/until/month, merchant OR terms, uncategorized/posted/excludeTransfers booleans and optional sample limit. The host can pass tagSelection with ids (string array) and exclude (boolean) to filter before counting.",
             "additionalProperties": true
           }
         },

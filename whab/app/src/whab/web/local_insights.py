@@ -11,6 +11,7 @@ from whab.domain.errors import StoreError
 from whab.domain.validation import validate_date, validate_month
 from whab.plugins.insight_wire import insight_data
 from whab.plugins.ui_render import MAX_UI_QUERY_FIELDS
+from whab.services.transaction_tags import FILTERS, filtered_insights
 from whab.web.daily_insight import daily_insight_snapshot
 from whab.web.insight_options import spending_filter_choices, visual_insight_snapshot
 from whab.web.plugin_snapshot import build_snapshot
@@ -33,7 +34,7 @@ def _check(query, allowed):
     if len(query.multi_items()) > MAX_UI_QUERY_FIELDS:
         raise StoreError("Too many Insights filters. Narrow the selection.")
     for key, value in query.multi_items():
-        if key not in allowed or not value.strip() or (key not in _REPEATABLE and len(query.getlist(key)) != 1):
+        if key not in allowed or not value.strip() or (key not in _REPEATABLE and key not in FILTERS[:2] and len(query.getlist(key)) != 1):
             raise StoreError("Unexpected, empty or repeated Insights option. Check this report's help.")
 
 
@@ -234,6 +235,8 @@ def read_insights(service, registry, preferences, report, query):
         allowed.update(_REPEATABLE - {"reference"}, {"group_by", "all_accounts"})
     elif report not in _BUILTINS and report != "filters":
         raise StoreError("Unknown report. Check insights list.")
+    if report != "filters":
+        allowed.update(FILTERS)
     _check(query, allowed)
     month = query.get("month")
     if "group_by" in allowed and "to" in query:
@@ -252,16 +255,20 @@ def read_insights(service, registry, preferences, report, query):
     currency = query.get("currency") or preferences.currency("personal")
     view = select_currency(service.workspace("personal", month), currency)
     data = {"report": report, **{key: view[key] for key in ("month", "currency", "currencyMinorUnits")}}
+    reader = service
+    if any(key in query for key in FILTERS):
+        selection = service.tags.index("personal").select(query)
+        view, reader = filtered_insights(service, view, selection)
     if report == "filters":
         data.update(spending_filter_choices(build_snapshot("personal", view)))
     elif report == "plugin":
-        data.update(_plugin(service, registry, plugin, query, view))
+        data.update(_plugin(reader, registry, plugin, query, view))
     else:
         data.update(_builtin(report, view))
         if report == "overview":
             snapshot = build_snapshot("personal", view)
             fields = QueryParams(list(_filters(snapshot, query, False, overview=True)))
-            options, chart = spending_overview(snapshot, view, fields, service)
+            options, chart = spending_overview(snapshot, view, fields, reader)
             if "error" in options:
                 raise StoreError(options["error"])
             data.update(breakdown=chart, accounts=options["accounts"])

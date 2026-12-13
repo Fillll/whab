@@ -75,3 +75,7 @@ A label command applies to matching merchant/amount/currency/account/billing-day
 ## Operation documentation
 
 The packaged [operations.json](src/whab_plugin_subscriptions/operations.json) documents this plugin's public operations, input/output schemas, fictional examples, effects, access, scope, errors and retries. Read it offline with `whab-cli describe --plugin subscriptions`, add `--json` for structured metadata, or use operation-specific `--help` for public CLI commands. Local-only settings and SDK callbacks are explicitly labeled and are not made remotely callable by documentation. Delegated ledger operations are described by `whab-cli describe --plugin core`.
+
+## Subscription tag
+
+The register reads classifications from this plugin. No separate membership list is maintained for Subscription. The local adapter restricts edits to eligible posted expenses, saves explicit positive or negative decisions, and can retain an existing cadence. Manual labels stay attached by payment ID. Explicit decisions take precedence over inference. Tag edits target the selected payments. The plan editor applies a correction to matching payments and its existing pattern rules govern reuse. Optional `tagHistory` in the version 1 labels file records actual membership changes going forward. Existing files need no rewrite or invented history. Detailed Insights can narrow charges by tag after plan recency is determined. The gallery always uses all plans.

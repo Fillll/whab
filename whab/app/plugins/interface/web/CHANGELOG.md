@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.84.0 — 2026-12-13
+
+PR: [#248](https://github.com/Fillll/whab/pull/248)
+
+- Create, assign and remove colored tags in a compact, resizable Tags column or on selected rows. Hide the column and filter by included, excluded or missing tags in Transactions and Insights.
+
 ## 1.83.0 — 2026-12-13
 
 PR: [#247](https://github.com/Fillll/whab/pull/247)

@@ -86,6 +86,27 @@ def test_real_console_search_and_separate_category_edit_preserve_history(tmp_pat
         assert after["history"]["entries"][:len(before["history"]["entries"])] == before["history"]["entries"]
         table = cli("--environment", "sandbox", budget, "trnx", "list", *filters, "--format", "table")
         assert all(identifier in table for identifier in matched) and "3 matched, 3 shown (complete)" in table
+        # Exercise the packaged tag commands and real optimized register with no Web UI.
+        key = run(budget, "tags", "create", "Business", "--color", "#355e82")["tag"]["id"]
+        run(budget, "tags", "create", "Tax")
+        ids = identifiers["boundary"], identifiers["upper"]
+        preview = run(budget, "tags", "assign", *ids, "--tag", "Business", "--tag", "Tax", "--dry-run")
+        assert len(preview["data"]) == 4
+        assert run(budget, "trnx", "list", "--tag", key)["data"] == []
+        run(budget, "tags", "assign", *ids, "--tag", key, "--tag", "Tax", "--agent", "Codex",
+            "--expected-revision", preview["revision"])
+        assert run(budget, "tags", "rename", "Business", "Work")["tag"]["id"] == key
+        run(budget, "tags", "remove", ids[0], "--tag", "Tax")
+        subset = run(budget, "trnx", "list", "--tag", "Work", "--exclude-tag", "Tax")
+        assert subset["total"] == 1 and subset["data"][0]["categoryAgent"] == "Fictional agent"
+        assert subset["data"][0]["tags"][0]["name"] == "Work"
+        assert run(budget, "trnx", "list", "--untagged")["total"] == 5
+        assert run(budget, "insights", "overview", "--month", "2026-08", "--tag", "Work")["data"]["breakdown"]["totals"][-1] == 3200
+        assert len(run(other, "tags", "list")["data"]) == 1
+        assert len(run(budget, "tags", "delete", key, "--dry-run")["data"]) == 2
+        run(budget, "tags", "delete", key)
+        history = run(budget, "tags", "history", ids[0])["data"]
+        assert len(history) == 4 and history[-1]["actor"]["name"] == "Codex"
     endpoint = home / "run/sandbox/host.json"
     deadline = monotonic() + 15
     while endpoint.exists() and monotonic() < deadline:

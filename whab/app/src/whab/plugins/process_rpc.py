@@ -27,9 +27,9 @@ from .wire import WireError
 _REQUEST = ContextVar("whab_plugin_process_request", default=None)
 _KINDS = {
     "call": ({"call"}, set(), set()),
-    "service": ({"query", "command", "external_mutation", "register_feature", "feature_adapter"},
+    "service": ({"query", "command", "external_mutation", "register_feature", "feature_adapter", "tag_rows", "tagged_subscriptions"},
                 {"operation_lock", "budget_id", "revision"}, set()),
-    "feature": ({"query", "command", "snapshot", "budget"}, {"context", "ai"}, {"ai"}),
+    "feature": ({"query", "command", "snapshot", "budget", "transaction_tags"}, {"context", "ai"}, {"ai"}),
     "jobs": ({"require_idle", "status", "start", "stop", "close"}, {"engine_factory"}, set()),
     "labels": ({"configure", "classify", "write", "report", "override", "label", "put"}, {"saved", "context"}, set()),
     "engine": ({"index", "select", "delete", "rename", "train", "save", "predict", "preview", "close"}, {"defaults"}, set()),

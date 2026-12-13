@@ -32,6 +32,23 @@ from whab.web.schemas import (
 def create_router(store):
     router = APIRouter()
 
+    class TagsBody(BaseModel):
+        model_config = ConfigDict(extra="forbid", strict=True)
+        workspace: Workspace
+        action: Literal["list", "history", "create", "rename", "delete", "assign", "remove"]
+        tags: list[str] = Field(default_factory=list)
+        transactionIds: list[str] = Field(default_factory=list)
+        name: str | None = None
+        color: str | None = None
+        agent: str | None = None
+        cadence: Literal["monthly", "weekly", "quarterly", "annual", "unknown"] | None = None
+        expectedRevision: str | None = None
+        dryRun: bool = False
+
+    @router.post("/api/transaction-tags")
+    def transaction_tags(body: TagsBody):
+        return store.tags.execute(body.workspace, body)
+
     class CategorySelectionBody(BaseModel):
         model_config = ConfigDict(extra='forbid', strict=True)
         workspace: Workspace

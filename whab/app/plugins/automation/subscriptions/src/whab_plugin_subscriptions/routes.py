@@ -21,6 +21,7 @@ class Request(BaseModel):
     currency: str = Field(pattern=r"^[A-Z]{3}$")
     month: str = Field(pattern=r"^(19|20|21)\d{2}-(0[1-9]|1[0-2])$|^2200-(0[1-9]|1[0-2])$")
     preview: bool = False
+    tags: dict[Literal["tag", "exclude_tag", "untagged"], list[str]] = Field(default_factory=dict)
     filters: dict[Literal["category", "payee", "account", "cadence"], list[str]] = Field(default_factory=dict)
     config: dict = Field(default_factory=dict)
     transactionId: str = Field(default="", max_length=200)
@@ -62,7 +63,7 @@ def router(context):
         if body.action in {"configure", "classify", "start", "stop"} and jobs is None:
             raise StoreError("Enable AI subscription classification for model-based scans, or label payments manually.")
         if body.action == "insight":
-            if body.preview and body.filters:
+            if body.preview and (body.filters or body.tags):
                 raise StoreError("Preview uses all plans. Open the report to filter.")
             with context.service.operation_lock:
                 engine = Engine(feature.budget(body.workspace))
@@ -75,6 +76,12 @@ def router(context):
                     rows, accounts, categories = (), (), ()
                 revision = context.service.revision
             report = engine.report(rows, accounts, categories, body.month, body.currency, insight=True)
+            if body.tags:
+                plans = report["subscriptions"]
+                ids = [charge["id"] for plan in plans for charge in plan["charges"]]
+                matched = set(context.service.tagged_subscriptions(body.workspace, body.tags, ids))
+                for plan in plans:
+                    plan["charges"] = [charge for charge in plan["charges"] if charge["id"] in matched]
             return {"budgetId": context.budget_id, "revision": revision,
                     "data": project(report, body.month, body.currency, body.filters, preview=body.preview)}
         if body.action == "job":

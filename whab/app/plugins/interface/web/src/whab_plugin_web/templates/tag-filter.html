@@ -1,0 +1,26 @@
+{% set tag_count = request.query_params.getlist('tag')|length + request.query_params.getlist('exclude_tag')|length + (1 if request.query_params.get('untagged') else 0) %}
+<button type="button" class="button secondary tag-filter-toggle" data-tag-filter aria-haspopup="dialog" aria-label="Filter by tags{% if tag_count %}, {{ tag_count }} selected{% endif %}">
+  <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 3h8l8 8-7 7-9-9z" stroke-linejoin="round"/><circle cx="6" cy="7" r="1"/></svg>Tags{% if tag_count %}<b>{{ tag_count }}</b>{% endif %}
+</button>
+<dialog class="modal tag-dialog" data-tag-picker aria-label="Filter by tags">
+  <header class="modal-heading">
+    <h2>Filter by tags</h2>
+    <button class="icon-button" type="button" data-tag-close aria-label="Cancel">{{ icon('close', 18) }}</button>
+  </header>
+  <input type="search" placeholder="Search tags" aria-label="Search tags" autofocus>
+  <div class="tag-tools">
+    <button class="text-link" type="button" data-tag-set="tag">Select all</button>
+    <button class="text-link" type="button" data-tag-set="exclude_tag">Exclude all</button>
+    <button class="text-link" type="button" data-tag-set="">Select none</button>
+  </div>
+  <div class="tag-options" data-tag-options></div>
+  <label class="tag-check"><input type="checkbox" data-untagged>Transactions without tags</label>
+  <p class="tag-hint">Include any selected tag. Exclusions take priority. Clear all choices to see every transaction.</p>
+  {% if page == 'transactions' %}
+  <label class="tag-check"><input type="checkbox" data-tag-column>Show Tags column</label>
+  {% endif %}
+  <footer>
+    <button type="button" class="text-link" data-tag-reset>Clear filters</button>
+    <button type="button" class="button primary" data-tag-apply>Apply filters</button>
+  </footer>
+</dialog>

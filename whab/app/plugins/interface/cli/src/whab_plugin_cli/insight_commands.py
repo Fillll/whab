@@ -35,7 +35,7 @@ Daily arrays start on day 1 and stop at the last observed day. A calendar day
 shows signed cash flow (outgoing negative), unlike positive spending totals.
 If a report is missing, verify plugin status. Correct filters or retry a changed
 revision. Only enabled plugins can run. Detailed output can contain private data."""
-_FIELDS = ("plugin", "all_accounts", "month", "currency", "from", "to", "group_by", "contributors", "compare",
+_FIELDS = ("tag", "exclude_tag", "untagged", "plugin", "all_accounts", "month", "currency", "from", "to", "group_by", "contributors", "compare",
            "reference", "day", "account", "group", "category", "exclude_account", "exclude_group", "exclude_category")
 
 
@@ -58,8 +58,13 @@ data.choices. Repeated choices combine within a filter. Read data.byCategory,
 data.byPayee and data.months. Active plans with unknown frequency count toward
 actual charges only. The default report includes no payment records.
 Use insights subscriptions plans or payments to drill down. Review payments
-before using insights subscriptions set-label. No model or bank sync runs."""
+before using insights subscriptions set-label. No model or bank sync runs.
+Tag filters need Subscriptions 1.6+ and apply to the report only.
+Example: whab Practice insights subscriptions --tag Work"""
             add_subscription_views(command)
+        if report not in {"summary", "filters"}:
+            from .tag_commands import filter_options
+            filter_options(command)
         if report == "plugin":
             command.add_argument("plugin", help="Enabled ID from insights list. Only use options supported by its report.")
         if report in {"monthly-spending", "spending-pace", "plugin"}:
@@ -99,7 +104,11 @@ spending and null for a month without any positive balances."""
 def read_report(connection, identifier, prefix, args, exchange, error):
     params = {key: value for key in _FIELDS if (value := getattr(args, key, None)) is not None}
     report = args.report
+    tags = {key: value if isinstance(value, list) else [value] for key, value in params.items()
+            if key in {"tag", "exclude_tag", "untagged"}}
     if report == "subscriptions" and args.subscription_view:
+        if tags:
+            raise error("Use tag filters with the subscriptions report, outside subscription management.")
         return manage_subscriptions(connection, identifier, prefix, args, exchange, error)
     if report in _BUNDLED:
         params["plugin"] = report
@@ -111,7 +120,7 @@ def read_report(connection, identifier, prefix, args, exchange, error):
         result = exchange(connection, "POST", prefix.removesuffix("/local/v1") + "/plugin-settings/subscriptions",
                           headers={"Authorization": ""}, plugin_errors=True,
                           json={"action": "insight", "workspace": "personal", "month": params["month"],
-                                "currency": params["currency"], "filters": filters})
+                                "currency": params["currency"], "filters": filters, **({"tags": tags} if tags else {})})
     else:
         result = exchange(connection, "GET", f"{prefix}/insights/{report}", params=params, ledger_errors=True)
     data = result.get("data")

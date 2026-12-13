@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.101.0 — 2026-12-13
+
+PR: [#248](https://github.com/Fillll/whab/pull/248)
+
+- Store custom transaction tags and actor history per workspace. Keep them separate from category attribution, follow pending bank ID replacements and support tag filters in register and Insights queries.
+
 ## 2.100.0 — 2026-12-13
 
 PR: [#247](https://github.com/Fillll/whab/pull/247)

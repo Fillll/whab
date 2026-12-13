@@ -19,6 +19,7 @@
   {% set max_fields = insight_options.max_fields|default(128) %}
   <form action="{{ request.url.path }}" method="get" class="monthly-insight-filters" data-monthly-insight-filters
     {% if insight_options.account_ids is defined %}data-monthly-filter-max-fields="{{ max_fields }}"{% endif %}>
+    {% for key, values in tag_query|default({})|items %}{% for value in values %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}{% endfor %}
     <input type="hidden" name="insight_report" value="{{ selection.report }}">
     <div class="monthly-insight-dates">
       <label>From <input type="month" name="insight_from" min="1900-01" max="2200-12" required

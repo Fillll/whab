@@ -16,6 +16,7 @@ from whab.plugins import PluginError
 from whab.plugins.on_demand import report_batch
 from whab.plugins.sdk import valid_merchant_logo_key
 from whab.services.ledger import LedgerService
+from whab.services.transaction_tags import FILTERS, filtered_insights
 from whab.web.daily_insight import daily_insight_snapshot
 from whab.web.insight_options import insight_selections, visual_insight_snapshot
 from whab.web.navigation import PAGES, budget_key, page_url
@@ -157,6 +158,11 @@ def create_router(
             if account is not None and account != resolved:
                 raise HTTPException(400, "Account does not match this address")
             account = resolved
+        tag_index = selection = None
+        report = request.query_params.get("insight_report")
+        if service.tags and (page == "transactions" or page == "insights" and report):
+            tag_index = service.tags.index(workspace)
+            selection = tag_index.select(request.query_params)
         selected_ids = None
         transaction_range = None
         if page == "transactions":
@@ -193,6 +199,7 @@ def create_router(
                 search=request.query_params.get("q", ""), review=review,
                 page=requested_page, page_size=page_size,
                 sort=request.query_params.getlist("sort"),
+                **({"tag_selection": selection} if selection else {}),
             )
             if page_size != ui.transaction_page_size:
                 data["transactionPage"]["streamSize"] = page_size
@@ -234,6 +241,13 @@ def create_router(
             ]}
         if page == "transactions" and selected_ids is None:
             selected_ids = [selected_account["id"]] if selected_account else []
+        insight_reader = service
+        if page == "insights" and selection:
+            data, insight_reader = filtered_insights(service, data, selection)
+        if tag_index and page == "transactions":
+            if selection and not ui.transaction_page_size:
+                data["transactions"] = [row for row in data["transactions"] if selection.matches(row)]
+            tag_index.annotate(data["transactions"])
         category_suggestions = service.category_suggestions(workspace, data.get("transactions")) if page == "transactions" else {}
         request_bank_items = {}
         status = public_status(request_bank_items)
@@ -277,6 +291,14 @@ def create_router(
         context["ui_asset_prefix"] = asset_prefix + "/ui/" + ui_generation if ui_generation else asset_prefix
         context["api_prefix"] = api_prefix
         canonical_filters = dict(request.query_params)
+        if tag_index:
+            context.setdefault("client_context", {}).update(
+                transactionTags=list(tag_index.definitions.values()), subscriptionTags=tag_index.enabled,
+                tagSelections={key: request.query_params.getlist(key) for key in FILTERS if key in request.query_params},
+            )
+            for name in FILTERS:
+                if name in request.query_params:
+                    canonical_filters[name] = request.query_params.getlist(name)
         if request.query_params.getlist("sort"):
             canonical_filters["sort"] = request.query_params.getlist("sort")
         if page == "insights":
@@ -388,7 +410,7 @@ def create_router(
         )
 
         if page == "insights":
-            populate_insights(context, request, workspace, data, plugins, service)
+            populate_insights(context, request, workspace, data, plugins, insight_reader)
         context.setdefault("plugin_insights", ())
         try:
             response = templates.TemplateResponse(request=request, name="base.html", context=context)

@@ -680,3 +680,7 @@ whab "Fictional budget" trnx void TX1 TX2 --agent Codex
 whab "Fictional budget" trnx unvoid TX1 TX2 --dry-run --agent Codex
 whab "Fictional budget" trnx unvoid TX1 TX2 --agent Codex
 ```
+
+## Tag selections
+
+The host resolves tags to an optional allow or deny set of transaction IDs. SQLite applies a bound JSON array before page counts, limits and samples. The read-only `transaction_tag_rows` projection validates live IDs and can narrow subscription candidates by workspace, account and amount. The additive `tx_tag_counts` index covers register counts on live rows. Existing ledger tables and stored transactions are unchanged.

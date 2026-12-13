@@ -686,6 +686,434 @@
       ],
       "retry": "Inspect installed, active or saved state before retrying a change. Obtain a new review after expiry. No automatic replay.",
       "availability": "Settings → Appearance → Budget theme. CLI: whab BUDGET settings theme [browser|light|dark]"
+    },
+    {
+     "name": "transactions.tags.list",
+     "kind": "local",
+     "summary": "POST /api/transaction-tags with action list. List the catalog. Use the exact tag name or stable ID in commands.",
+     "input": {"type":"object","description":"CLI argument values for this budget. Use --expected-revision after a dry run where available.","properties":{"workspace":{"enum":["personal","demo"],"description":"Selected workspace."},"action":{"const":"list","description":"Operation selector."}},"required":["workspace","action"],"additionalProperties":false},
+     "output": {
+      "type": "object",
+      "description": "Current budget revision, plugin availability and tag catalog or affected assignments. Preview IDs and timestamps are provisional.",
+      "properties": {
+       "budgetId": {"type":"string","minLength":1,"description":"Resolved budget ID."},
+       "revision": {"type":"string","minLength":1,"description":"Revision observed after this operation."},
+       "action": {"const":"list","description":"Requested operation or membership change."},
+       "dryRun": {"type":"boolean","description":"Preview without persisting changes."},
+       "subscriptionAvailable": {"type":"boolean","description":"Whether the subscription adapter is enabled."},
+       "data": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "description": "Stable ID, display name and CSS color. Built-in Subscription is a live plugin decision.",
+         "properties": {"id":{"type":"string","minLength":1,"description":"Stable tag ID."},"name":{"type":"string","minLength":1,"description":"Display name."},"color":{"type":"string","pattern":"^#[0-9A-Fa-f]{6}$","description":"Hex color with leading hash."},"builtIn":{"type":"boolean","description":"True for a plugin-defined tag."}},
+         "required": ["id","name","color","builtIn"],
+         "additionalProperties": false
+        },
+        "description": "Catalog entries or membership changes."
+       }
+      },
+      "required": ["budgetId","revision","action","dryRun","subscriptionAvailable","data"],
+      "additionalProperties": false
+     },
+     "examples": [{"input":{"workspace":"personal","action":"list"},"output":{"budgetId":"practice","revision":"read-revision","action":"list","dryRun":false,"subscriptionAvailable":true,"data":[{"id":"subscription","name":"Subscription","color":"#7953bd","builtIn":true},{"id":"tag-11111111111111111111111111111111","name":"Work","color":"#3971c3","builtIn":false}]}}],
+     "scope": "Selected budget and personal or demo workspace.",
+     "permissions": "Local WHAB access.",
+     "side_effects": "Read only.",
+     "errors": ["Unknown tag or payment, invalid color or name, unavailable plugin, stale revision or invalid payment."],
+     "retry": "Verify tags list, tags history and trnx list before retrying a write.",
+     "availability": "WHAB 2.101 with Web 1.84. Subscription edits require Subscriptions 1.6."
+    },
+    {
+     "name": "transactions.tags.create",
+     "kind": "local",
+     "summary": "POST /api/transaction-tags with action create. Create a custom tag with a unique case-insensitive name and optional hex color.",
+     "input": {
+      "type": "object",
+      "description": "CLI argument values for this budget. Use --expected-revision after a dry run where available.",
+      "properties": {
+       "name": {"type":"string","minLength":1,"description":"Display name."},
+       "color": {"type":"string","pattern":"^#[0-9A-Fa-f]{6}$","description":"Hex color with leading hash."},
+       "agent": {"type":"string","minLength":1,"description":"Self-declared agent name."},
+       "dryRun": {"type":"boolean","description":"Preview without persisting changes."},
+       "expectedRevision": {"type":"string","minLength":1,"description":"Required current revision if supplied."},
+       "workspace": {"enum":["personal","demo"],"description":"Selected workspace."},
+       "action": {"const":"create","description":"Operation selector."}
+      },
+      "required": ["workspace","action","name"],
+      "additionalProperties": false
+     },
+     "output": {
+      "type": "object",
+      "description": "Current budget revision, plugin availability and tag catalog or affected assignments. Preview IDs and timestamps are provisional.",
+      "properties": {
+       "budgetId": {"type":"string","minLength":1,"description":"Resolved budget ID."},
+       "revision": {"type":"string","minLength":1,"description":"Revision observed after this operation."},
+       "action": {"const":"create","description":"Requested operation or membership change."},
+       "dryRun": {"type":"boolean","description":"Preview without persisting changes."},
+       "subscriptionAvailable": {"type":"boolean","description":"Whether the subscription adapter is enabled."},
+       "data": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "description": "One change with the tag name at that time and a UTC timestamp.",
+         "properties": {
+          "transactionId": {"type":"string","minLength":1,"description":"Stable payment ID."},
+          "tagId": {"type":"string","minLength":1,"description":"Stable tag ID."},
+          "tag": {"type":"string","minLength":1,"description":"Display name at the time of the change."},
+          "action": {"enum":["assign","remove"],"description":"Requested operation or membership change."},
+          "actor": {"type":"object","description":"Self-declared actor, independent of category authorship.","properties":{"name":{"type":"string","minLength":1,"description":"Display name."},"kind":{"enum":["user","agent","automation"],"description":"Actor type."}},"required":["name","kind"],"additionalProperties":false},
+          "at": {"type":"string","minLength":1,"description":"UTC ISO timestamp."}
+         },
+         "required": ["transactionId","tagId","tag","action","actor","at"],
+         "additionalProperties": false
+        },
+        "description": "Catalog entries or membership changes."
+       },
+       "tag": {
+        "type": "object",
+        "description": "Stable ID, display name and CSS color. Built-in Subscription is a live plugin decision.",
+        "properties": {"id":{"type":"string","minLength":1,"description":"Stable tag ID."},"name":{"type":"string","minLength":1,"description":"Display name."},"color":{"type":"string","pattern":"^#[0-9A-Fa-f]{6}$","description":"Hex color with leading hash."},"builtIn":{"type":"boolean","description":"True for a plugin-defined tag."}},
+        "required": ["id","name","color","builtIn"],
+        "additionalProperties": false
+       }
+      },
+      "required": ["budgetId","revision","action","dryRun","subscriptionAvailable","data","tag"],
+      "additionalProperties": false
+     },
+     "examples": [{"input":{"name":"Work","color":"#3971c3","workspace":"personal","action":"create"},"output":{"budgetId":"practice","revision":"read-revision","action":"create","dryRun":false,"subscriptionAvailable":true,"data":[],"tag":{"id":"tag-11111111111111111111111111111111","name":"Work","color":"#3971c3","builtIn":false}}}],
+     "scope": "Selected budget and personal or demo workspace.",
+     "permissions": "Local WHAB access.",
+     "side_effects": "Writes unless --dry-run is supplied. Does not alter category attribution or review.",
+     "errors": ["Unknown tag or payment, invalid color or name, unavailable plugin, stale revision or invalid payment."],
+     "retry": "Verify tags list, tags history and trnx list before retrying a write.",
+     "availability": "WHAB 2.101 with Web 1.84. Subscription edits require Subscriptions 1.6."
+    },
+    {
+     "name": "transactions.tags.rename",
+     "kind": "local",
+     "summary": "POST /api/transaction-tags with action rename. Rename or recolor a custom tag while retaining all links.",
+     "input": {
+      "type": "object",
+      "description": "CLI argument values for this budget. Use --expected-revision after a dry run where available.",
+      "properties": {
+       "tags": {"type":"array","items":{"type":"string","minLength":1},"description":"Transaction tags or selected tag names and IDs."},
+       "name": {"type":"string","minLength":1,"description":"Display name."},
+       "color": {"type":"string","pattern":"^#[0-9A-Fa-f]{6}$","description":"Hex color with leading hash."},
+       "agent": {"type":"string","minLength":1,"description":"Self-declared agent name."},
+       "dryRun": {"type":"boolean","description":"Preview without persisting changes."},
+       "expectedRevision": {"type":"string","minLength":1,"description":"Required current revision if supplied."},
+       "workspace": {"enum":["personal","demo"],"description":"Selected workspace."},
+       "action": {"const":"rename","description":"Operation selector."}
+      },
+      "required": ["workspace","action","tags","name"],
+      "additionalProperties": false
+     },
+     "output": {
+      "type": "object",
+      "description": "Current budget revision, plugin availability and tag catalog or affected assignments. Preview IDs and timestamps are provisional.",
+      "properties": {
+       "budgetId": {"type":"string","minLength":1,"description":"Resolved budget ID."},
+       "revision": {"type":"string","minLength":1,"description":"Revision observed after this operation."},
+       "action": {"const":"rename","description":"Requested operation or membership change."},
+       "dryRun": {"type":"boolean","description":"Preview without persisting changes."},
+       "subscriptionAvailable": {"type":"boolean","description":"Whether the subscription adapter is enabled."},
+       "data": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "description": "One change with the tag name at that time and a UTC timestamp.",
+         "properties": {
+          "transactionId": {"type":"string","minLength":1,"description":"Stable payment ID."},
+          "tagId": {"type":"string","minLength":1,"description":"Stable tag ID."},
+          "tag": {"type":"string","minLength":1,"description":"Display name at the time of the change."},
+          "action": {"enum":["assign","remove"],"description":"Requested operation or membership change."},
+          "actor": {"type":"object","description":"Self-declared actor, independent of category authorship.","properties":{"name":{"type":"string","minLength":1,"description":"Display name."},"kind":{"enum":["user","agent","automation"],"description":"Actor type."}},"required":["name","kind"],"additionalProperties":false},
+          "at": {"type":"string","minLength":1,"description":"UTC ISO timestamp."}
+         },
+         "required": ["transactionId","tagId","tag","action","actor","at"],
+         "additionalProperties": false
+        },
+        "description": "Catalog entries or membership changes."
+       },
+       "tag": {
+        "type": "object",
+        "description": "Stable ID, display name and CSS color. Built-in Subscription is a live plugin decision.",
+        "properties": {"id":{"type":"string","minLength":1,"description":"Stable tag ID."},"name":{"type":"string","minLength":1,"description":"Display name."},"color":{"type":"string","pattern":"^#[0-9A-Fa-f]{6}$","description":"Hex color with leading hash."},"builtIn":{"type":"boolean","description":"True for a plugin-defined tag."}},
+        "required": ["id","name","color","builtIn"],
+        "additionalProperties": false
+       }
+      },
+      "required": ["budgetId","revision","action","dryRun","subscriptionAvailable","data","tag"],
+      "additionalProperties": false
+     },
+     "examples": [{"input":{"tags":["Tax"],"name":"Work","color":"#3971c3","workspace":"personal","action":"rename"},"output":{"budgetId":"practice","revision":"read-revision","action":"rename","dryRun":false,"subscriptionAvailable":true,"data":[],"tag":{"id":"tag-11111111111111111111111111111111","name":"Work","color":"#3971c3","builtIn":false}}}],
+     "scope": "Selected budget and personal or demo workspace.",
+     "permissions": "Local WHAB access.",
+     "side_effects": "Writes unless --dry-run is supplied. Does not alter category attribution or review.",
+     "errors": ["Unknown tag or payment, invalid color or name, unavailable plugin, stale revision or invalid payment."],
+     "retry": "Verify tags list, tags history and trnx list before retrying a write.",
+     "availability": "WHAB 2.101 with Web 1.84. Subscription edits require Subscriptions 1.6."
+    },
+    {
+     "name": "transactions.tags.delete",
+     "kind": "local",
+     "summary": "POST /api/transaction-tags with action delete. Preview or permanently remove a custom tag and all of its assignments.",
+     "input": {
+      "type": "object",
+      "description": "CLI argument values for this budget. Use --expected-revision after a dry run where available.",
+      "properties": {
+       "tags": {"type":"array","items":{"type":"string","minLength":1},"description":"Transaction tags or selected tag names and IDs."},
+       "agent": {"type":"string","minLength":1,"description":"Self-declared agent name."},
+       "dryRun": {"type":"boolean","description":"Preview without persisting changes."},
+       "expectedRevision": {"type":"string","minLength":1,"description":"Required current revision if supplied."},
+       "workspace": {"enum":["personal","demo"],"description":"Selected workspace."},
+       "action": {"const":"delete","description":"Operation selector."}
+      },
+      "required": ["workspace","action","tags"],
+      "additionalProperties": false
+     },
+     "output": {
+      "type": "object",
+      "description": "Current budget revision, plugin availability and tag catalog or affected assignments. Preview IDs and timestamps are provisional.",
+      "properties": {
+       "budgetId": {"type":"string","minLength":1,"description":"Resolved budget ID."},
+       "revision": {"type":"string","minLength":1,"description":"Revision observed after this operation."},
+       "action": {"const":"delete","description":"Requested operation or membership change."},
+       "dryRun": {"type":"boolean","description":"Preview without persisting changes."},
+       "subscriptionAvailable": {"type":"boolean","description":"Whether the subscription adapter is enabled."},
+       "data": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "description": "One change with the tag name at that time and a UTC timestamp.",
+         "properties": {
+          "transactionId": {"type":"string","minLength":1,"description":"Stable payment ID."},
+          "tagId": {"type":"string","minLength":1,"description":"Stable tag ID."},
+          "tag": {"type":"string","minLength":1,"description":"Display name at the time of the change."},
+          "action": {"enum":["assign","remove"],"description":"Requested operation or membership change."},
+          "actor": {"type":"object","description":"Self-declared actor, independent of category authorship.","properties":{"name":{"type":"string","minLength":1,"description":"Display name."},"kind":{"enum":["user","agent","automation"],"description":"Actor type."}},"required":["name","kind"],"additionalProperties":false},
+          "at": {"type":"string","minLength":1,"description":"UTC ISO timestamp."}
+         },
+         "required": ["transactionId","tagId","tag","action","actor","at"],
+         "additionalProperties": false
+        },
+        "description": "Catalog entries or membership changes."
+       },
+       "tag": {
+        "type": "object",
+        "description": "Stable ID, display name and CSS color. Built-in Subscription is a live plugin decision.",
+        "properties": {"id":{"type":"string","minLength":1,"description":"Stable tag ID."},"name":{"type":"string","minLength":1,"description":"Display name."},"color":{"type":"string","pattern":"^#[0-9A-Fa-f]{6}$","description":"Hex color with leading hash."},"builtIn":{"type":"boolean","description":"True for a plugin-defined tag."}},
+        "required": ["id","name","color","builtIn"],
+        "additionalProperties": false
+       }
+      },
+      "required": ["budgetId","revision","action","dryRun","subscriptionAvailable","data","tag"],
+      "additionalProperties": false
+     },
+     "examples": [
+      {
+       "input": {"tags":["Work"],"dryRun":true,"workspace":"personal","action":"delete"},
+       "output": {
+        "budgetId": "practice",
+        "revision": "read-revision",
+        "action": "delete",
+        "dryRun": true,
+        "subscriptionAvailable": true,
+        "data": [{"transactionId":"payment","tagId":"tag-11111111111111111111111111111111","tag":"Work","action":"remove","actor":{"kind":"agent","name":"Codex"},"at":"2026-12-13T16:00:00+00:00"}],
+        "tag": {"id":"tag-11111111111111111111111111111111","name":"Work","color":"#3971c3","builtIn":false}
+       }
+      }
+     ],
+     "scope": "Selected budget and personal or demo workspace.",
+     "permissions": "Local WHAB access.",
+     "side_effects": "Writes unless --dry-run is supplied. Does not alter category attribution or review.",
+     "errors": ["Unknown tag or payment, invalid color or name, unavailable plugin, stale revision or invalid payment."],
+     "retry": "Verify tags list, tags history and trnx list before retrying a write.",
+     "availability": "WHAB 2.101 with Web 1.84. Subscription edits require Subscriptions 1.6."
+    },
+    {
+     "name": "transactions.tags.assign",
+     "kind": "local",
+     "summary": "POST /api/transaction-tags with action assign. Add one or more tags. Repeat --tag and supply multiple transaction IDs for bulk edits. Subscription uses the manual plugin, with optional --cadence monthly and no AI.",
+     "input": {
+      "type": "object",
+      "description": "CLI argument values for this budget. Use --expected-revision after a dry run where available.",
+      "properties": {
+       "transactionIds": {"type":"array","items":{"type":"string","minLength":1},"description":"Explicit transaction IDs."},
+       "tags": {"type":"array","items":{"type":"string","minLength":1},"description":"Transaction tags or selected tag names and IDs."},
+       "agent": {"type":"string","minLength":1,"description":"Self-declared agent name."},
+       "dryRun": {"type":"boolean","description":"Preview without persisting changes."},
+       "expectedRevision": {"type":"string","minLength":1,"description":"Required current revision if supplied."},
+       "cadence": {"enum":["weekly","monthly","quarterly","annual","unknown"],"description":"Subscription billing interval."},
+       "workspace": {"enum":["personal","demo"],"description":"Selected workspace."},
+       "action": {"const":"assign","description":"Operation selector."}
+      },
+      "required": ["workspace","action","transactionIds","tags"],
+      "additionalProperties": false
+     },
+     "output": {
+      "type": "object",
+      "description": "Current budget revision, plugin availability and tag catalog or affected assignments. Preview IDs and timestamps are provisional.",
+      "properties": {
+       "budgetId": {"type":"string","minLength":1,"description":"Resolved budget ID."},
+       "revision": {"type":"string","minLength":1,"description":"Revision observed after this operation."},
+       "action": {"const":"assign","description":"Requested operation or membership change."},
+       "dryRun": {"type":"boolean","description":"Preview without persisting changes."},
+       "subscriptionAvailable": {"type":"boolean","description":"Whether the subscription adapter is enabled."},
+       "data": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "description": "One change with the tag name at that time and a UTC timestamp.",
+         "properties": {
+          "transactionId": {"type":"string","minLength":1,"description":"Stable payment ID."},
+          "tagId": {"type":"string","minLength":1,"description":"Stable tag ID."},
+          "tag": {"type":"string","minLength":1,"description":"Display name at the time of the change."},
+          "action": {"enum":["assign","remove"],"description":"Requested operation or membership change."},
+          "actor": {"type":"object","description":"Self-declared actor, independent of category authorship.","properties":{"name":{"type":"string","minLength":1,"description":"Display name."},"kind":{"enum":["user","agent","automation"],"description":"Actor type."}},"required":["name","kind"],"additionalProperties":false},
+          "at": {"type":"string","minLength":1,"description":"UTC ISO timestamp."}
+         },
+         "required": ["transactionId","tagId","tag","action","actor","at"],
+         "additionalProperties": false
+        },
+        "description": "Catalog entries or membership changes."
+       }
+      },
+      "required": ["budgetId","revision","action","dryRun","subscriptionAvailable","data"],
+      "additionalProperties": false
+     },
+     "examples": [
+      {
+       "input": {"transactionIds":["payment"],"tags":["Work"],"agent":"Codex","dryRun":true,"workspace":"personal","action":"assign"},
+       "output": {"budgetId":"practice","revision":"read-revision","action":"assign","dryRun":true,"subscriptionAvailable":true,"data":[{"transactionId":"payment","tagId":"tag-11111111111111111111111111111111","tag":"Work","action":"assign","actor":{"kind":"agent","name":"Codex"},"at":"2026-12-13T16:00:00+00:00"}]}
+      }
+     ],
+     "scope": "Selected budget and personal or demo workspace.",
+     "permissions": "Local WHAB access.",
+     "side_effects": "Writes unless --dry-run is supplied. Does not alter category attribution or review.",
+     "errors": ["Unknown tag or payment, invalid color or name, unavailable plugin, stale revision or invalid payment."],
+     "retry": "Verify tags list, tags history and trnx list before retrying a write.",
+     "availability": "WHAB 2.101 with Web 1.84. Subscription edits require Subscriptions 1.6."
+    },
+    {
+     "name": "transactions.tags.remove",
+     "kind": "local",
+     "summary": "POST /api/transaction-tags with action remove. Remove specified tags only. Repeat --tag and supply multiple transaction IDs. Removing Subscription records a manual negative label.",
+     "input": {
+      "type": "object",
+      "description": "CLI argument values for this budget. Use --expected-revision after a dry run where available.",
+      "properties": {
+       "transactionIds": {"type":"array","items":{"type":"string","minLength":1},"description":"Explicit transaction IDs."},
+       "tags": {"type":"array","items":{"type":"string","minLength":1},"description":"Transaction tags or selected tag names and IDs."},
+       "agent": {"type":"string","minLength":1,"description":"Self-declared agent name."},
+       "dryRun": {"type":"boolean","description":"Preview without persisting changes."},
+       "expectedRevision": {"type":"string","minLength":1,"description":"Required current revision if supplied."},
+       "workspace": {"enum":["personal","demo"],"description":"Selected workspace."},
+       "action": {"const":"remove","description":"Operation selector."}
+      },
+      "required": ["workspace","action","transactionIds","tags"],
+      "additionalProperties": false
+     },
+     "output": {
+      "type": "object",
+      "description": "Current budget revision, plugin availability and tag catalog or affected assignments. Preview IDs and timestamps are provisional.",
+      "properties": {
+       "budgetId": {"type":"string","minLength":1,"description":"Resolved budget ID."},
+       "revision": {"type":"string","minLength":1,"description":"Revision observed after this operation."},
+       "action": {"const":"remove","description":"Requested operation or membership change."},
+       "dryRun": {"type":"boolean","description":"Preview without persisting changes."},
+       "subscriptionAvailable": {"type":"boolean","description":"Whether the subscription adapter is enabled."},
+       "data": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "description": "One change with the tag name at that time and a UTC timestamp.",
+         "properties": {
+          "transactionId": {"type":"string","minLength":1,"description":"Stable payment ID."},
+          "tagId": {"type":"string","minLength":1,"description":"Stable tag ID."},
+          "tag": {"type":"string","minLength":1,"description":"Display name at the time of the change."},
+          "action": {"enum":["assign","remove"],"description":"Requested operation or membership change."},
+          "actor": {"type":"object","description":"Self-declared actor, independent of category authorship.","properties":{"name":{"type":"string","minLength":1,"description":"Display name."},"kind":{"enum":["user","agent","automation"],"description":"Actor type."}},"required":["name","kind"],"additionalProperties":false},
+          "at": {"type":"string","minLength":1,"description":"UTC ISO timestamp."}
+         },
+         "required": ["transactionId","tagId","tag","action","actor","at"],
+         "additionalProperties": false
+        },
+        "description": "Catalog entries or membership changes."
+       }
+      },
+      "required": ["budgetId","revision","action","dryRun","subscriptionAvailable","data"],
+      "additionalProperties": false
+     },
+     "examples": [
+      {
+       "input": {"transactionIds":["payment"],"tags":["Work"],"agent":"Codex","dryRun":true,"workspace":"personal","action":"remove"},
+       "output": {"budgetId":"practice","revision":"read-revision","action":"remove","dryRun":true,"subscriptionAvailable":true,"data":[{"transactionId":"payment","tagId":"tag-11111111111111111111111111111111","tag":"Work","action":"remove","actor":{"kind":"agent","name":"Codex"},"at":"2026-12-13T16:00:00+00:00"}]}
+      }
+     ],
+     "scope": "Selected budget and personal or demo workspace.",
+     "permissions": "Local WHAB access.",
+     "side_effects": "Writes unless --dry-run is supplied. Does not alter category attribution or review.",
+     "errors": ["Unknown tag or payment, invalid color or name, unavailable plugin, stale revision or invalid payment."],
+     "retry": "Verify tags list, tags history and trnx list before retrying a write.",
+     "availability": "WHAB 2.101 with Web 1.84. Subscription edits require Subscriptions 1.6."
+    },
+    {
+     "name": "transactions.tags.history",
+     "kind": "local",
+     "summary": "POST /api/transaction-tags with action history. Inspect assignment and removal events for these IDs or the whole workspace, newest first.",
+     "input": {
+      "type": "object",
+      "description": "CLI argument values for this budget. Use --expected-revision after a dry run where available.",
+      "properties": {"transactionIds":{"type":"array","items":{"type":"string","minLength":1},"description":"Explicit transaction IDs."},"workspace":{"enum":["personal","demo"],"description":"Selected workspace."},"action":{"const":"history","description":"Operation selector."}},
+      "required": ["workspace","action"],
+      "additionalProperties": false
+     },
+     "output": {
+      "type": "object",
+      "description": "Current budget revision, plugin availability and tag catalog or affected assignments. Preview IDs and timestamps are provisional.",
+      "properties": {
+       "budgetId": {"type":"string","minLength":1,"description":"Resolved budget ID."},
+       "revision": {"type":"string","minLength":1,"description":"Revision observed after this operation."},
+       "action": {"const":"history","description":"Requested operation or membership change."},
+       "dryRun": {"type":"boolean","description":"Preview without persisting changes."},
+       "subscriptionAvailable": {"type":"boolean","description":"Whether the subscription adapter is enabled."},
+       "data": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "description": "One change with the tag name at that time and a UTC timestamp.",
+         "properties": {
+          "transactionId": {"type":"string","minLength":1,"description":"Stable payment ID."},
+          "tagId": {"type":"string","minLength":1,"description":"Stable tag ID."},
+          "tag": {"type":"string","minLength":1,"description":"Display name at the time of the change."},
+          "action": {"enum":["assign","remove"],"description":"Requested operation or membership change."},
+          "actor": {"type":"object","description":"Self-declared actor, independent of category authorship.","properties":{"name":{"type":"string","minLength":1,"description":"Display name."},"kind":{"enum":["user","agent","automation"],"description":"Actor type."}},"required":["name","kind"],"additionalProperties":false},
+          "at": {"type":"string","minLength":1,"description":"UTC ISO timestamp."},
+          "originalTransactionId": {"type":"string","description":"Previous pending ID when replaced by the provider."}
+         },
+         "required": ["transactionId","tagId","tag","action","actor","at"],
+         "additionalProperties": false
+        },
+        "description": "Catalog entries or membership changes."
+       }
+      },
+      "required": ["budgetId","revision","action","dryRun","subscriptionAvailable","data"],
+      "additionalProperties": false
+     },
+     "examples": [
+      {
+       "input": {"transactionIds":["payment"],"workspace":"personal","action":"history"},
+       "output": {"budgetId":"practice","revision":"read-revision","action":"history","dryRun":false,"subscriptionAvailable":true,"data":[{"transactionId":"payment","tagId":"tag-11111111111111111111111111111111","tag":"Work","action":"assign","actor":{"kind":"agent","name":"Codex"},"at":"2026-12-13T16:00:00+00:00"}]}
+      }
+     ],
+     "scope": "Selected budget and personal or demo workspace.",
+     "permissions": "Local WHAB access.",
+     "side_effects": "Read only.",
+     "errors": ["Unknown tag or payment, invalid color or name, unavailable plugin, stale revision or invalid payment."],
+     "retry": "Verify tags list, tags history and trnx list before retrying a write.",
+     "availability": "WHAB 2.101 with Web 1.84. Subscription edits require Subscriptions 1.6."
     }
   ]
 }

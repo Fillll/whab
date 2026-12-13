@@ -176,20 +176,55 @@ def create_router(app, preferences):
             raise HTTPException(400, str(error)) from None
         async with app.state.budget_runtime.request():
             selected = binding()
-            return await run_in_threadpool(selected.search_transactions, selected.context.budget_id, workspace, filters)
+            def search():
+                service = selected.context.service
+                with service.operation_lock:
+                    index = service.tags.index(workspace)
+                    selection = index.select(values)
+                    if selection:
+                        filters["tagSelection"] = selection.wire()
+                    result = selected.search_transactions(selected.context.budget_id, workspace, filters)
+                    index.annotate(result["data"])
+                    if selection:
+                        result["tagFilters"] = {key: values.getlist(key) for key in ("tag", "exclude_tag", "untagged") if key in values}
+                    return result
+            return await run_in_threadpool(search)
 
     @router.get("/queries/{operation}")
-    async def query(operation: str, workspace: Literal["personal", "demo"] = "personal", month: str | None = None):
+    async def query(request: Request, operation: str, workspace: Literal["personal", "demo"] = "personal", month: str | None = None):
         async with app.state.budget_runtime.request():
             selected = binding()
-            return await run_in_threadpool(selected.query, selected.context.budget_id, operation, workspace, month)
+            def read():
+                service = selected.context.service
+                with service.operation_lock:
+                    result = selected.query(selected.context.budget_id, operation, workspace, month)
+                    if operation in {"transactions", "workspace"}:
+                        index = service.tags.index(workspace)
+                        if operation == "transactions":
+                            if selection := index.select(request.query_params):
+                                result["data"] = [row for row in result["data"] if selection.matches(row)]
+                                result["tagFilters"] = {key: request.query_params.getlist(key)
+                                                        for key in ("tag", "exclude_tag", "untagged") if key in request.query_params}
+                            index.annotate(result["data"])
+                        else:
+                            index.annotate(result["data"]["transactions"])
+                    return result
+            return await run_in_threadpool(read)
 
     @router.post("/queries")
     async def feature_query(body: RemoteQuery):
         async with app.state.budget_runtime.request():
             selected = binding()
-            return await run_in_threadpool(selected.query, selected.context.budget_id, body.operation,
-                                          body.workspace, body.month, body.parameters)
+            def read():
+                service = selected.context.service
+                with service.operation_lock:
+                    result = selected.query(selected.context.budget_id, body.operation,
+                                            body.workspace, body.month, body.parameters)
+                    if body.operation in {"transactions", "workspace"}:
+                        rows = result["data"] if body.operation == "transactions" else result["data"]["transactions"]
+                        service.tags.index(body.workspace).annotate(rows)
+                    return result
+            return await run_in_threadpool(read)
 
     @router.post("/commands")
     async def command(body: RemoteCommand):

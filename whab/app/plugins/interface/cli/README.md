@@ -1916,3 +1916,35 @@ including `Group / Child` or `Uncategorized`. Use `--exclude-account`,
 per filter. Choices within a filter are combined and filters intersect.
 Omitted filters include all eligible activity. Narrow the range on size errors.
 Correct unknown or ambiguous labels using IDs, then rerun the read.
+
+## Transaction tags
+
+These local commands use the selected budget and its personal workspace. Use the exact case-insensitive name or a stable ID returned by `tags list`. Quote hex colors. An omitted color defaults to blue on creation or retains the current color on rename. Names must be unique and contain 1–100 printable characters. Subscription is reserved.
+
+```sh
+whab Practice tags --help
+whab Practice tags list
+whab Practice tags create Business --color '#386ec7'
+whab Practice tags create Tax
+whab Practice tags rename Business Work --color '#6055b7'
+whab Practice tags assign tx1 tx2 --tag Work --tag Tax --agent Codex --dry-run
+whab Practice tags assign tx1 tx2 --tag Work --tag Tax --agent Codex --expected-revision REV
+whab Practice tags remove tx1 tx2 --tag Tax --dry-run
+whab Practice tags assign tx3 --tag Subscription --cadence monthly --agent Codex
+whab Practice tags history tx1 tx2
+whab Practice tags delete Tax --dry-run
+whab Practice trnx list --tag Work --tag Tax --exclude-tag Subscription
+whab Practice trnx list --untagged
+whab Practice insights overview --tag Work
+whab Practice insights subscriptions --exclude-tag Tax
+whab api describe --offline --plugin cli --operation tags.assign --json
+whab api describe --offline --plugin cli --operation transactions.list --json
+```
+
+Replace the example IDs and REV with the reviewed transaction IDs and preview revision. Omit `--dry-run` to commit. Each write accepts `--agent`, `--dry-run` and `--expected-revision`. Refresh and preview again after a revision conflict. On interruption, inspect the rows and history before retrying. Delete removes the definition and every assignment. Removing one assignment leaves the definition and other memberships intact.
+
+`tags list` returns `data` with `id`, `name`, `color` and `builtIn` per tag. The same objects appear in each transaction's `tags` array. `tags history` lists UTC events newest first, with the transaction ID, tag ID and name at the time, action and actor. An agent name is self-declared. Omit it for User. This is separate from `categoryAgent`. Reads and dry runs leave the budget unchanged.
+
+Repeat `--tag` for any match and `--exclude-tag` to omit matches. Exclusions win. `--untagged` works alone or alongside includes. These filters combine with dates and merchant filters, and work on category, payee, overview, monthly spending, spending pace, calendar and subscription reports. Use `data.breakdown` for the filtered overview. Subscription management and whole-budget summaries have separate scopes. With Subscriptions enabled, posted expenses can be marked weekly, monthly, quarterly, annual or unknown without AI. Omit cadence to keep the current value. A negative correction prevents an automated positive match.
+
+Each subcommand has `--help`. Substitute `tags.list`, `tags.create`, `tags.rename`, `tags.delete`, `tags.remove` or `tags.history` for `tags.assign` above for its input and output schemas, side effects, errors and examples. No connection or credentials are needed for offline discovery.

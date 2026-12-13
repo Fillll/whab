@@ -39,7 +39,7 @@ def test_agent_badge_is_next_to_category_survives_review_and_clears_on_manual_ed
         re.S,
     )[0]
     cell = re.search(r'<td class="transaction-category-cell">(.*?)</td>', row, re.S)[1]
-    assert "data-category-agent" in cell and "Agent · Codex &lt;b&gt;Agent&lt;/b&gt;" in cell
+    assert "data-category-agent" in cell and "Codex &lt;b&gt;Agent&lt;/b&gt;" in cell
     assert 'aria-label="Categorized by agent Codex &lt;b&gt;Agent&lt;/b&gt;"' in cell
     assert "<b>Agent</b>" not in cell
     assert (
