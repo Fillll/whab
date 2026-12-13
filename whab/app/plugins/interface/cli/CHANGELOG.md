@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.31.0 — 2026-12-12
+
+PR: [#244](https://github.com/Fillll/whab/pull/244)
+
+- Run `whab BUDGET insights subscriptions` to read monthly estimates, actual charges, category and payee totals, filter choices and 12 months of history. Discover the active report with `insights list` and its schema with offline help.
+
 ## 2.30.0 — 2026-12-12
 
 PR: [#243](https://github.com/Fillll/whab/pull/243)

@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.81.0 — 2026-12-12
+
+PR: [#244](https://github.com/Fillll/whab/pull/244)
+
+- Open Subscriptions in Insights to compare full-month cost with actual charges. Explore a year of payments, compare categories and payees, and filter by account, category, payee or billing frequency.
+
 ## 1.80.0 — 2026-12-12
 
 PR: [#243](https://github.com/Fillll/whab/pull/243)
