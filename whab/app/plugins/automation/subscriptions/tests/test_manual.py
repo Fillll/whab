@@ -249,6 +249,9 @@ def test_tag_edits_are_scoped_to_selected_payments(app, store):
     peer = payment(store, accountId=rows[0]["accountId"], date="2026-09-15")
     actor = {"kind": "agent", "name": "Codex"}
     feature.transaction_tags("personal", ids=[identifier], adding=True, actor=actor, save=True)
+    history = feature.transaction_tags("personal", history=True)
+    assert feature.transaction_tags("personal", ids=[identifier], adding=True, actor=actor, save=True) == []
+    assert feature.transaction_tags("personal", history=True) == history
     assert feature.transaction_tags("personal") == [identifier]
     feature.command("personal", "set_label", {
         "transactionId": identifier, "fingerprint": fingerprint(rows[0]),

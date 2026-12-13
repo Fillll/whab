@@ -115,6 +115,17 @@ def test_imported_corrections_survive_refresh_and_portable_roundtrip(imported_st
         restored.restore_budget_files("personal", files)
         assert restored.transactions("personal") == store.transactions("personal")
         assert restored.export_budget()["transactions"][-1]["original"] == original
+        report = restored.history_search("personal", {"view":"transaction", "transaction":"posted"}, [])
+        assert report["transaction"]["original"]["amount"] == 125
+        assert report["transaction"]["providerValues"]["amount"] == 160
+        assert report["transaction"]["current"]["amount"] == 150
+        assert report["transaction"]["relatedIds"] == ["pending"]
+        assert any(row["actor"]["type"] == "provider" and
+                   any(part["field"] == "providerValues" and part["after"]["amount"] == 160
+                       for part in row["changes"]) for row in report["events"])
+        for name in ("account","date","payee","amount","memo"):
+            assert any(part["field"] == name and part["before"] is not None
+                       for row in report["events"] for part in row["changes"])
     finally:
         restored.close()
 

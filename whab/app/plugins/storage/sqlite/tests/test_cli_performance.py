@@ -667,3 +667,22 @@ def test_compact_base_keeps_append_capacity_and_reads_legacy_padded_images(ledge
         assert restored.execute_operation(command).receipt == receipt
     finally:
         restored.close()
+
+
+def test_history_index_survives_stale_incremental_capacity(ledger):
+    from whab.domain.history import validate_history
+
+    store, _ = ledger
+    tx = store.transactions("personal")[0]["id"]
+    before = store.history_search("personal", {"view":"transaction", "transaction":tx}, [])
+    hints = store._history_blob_positions
+    row, end, size, key = hints["personal"]
+    hints["personal"] = row, end, size + 8192, key
+    store.edit_transaction("personal", tx, note="Fallback")
+    after = store.history_search("personal", {"view":"transaction", "transaction":tx}, [])
+    assert after["total"] == before["total"] + 1
+    assert after["transaction"]["current"]["note"] == "Fallback"
+    assert after["events"][1:] == before["events"]
+    assert validate_history(store.export_budget()["history"])
+    length = store.db.execute("SELECT length(record) FROM budget_history WHERE workspace='personal'").fetchone()[0]
+    assert hints["personal"][2] == length
