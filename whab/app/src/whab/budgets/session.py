@@ -727,6 +727,7 @@ class TrackedStorage:
         self.lock = session.lock if session else RLock()
         self.on_mutation = None
         self.after_ingestion = None
+        self.after_bank_commit = None
         self.after_commit = None
         self.storage_plugin_id = None
 
@@ -766,9 +767,13 @@ class TrackedStorage:
                     return result
                 if self.on_mutation:
                     self.on_mutation()
+                effective_name = args[0].name if name == "execute_operation" else name
+                if effective_name == "apply_sync" and self.after_bank_commit:
+                    changes = (json.loads(args[0].payload)["changes"] if name == "execute_operation"
+                               else args[1] if len(args) > 1 else kwargs["changes"])
+                    self.after_bank_commit(changes)
                 if self.session:
                     self.session.checkpoint()
-                effective_name = args[0].name if name == "execute_operation" else name
                 if effective_name in {"apply_sync", "import_workspace"} and self.after_ingestion:
                     self.after_ingestion()
                 if self.after_commit:

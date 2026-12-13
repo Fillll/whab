@@ -5,6 +5,7 @@ import {initPeriodPicker} from './period-picker.js';
 import {initTransactionGrid, parseRegisterAmount} from './transaction-grid.js';
 import {initTransactionMemos} from './transaction-memos.js';
 import {initTransactionStream} from './transaction-stream.js';
+import {initTagEditor} from './transaction-tags.js';
 import {initTransactionColumns} from './transaction-columns.js';
 import {bindLogos} from './logo-images.js';
 import {initTransferMatches} from './transfer-matches.js';
@@ -519,7 +520,12 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
     for (const row of rows) row.querySelector('[data-select-transaction]').checked = false;
     selection();
   });
+  const tagEditor = root.querySelector('[data-tag-editor]') && initTagEditor({
+    root, columns, api, context: getContext(), workspace, notify, flush,
+    refresh: () => {onMutation(); void go(new URL(location.href), false, true);},
+  });
   function bindRow(row) {
+    tagEditor?.observe(row);
     const memo = row.querySelector('[data-transaction-field="note"]');
     memos?.sync(row);
     const category = row.querySelector('[data-transaction-field="categoryId"]');
@@ -958,6 +964,7 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
     stream?.dispose();
     memos?.dispose();
     grid.dispose();
+    tagEditor?.dispose();
     columns.dispose();
     transfers.dispose();
     categoryBatch.dispose();

@@ -73,6 +73,18 @@ class ScopedService:
         with self.scope():
             return self._service.external_mutation(operation)
 
+    def tag_rows(self, workspace, ids, peers=False):
+        with self.scope():
+            if self._owner().plugin_id != "subscriptions":
+                raise StoreError("Only Subscriptions can request payment candidates.")
+            return self._service.tag_rows(workspace, ids, peers)
+
+    def tagged_subscriptions(self, workspace, query, ids):
+        with self.scope():
+            if self._owner().plugin_id != "subscriptions":
+                raise StoreError("Only Subscriptions can filter classified payments.")
+            return self._service.tagged_subscriptions(workspace, query, ids)
+
     def register_feature(self, plugin_id, operations):
         owner = self._owner()
         if owner is None or plugin_id != owner.plugin_id:

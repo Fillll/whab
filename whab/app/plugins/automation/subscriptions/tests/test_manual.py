@@ -179,3 +179,76 @@ def test_opening_classification_excludes_saved_subscription_labels_without_erasi
         feature.command('personal', 'set_label', {'transactionId': identifier, 'fingerprint': fingerprint(rows[0]),
                                                 'isSubscription': True, 'cadence': 'monthly'})
     assert feature.budget('personal').read_file('subscriptions.json') == saved
+
+
+def test_tag_edits_preserve_category_and_report_the_same_payments(app, store):
+    first = payment(store)
+    second = payment(store, merchant="Fictional A")
+    invalid = payment(store, amount=-450)
+    service = app.state.ledger_service
+    with TestClient(app, base_url="https://127.0.0.1:5173") as client:
+        def tags(action, code=200, **fields):
+            result = client.post("/api/transaction-tags", json={"workspace": "personal", "action": action, **fields})
+            assert result.status_code == code, result.text[:250]
+            return result.json()
+
+        assert tags("list")["subscriptionAvailable"]
+        assert not service.tags.index("personal").subscriptions
+        tags("create", name="Work", color="#AABBCC")
+        changes = dict(transactionIds=[first, second], tags=["Subscription", "Work"], agent="Codex", cadence="monthly")
+        preview = tags("assign", dryRun=True, **changes)
+        assert len(preview["data"]) == 4 and tags("history")["data"] == []
+        assert len(tags("assign", expectedRevision=preview["revision"], **changes)["data"]) == 4
+        assert service.tags.index("personal").subscriptions == {first, second}
+        assert all(event["actor"]["name"] == "Codex" for event in tags("history")["data"])
+        entry = {"workspace": "personal", "month": "2026-10", "currency": "USD", "action": "status"}
+        result = client.post("/api/plugin-settings/subscriptions", json=entry).json()
+        row = next(row for row in result["transactions"] if row["id"] == first)
+        assert row["status"] == "subscription" and row["cadence"] == "monthly"
+
+        def report(**filters):
+            return client.post("/api/plugin-settings/subscriptions",
+                json={**entry, "action": "insight", "tags": filters}).json()["data"]["actualMonth"]
+
+        assert report(tag=["Work"]) == 2400
+        assert report(untagged=["1"]) == 0
+        assert report(exclude_tag=["Subscription"]) == 0
+        tags("remove", transactionIds=[first], tags=["Subscription"])
+        assert report(tag=["Work"]) == 1200
+        engine = service.feature_adapter("subscriptions")
+        assert service.tags.index("personal").subscriptions == {second}
+        assert service.tags.index("personal").subscriptions == {second}
+        assert tags("history", transactionIds=[first])["data"][0]["actor"]["kind"] == "user"
+        tags("assign", 400, transactionIds=[first, invalid], tags=["Subscription"])
+        with pytest.raises(StoreError, match="billing"):
+            engine.transaction_tags("personal", ids=[first], adding=True, cadence="impossible")
+        from unittest.mock import Mock
+        engine.ai = Mock()
+        engine.transaction_tags("personal", ids=[first], adding=True)
+        engine.ai.require_idle.assert_called_once_with("personal")
+        engine.ai = None
+        assert client.post("/api/plugin-settings/subscriptions", json={**entry, "action": "override",
+            "transactionId": first, "fingerprint": row["fingerprint"],
+            "decision": {"isSubscription": True, "cadence": "annual", "score": 1}}).status_code == 200
+        assert service.tags.index("personal").subscriptions == {first, second}
+        tags("remove", transactionIds=[first, second], tags=["subscription", "work"])
+        assert not service.tags.index("personal").subscriptions
+
+
+def test_tag_edits_are_scoped_to_selected_payments(app, store):
+    from whab_plugin_subscriptions.api import fingerprint
+
+    identifier = payment(store)
+    feature = app.state.ledger_service.feature_adapter("subscriptions")
+    _, rows = feature.snapshot("personal")
+    peer = payment(store, accountId=rows[0]["accountId"], date="2026-09-15")
+    actor = {"kind": "agent", "name": "Codex"}
+    feature.transaction_tags("personal", ids=[identifier], adding=True, actor=actor, save=True)
+    assert feature.transaction_tags("personal") == [identifier]
+    feature.command("personal", "set_label", {
+        "transactionId": identifier, "fingerprint": fingerprint(rows[0]),
+        "isSubscription": True, "cadence": "monthly"})
+    assert set(feature.transaction_tags("personal")) == {identifier, peer}
+    feature.transaction_tags("personal", ids=[peer], adding=False, actor=actor, save=True)
+    assert feature.transaction_tags("personal") == [identifier]
+    assert feature.transaction_tags("personal", history=True)[-1]["action"] == "remove"

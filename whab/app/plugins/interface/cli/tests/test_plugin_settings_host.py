@@ -111,6 +111,9 @@ def test_subscription_review_via_insights(active_cli):
     assert result["data"]["saved"] and cli(*decision) == result
     assert cli(*decision[:-1], "stale-classification", ok=False)["error"]
     assert cli(*base, "--payee", "Train", *decision[2:], ok=False)["error"]
+    assert cli("trnx", "list", "--tag", "Subscription")["data"][0]["id"] == row["id"]
+    assert cli(*base, *month, "--tag", "Subscription")["data"]["actualMonth"] == 1234
+    assert cli(*base, *month, "--exclude-tag", "Subscription")["data"]["actualMonth"] == 0
     plans = read("subscriptions", "plans", *month, "--cadence", "monthly", "--account", "Travel wallet")
     assert len(plans["plans"]) == 1 and plans["plans"][0]["monthly"] == 1234
     assert "charges" not in plans["plans"][0]
@@ -119,3 +122,9 @@ def test_subscription_review_via_insights(active_cli):
                "--request-id", "correct-one")["data"]["saved"]
     assert read("subscriptions", *month)["estimatedMonthly"] == 0
     assert cli("insights", "summary", *month)["data"] == summary["data"]
+    assert not cli("trnx", "list", "--tag", "Subscription")["data"]
+    cli("tags", "assign", row["id"], "--tag", "Subscription", "--agent", "Codex", "--cadence", "monthly")
+    assert read("subscriptions", *month)["estimatedMonthly"] == 1234
+    cli("tags", "remove", row["id"], "--tag", "Subscription")
+    assert read("subscriptions", *month)["actualMonth"] == 0
+    assert cli("tags", "history", row["id"])["data"][1]["actor"]["name"] == "Codex"

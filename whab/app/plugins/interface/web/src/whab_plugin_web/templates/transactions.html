@@ -83,6 +83,7 @@
   </div>
     {% if month_links.next %}<a class="icon-button" data-transaction-month href="{{ month_links.next }}" aria-label="Next transaction month" title="Next month">{{ icon('chevron-right', 16) }}</a>{% else %}<button class="icon-button" disabled aria-label="Next transaction month">{{ icon('chevron-right', 16) }}</button>{% endif %}
   </div>
+  {% include 'tag-filter.html' %}
   <button class="filter-button transaction-review-filter" id="review-filter" type="button" data-review-state="{{ review_state }}" aria-label="Review status: {{ review_labels[review_state] }}. Click for {{ next_review_labels[review_state] }}."><span class="transaction-review-letter" data-review-letter aria-hidden="true">R</span><span data-review-label>{{ review_labels[review_state] }}</span></button>
 </div>
 <span id="transaction-count" class="transaction-count" role="status">{{ '{:,}'.format(register.count) }}{% if register.count != register.total %} of {{ '{:,}'.format(register.total) }}{% endif %} {{ 'transaction' if register.count == register.total == 1 else 'transactions' }}</span>
@@ -95,6 +96,7 @@
   <button class="button primary" type="button" data-add-transaction {% if selected_account and selected_account.closed|default(false) %}disabled title="Reopen this archived account before adding transactions" {% elif not active_transaction_accounts %}disabled title="{{ 'Add or reopen an account in Accounts first' if transaction_accounts else 'Add an account in Accounts first' }}" {% endif %}>{{ icon('plus', 16) }}Add transaction</button>
 </div>
 </div>
+{% include 'tag-editor.html' %}
 <dialog class="modal transfer-workspace" data-transfer-panel aria-labelledby="transfer-matches-title">
   <header class="modal-heading">
     <h2 id="transfer-matches-title" tabindex="-1">Transfers</h2>
@@ -111,6 +113,7 @@
 <div class="transaction-selection-bar" data-transaction-selection-bar hidden>
   <span class="transaction-selection-count" data-transaction-selection-count></span>
   <span class="transaction-selection-help">Category changes on a selected row apply to the selection (up to 100) in one save.</span>
+  <button class="button secondary" type="button" data-tag-bulk aria-haspopup="dialog">Edit tags</button>
   <button class="button secondary" type="button" data-transfer-selected aria-haspopup="dialog" hidden>Match transfer</button>
   <button class="button secondary" type="button" data-bulk-reviewed="true">Mark reviewed</button>
   <button class="button secondary" type="button" data-bulk-reviewed="false">Mark unreviewed</button>
@@ -131,6 +134,7 @@
       <th class="transaction-receipt-cell" scope="col"><span class="sr-only">Receipt</span><span title="Receipt">{{ icon('image', 14) }}</span></th>
       <th scope="col" aria-sort="{{ 'ascending' if register.sorts['merchant'].direction == 'asc' else 'descending' if register.sorts['merchant'].direction == 'desc' else 'none' }}">{{ sort_heading('merchant', 'Payee') }}{{ resize_handle('merchant', 'Payee') }}</th>
       <th scope="col" class="transaction-category-cell" aria-sort="{{ 'ascending' if register.sorts['category'].direction == 'asc' else 'descending' if register.sorts['category'].direction == 'desc' else 'none' }}">{{ sort_heading('category', 'Category') }}{{ resize_handle('category', 'Category') }}</th>
+      <th class="transaction-tags-cell" scope="col">Tags{{ resize_handle('tags', 'Tags') }}</th>
       <th class="transaction-memo-cell" scope="col" aria-sort="{{ 'ascending' if register.sorts['note'].direction == 'asc' else 'descending' if register.sorts['note'].direction == 'desc' else 'none' }}">{{ sort_heading('note', 'Memo') }}{{ resize_handle('note', 'Memo') }}</th>
       <th scope="col" class="amount-cell" aria-sort="{{ 'ascending' if register.sorts['amount'].direction == 'asc' else 'descending' if register.sorts['amount'].direction == 'desc' else 'none' }}">{{ sort_heading('amount', 'Amount') }}</th>
       <th scope="col" class="transaction-currency-cell" aria-sort="{{ 'ascending' if register.sorts['currency'].direction == 'asc' else 'descending' if register.sorts['currency'].direction == 'desc' else 'none' }}">{{ sort_heading('currency', 'Currency') }}</th>
@@ -144,6 +148,7 @@
         <td class="transaction-receipt-cell"><button class="transaction-grid-action" type="button" data-cancel-transaction aria-label="Cancel new transaction" title="Cancel new transaction">{{ icon('close', 15) }}</button></td>
         <td class="transaction-payee-cell"><input form="transaction-create-form" name="merchant" required maxlength="200" aria-label="Payee for new transaction" placeholder="Payee" autocomplete="off"></td>
         <td class="transaction-category-cell"><select form="transaction-create-form" name="categoryId" data-category-options-lazy aria-label="Category for new transaction"><option value="">Uncategorized</option></select></td>
+        <td class="transaction-tags-cell"></td>
         {{ memo_cell() }}
         <td class="amount-cell"><input data-private-amount form="transaction-create-form" name="amount" required inputmode="decimal" data-minor-units="{{ minor_units }}" aria-label="Amount for new transaction: negative for spending, positive for income" placeholder="-0.00"></td>
         <td class="transaction-currency-cell">{{ currency }}</td><td class="transaction-review-cell"></td>
@@ -173,7 +178,13 @@
         <td class="transaction-category-cell"><div class="transaction-category-editor"><select name="categoryId" data-transaction-field="categoryId"{% if valid_transfer %} title="Choose a Transfer category, or keep the matched pair without a category"{% elif transaction.transferPeerId|default(none) %} disabled title="Audit and repair this invalid transfer pair before changing its category"{% endif %} data-category-options-lazy aria-label="Category for {{ transaction.merchant }}" class="{% if not transaction.categoryId and not valid_transfer %}uncategorized{% endif %}">
           <option value="">{{ 'Transfer (matched)' if valid_transfer else 'Transfer hint · choose category' if transaction.isTransfer or transaction.inferredTransfer else 'Uncategorized' }}</option>
           {% if selected_category %}<option data-category-kind="{{ category_kinds.get(selected_category, 'expense') }}" value="{{ selected_category }}" selected>{{ category_labels.get(selected_category, 'Unknown category') }}</option>{% endif %}
-        </select>{% if transaction.get("categoryAgent") %}<span class="category-agent-badge" data-category-agent title="Categorized by agent: {{ transaction.categoryAgent }}. This is a self-declared label." aria-label="Categorized by agent {{ transaction.categoryAgent }}">Agent · {{ transaction.categoryAgent }}</span>{% endif %}{% if suggestion %}<span class="ml-suggestion" role="group" aria-label="{{ 'LLM' if suggestion.pluginId == 'llm-categorization' else 'ML' }} suggested category{% if suggestion.get('belowCutoff') %} · {{ (suggestion.score * 100)|round|int }}% · Low score{% endif %}" title="Suggested by {{ suggestion.pluginId }} · Model {{ suggestion.modelId }} · {{ suggestion.createdAt }}{% if suggestion.get('belowCutoff') %} · {{ (suggestion.score * 100)|round|int }}% · Low score{% endif %}. Applied only when reviewed.">{% if suggestion.pluginId == 'llm-categorization' %}{{ icon('sparkles', 13) }}<span>LLM</span>{% else %}{{ icon('forest', 13) }}<span>ML</span>{% endif %}{% if suggestion.get('belowCutoff') %}<span aria-hidden="true">{{ (suggestion.score * 100)|round|int }}%</span>{% endif %}<button type="button" data-dismiss-suggestion aria-label="Dismiss category suggestion for {{ transaction.merchant }}" title="Dismiss suggestion">×</button></span>{% endif %}</div></td>
+        </select>{% if transaction.get("categoryAgent") %}<span class="category-agent-badge" data-category-agent title="Categorized by agent: {{ transaction.categoryAgent }}. This is a self-declared label." aria-label="Categorized by agent {{ transaction.categoryAgent }}">{{ transaction.categoryAgent }}</span>{% endif %}{% if suggestion %}<span class="ml-suggestion" role="group" aria-label="{{ 'LLM' if suggestion.pluginId == 'llm-categorization' else 'ML' }} suggested category{% if suggestion.get('belowCutoff') %} · {{ (suggestion.score * 100)|round|int }}% · Low score{% endif %}" title="Suggested by {{ suggestion.pluginId }} · Model {{ suggestion.modelId }} · {{ suggestion.createdAt }}{% if suggestion.get('belowCutoff') %} · {{ (suggestion.score * 100)|round|int }}% · Low score{% endif %}. Applied only when reviewed.">{% if suggestion.pluginId == 'llm-categorization' %}{{ icon('sparkles', 13) }}<span>LLM</span>{% else %}{{ icon('forest', 13) }}<span>ML</span>{% endif %}{% if suggestion.get('belowCutoff') %}<span aria-hidden="true">{{ (suggestion.score * 100)|round|int }}%</span>{% endif %}<button type="button" data-dismiss-suggestion aria-label="Dismiss category suggestion for {{ transaction.merchant }}" title="Dismiss suggestion">×</button></span>{% endif %}</div></td>
+        <td class="transaction-tags-cell">
+          <button type="button" class="tag-cell" data-edit-tags aria-haspopup="dialog" aria-label="Edit tags for {{ transaction.merchant }}{% for tag in transaction.tags|default([]) %}, {{ tag.name }}{% endfor %}">
+            {% for tag in transaction.tags|default([]) %}<span class="tag-pill" style="--tag-color:{{ tag.color }}" data-tag-id="{{ tag.id }}">{{ tag.name }}</span>{% else %}<span class="tag-add" aria-hidden="true">+</span>{% endfor %}
+            <span class="tag-more" hidden></span>
+          </button>
+        </td>
         {{ memo_cell(transaction) }}
         <td class="amount-cell {% if transaction.amount<0 %}inflow{% endif %}">{% if client_context.transactionDetails %}<input data-private-amount data-money-rounded data-transaction-detail="amount"{% if transaction.transferPeerId|default(none) %} disabled title="Unmatch this confirmed transfer before changing financial fields"{% endif %} value="{{ money_input(-transaction.amount) }}" data-minor-units="{{ minor_units }}" required inputmode="decimal" aria-label="Amount for {{ transaction.merchant }}: negative for spending, positive for income">{% else %}<span data-private-amount>{{ money(-transaction.amount) }}</span>{% endif %}</td>
         <td class="transaction-currency-cell">{{ account.currency|default(currency) if account else currency }}</td>

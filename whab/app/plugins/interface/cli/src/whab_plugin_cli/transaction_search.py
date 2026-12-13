@@ -34,6 +34,8 @@ def add_search_parser(commands, catalog):
         description="Read complete transaction matches without changing categories or review status.",
         epilog=guide, formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+    from .tag_commands import filter_options
+    filter_options(listing)
     listing.add_argument("--since", type=calendar_date, help="Inclusive earliest date, YYYY-MM-DD; default: no lower bound")
     listing.add_argument("--until", type=calendar_date, help="Inclusive latest date, YYYY-MM-DD; default: no upper bound")
     listing.add_argument("--month", help="Restrict the public history read to YYYY-MM; combines with date bounds")
@@ -50,11 +52,17 @@ def validate_search(args, error):
 def execute_search(connection, identifier, prefix, args, exchange, error):
     selection = {"workspace": "personal", "merchant": args.merchant,
                  **{name: getattr(args, name) for name in ("since", "until", "month") if getattr(args, name) is not None}}
+    tags = {key: value for key in ("tag", "exclude_tag", "untagged") if (value := getattr(args, key, None))}
+    selection.update(tags)
     selected = optimized_read(connection, identifier, prefix, selection, exchange, error)
     if selected is not None:
+        if tags and "tagFilters" not in selected:
+            raise error("Update the budget host before filtering transactions by tag.")
         return selected
-    params = {"workspace": "personal", **({"month": args.month} if args.month else {})}
+    params = {"workspace": "personal", **tags, **({"month": args.month} if args.month else {})}
     transactions = checked(exchange(connection, "GET", prefix + "/queries/transactions", params=params), identifier, error)
+    if tags and "tagFilters" not in transactions:
+        raise error("Update the budget host before filtering transactions by tag.")
     metadata = {}
     for name in ("accounts", "categories"):
         result = checked(exchange(connection, "GET", prefix + "/queries/" + name, params={"workspace": "personal"}), identifier, error)

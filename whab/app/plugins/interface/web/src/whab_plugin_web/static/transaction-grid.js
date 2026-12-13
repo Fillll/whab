@@ -10,7 +10,7 @@ export function parseRegisterAmount(value, digits, allowZero = false) {
 }
 
 export function gridDestination(rows, cell, key, shift = false) {
-  const columns = row => [...row.cells].filter(candidate => candidate.querySelector('input:not([type="hidden"]),select,textarea,button:not(:disabled)'));
+  const columns = row => [...row.cells].filter(candidate => !candidate.hidden && candidate.querySelector('input:not([type="hidden"]),select,textarea,button:not(:disabled)'));
   const row = cell.parentElement, current = columns(row), index = current.indexOf(cell);
   if (key === 'ArrowUp' || key === 'ArrowDown') {
     const next = rows[rows.indexOf(row) + (key === 'ArrowUp' ? -1 : 1)];
@@ -28,7 +28,7 @@ export function initTransactionGrid(table) {
   let active = null, editing = null, nativeArrows = false;
   const controller = new AbortController();
   const listen = (event, callback) => table.addEventListener(event, callback, {capture: true, signal: controller.signal});
-  const cells = row => [...row.cells].filter(cell => cell.querySelector('input:not([type="hidden"]),select,textarea,button:not(:disabled)'));
+  const cells = row => [...row.cells].filter(cell => !cell.hidden && cell.querySelector('input:not([type="hidden"]),select,textarea,button:not(:disabled)'));
   const rows = () => [...table.tBodies[0].rows].filter(row => !row.hidden);
   const concealed = control => Boolean(control.closest?.('html[data-amounts="hidden"]') && control.closest?.('[data-private-amount], [data-private-content]'));
   const field = cell => {

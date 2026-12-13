@@ -36,6 +36,7 @@ export function apiUrl(path) {
 export function pageUrl(overrides = {}) {
   const url = new URL(location.href);
   const page = overrides.page ?? context.page;
+  if (page !== context.page) for (const key of ['tag', 'exclude_tag', 'untagged']) url.searchParams.delete(key);
   const month = overrides.month ?? context.monthToken;
   const currency = overrides.currency ?? context.currency;
   const current = parsePageRoute(url);

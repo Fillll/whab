@@ -21,6 +21,9 @@ def search_transactions(store, workspace, filters):
         if filters.get('month'):
             conditions.extend(['date>=?', 'date<?'])
             values.extend([filters['month'] + '-01', filters['month'] + '-32'])
+        if filters.get("tagSelection") is not None:
+            from .register import tag_condition
+            conditions.append(tag_condition("id", filters["tagSelection"], values))
         merchants = filters.get('merchant', [])
         candidates = None
         if merchants:

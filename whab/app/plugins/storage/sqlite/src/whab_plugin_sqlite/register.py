@@ -1,11 +1,39 @@
 """Bounded public register snapshots with complete-selection counts."""
 
 
+import json
+
 from whab.domain.transactions import public_transaction
 
 
+def transaction_tag_rows(store, workspace, ids, peers):
+    """Read just the fields required to validate IDs and match recurring payments."""
+    with store._snapshot():
+        store._require_workspace(workspace)
+        condition = "t.id IN (SELECT value FROM json_each(?))"
+        if peers:
+            condition = """(t.account_id,t.amount) IN (
+                SELECT account_id,amount FROM transactions
+                WHERE workspace=? AND deleted=0 AND id IN (SELECT value FROM json_each(?)))"""
+        return [dict(row) for row in store.db.execute(
+            """SELECT t.id,t.date,t.merchant,t.amount,t.account_id AS accountId,a.currency,
+                      t.pending,t.is_transfer AS isTransfer,t.inferred_transfer AS inferredTransfer,
+                      coalesce(c.kind,'expense') AS categoryKind
+               FROM transactions t JOIN accounts a ON a.workspace=t.workspace AND a.id=t.account_id
+               LEFT JOIN categories c ON c.workspace=t.workspace AND c.id=t.category_id
+               WHERE t.workspace=? AND t.deleted=0 AND """ + condition,
+            [workspace, *([workspace] if peers else []), json.dumps(ids)],
+        )]
+
+
+def tag_condition(column, selection, arguments):
+    arguments.append(json.dumps(selection["ids"], separators=(",", ":")))
+    operator = "NOT IN" if selection["exclude"] else "IN"
+    return f"{column} {operator} (SELECT value FROM json_each(?))"
+
+
 def transaction_register_page(
-    store, workspace, start_date, end_date, currency, account_ids, search, review, page, page_size,
+    store, workspace, start_date, end_date, currency, account_ids, search, review, page, page_size, tag_selection=None,
 ):
     """Filter before paging, without materializing another page's financial records."""
     with store._snapshot():
@@ -26,6 +54,8 @@ def transaction_register_page(
 
         matches = []
         match_arguments = []
+        if tag_selection is not None:
+            matches.append(tag_condition("t.id", tag_selection, match_arguments))
         query = search.strip().casefold()
         if query:
             # SQLite lower/LIKE do not preserve Python's Unicode casefold or

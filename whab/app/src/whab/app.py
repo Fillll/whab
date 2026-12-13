@@ -690,6 +690,9 @@ def create_app(store=None, settings=None, plugins=None, bank_services=None, *, b
                     service.budget_id, identifier, lock=store.lock, on_change=notifications.changed)
 
         view_preferences = UIPreferences(view_context, currency_context=lambda **kw: view_context(currency=True, **kw))
+        from whab.services.transaction_tags import TransactionTags
+        service.tags = TransactionTags(service, view_preferences.currency_context, writable=not remote_authority)
+        store.after_bank_commit = service.tags.follow_posted_ids
         app.include_router(view_preferences.router())
         app.include_router(ledger_router(service))
         receipt_service = ReceiptService(store, store.lock)

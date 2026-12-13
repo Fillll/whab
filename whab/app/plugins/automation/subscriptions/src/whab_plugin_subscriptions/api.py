@@ -12,6 +12,7 @@ from .engine import (
     excluded,
     fingerprint,
     pattern,
+    positive,
     valid_decision,
 )
 from .engine import (
@@ -43,6 +44,7 @@ class Subscriptions:
 
     def __init__(self, context):
         self.context, self.ai = context, None
+        self._tag_cache = {}
         context.service.register_feature("subscriptions", FeatureOperations(
             queries=("report",), commands=("set_label",),
             query=self.query, command=self.command, adapter=self,
@@ -71,6 +73,46 @@ class Subscriptions:
                  "categoryKind": categories.get(row.get("categoryId"), {}).get("kind", "expense")}
                 for row in data["transactions"] if not row.get("deleted")]
         return snapshot, rows
+
+    def transaction_tags(self, workspace, *, ids=(), adding=False, actor=None, cadence=None, save=False, history=False):
+        """Local adapter. Resolve labels and edits with the same matching rules as the report."""
+        budget = self.budget(workspace)
+        if not ids and not history:
+            key = self.context.service.revision, budget.read_file("subscriptions.json")
+            cached = self._tag_cache.get(workspace)
+            if cached and key == cached[0]:
+                return cached[1]
+        engine = LabelStore(budget)
+        if history:
+            return engine.saved.get("tagHistory", [])
+        labels = engine.saved["labels"]
+        if not labels and not ids:
+            return []
+        if ids and self.ai is not None:
+            self.ai.require_idle(workspace)
+        # Query a narrow payment projection. No merchant or ledger dump crosses
+        # the adapter boundary and no inference provider is consulted.
+        rows = self.context.service.tag_rows(workspace, list(labels.keys() | set(ids)), True)
+        manual = engine.manual_index(rows)
+        if not ids:
+            active = [row["id"] for row in rows if not excluded(row) and positive(engine.label(row, manual))]
+            self._tag_cache[workspace] = (key, active)
+            return active
+        wanted = set(ids)
+        targets = {row["id"]: row for row in rows if row["id"] in wanted}
+        if len(targets) != len(ids) or any(excluded(row) for row in targets.values()):
+            raise StoreError("Choose posted expenses for Subscription.")
+        start = len(engine.saved.get("tagHistory", []))
+        for row in targets.values():
+            current = engine.label(row, manual)
+            interval = cadence or (current["decision"]["cadence"] if current else "unknown")
+            decision = {"isSubscription": adding, "cadence": interval, "score": 1}
+            if not valid_decision(decision):
+                raise StoreError("Invalid subscription billing interval.")
+            engine.put(row, decision, "manual", actor=actor, manual=manual)
+        if save:
+            engine.write()
+        return engine.saved.get("tagHistory", [])[start:]
 
     def query(self, workspace, action, parameters):
         if set(parameters) != {"month", "currency"}:

@@ -131,3 +131,24 @@ def test_page_keeps_workspace_validation_and_missing_workspace_guard(store):
     store.db.execute("DELETE FROM meta WHERE workspace='personal'")
     with pytest.raises(StoreError, match="Workspace not found"):
         read(store)
+
+
+def test_tag_selection_precedes_count_limit_and_public_search(store, register_accounts):
+    from whab.services.ledger import LedgerService
+    from whab.services.transaction_tags import Selection
+
+    service = LedgerService(store)
+    ids = {"synthetic-0000", "synthetic-0001"}
+    selected = Selection(ids)
+    page = service.transaction_page("personal", None, "USD", tag_selection=selected, page_size=1)
+    assert page["transactionPage"]["count"] == 2
+    assert page["transactionPage"]["pages"] == 2
+    assert service.transaction_page("personal", None, "USD", tag_selection=selected,
+                                    page_size=1, page=2)["transactions"][0]["id"] == "synthetic-0000"
+    untagged = service.transaction_page("personal", None, "USD", tag_selection=Selection(ids, True))
+    assert untagged["transactionPage"]["count"] == page["transactionPage"]["total"] - 2
+    other = service.transaction_page("personal", None, "USD", tag_selection=selected, search="STRASSE")
+    assert other["transactionPage"]["count"] == 1
+    assert service.search_transactions("personal", {"tagSelection": selected.wire()})["total"] == 2
+    assert {row["id"] for row in store.transaction_tag_rows("personal", list(ids), False)} == ids
+    assert len(store.transaction_tag_rows("personal", list(ids), True)) > 2

@@ -1,0 +1,19 @@
+<dialog class="modal tag-dialog" data-tag-editor aria-labelledby="tag-editor-title">
+  <header class="modal-heading">
+    <h2 id="tag-editor-title">Edit tags</h2>
+    <button type="button" class="icon-button" data-tag-close aria-label="Close">{{ icon('close', 18) }}</button>
+  </header>
+  <p class="tag-hint" data-tag-scope></p>
+  <input type="search" placeholder="Search tags" aria-label="Search available tags" autofocus>
+  <div class="tag-options" data-tag-options></div>
+  <p class="tag-hint" data-subscription-help></p>
+  <form data-tag-create>
+    <label>New tag<input type="text" name="name" required maxlength="100" placeholder="e.g. Business"></label>
+    <input name="color" type="color" value="#3971c3" aria-label="Tag color">
+    <button class="button secondary" type="submit">Create &amp; add</button>
+  </form>
+  <footer>
+    <span role="status" data-tag-status></span>
+    <button type="button" class="button primary" data-tag-close>Done</button>
+  </footer>
+</dialog>

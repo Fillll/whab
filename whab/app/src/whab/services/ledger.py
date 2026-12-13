@@ -97,6 +97,7 @@ class LedgerService:
         self._receipts = OrderedDict()
         self._lock = lock if lock is not None else RLock()
         self.categorization = None
+        self.tags = None
         self._features = {}
         self._feature_docs = {}
         self._on_commit = on_commit
@@ -206,9 +207,27 @@ class LedgerService:
         if type(workspace) is not str or workspace not in {"demo", "personal"}:
             raise StoreError("Invalid workspace.")
 
+    def tagged_subscriptions(self, workspace, query, ids):
+        return self.tags.tagged_subscriptions(workspace, query, ids)
+
+    def tag_rows(self, workspace, ids, peers=False):
+        """The local adapter may request public payment fields for matching candidates."""
+        self._workspace(workspace)
+        with self._lock:
+            read = getattr(self._store, "transaction_tag_rows", None)
+            if callable(read):
+                return read(workspace, ids, peers)
+            targets = set(ids)
+            categories = {row["id"]: row.get("kind", "expense") for row in self.categories(workspace)}
+            return [{**row, "categoryKind": categories.get(row.get("categoryId"), "expense")}
+                    for row in self.transactions(workspace)
+                    if not row.get("deleted") and (peers or row["id"] in targets)]
+
     def search_transactions(self, workspace, filters):
         self._workspace(workspace)
         with self._lock:
+            if "tagSelection" in filters and not callable(getattr(self._store, "transaction_tag_rows", None)):
+                return None  # Legacy CLI fallback filters the public transaction query.
             serialized = getattr(self._store, "search_transactions_json", None)
             if callable(serialized):
                 from whab.plugins.storage_transfer import read_storage_json
@@ -1063,28 +1082,28 @@ class LedgerService:
 
     def transaction_page(
         self, workspace, month, currency, account_id=None, *, account_ids=None,
-        start_date=None, end_date=None, search="", review="all", page=1, page_size=100, sort=(),
+        start_date=None, end_date=None, search="", review="all", page=1, page_size=100, sort=(), tag_selection=None,
     ) -> dict:
         """Tag each bounded register read with the same locked ledger revision."""
         with self._lock:
             data = self._transaction_page(
                 workspace, month, currency, account_id, account_ids=account_ids,
                 start_date=start_date, end_date=end_date, search=search, review=review,
-                page=page, page_size=page_size, sort=sort,
+                page=page, page_size=page_size, sort=sort, tag_selection=tag_selection,
             )
             return {**data, "transactionPage": {**data["transactionPage"], "revision": self._revision}}
 
     def insight_spending(self, workspace, start_month, end_month, currency, *,
                          account_ids=(), category_ids=(), group_ids=(), include_contributors=False,
-                         include_off_budget=False):
+                         include_off_budget=False, tag_selection=None):
         """Return aggregates for any selected value in each active filter."""
         rows, _ = self._insight_spending(workspace, start_month, end_month, currency, account_ids=account_ids,
                                          category_ids=category_ids, group_ids=group_ids, include_contributors=include_contributors,
-                                         include_off_budget=include_off_budget)
+                                         include_off_budget=include_off_budget, tag_selection=tag_selection)
         return rows
 
     def insight_daily_spending(self, workspace, months, currency, through_date, *, account_ids=(), category_ids=(),
-                              match_none=False):
+                              match_none=False, tag_selection=None):
         """Read only the requested months under one lock and one shared register limit."""
         from whab.plugins.sdk import MAX_INSIGHT_MONTHS, _insight_month
 
@@ -1107,14 +1126,14 @@ class LedgerService:
             for window in windows:
                 rows, remaining = self._insight_spending(
                     workspace, window[0], window[-1], currency, account_ids=account_ids, category_ids=category_ids,
-                    through_date=through_date, remaining=remaining, match_none=match_none,
+                    through_date=through_date, remaining=remaining, match_none=match_none, tag_selection=tag_selection,
                 )
                 result.update((row.month, row) for row in rows)
         return result
 
     def _insight_spending(self, workspace, start_month, end_month, currency, *, account_ids=(), category_ids=(),
                           group_ids=(), include_contributors=False, through_date=None, remaining=30_000,
-                          match_none=False, include_off_budget=False):
+                          match_none=False, include_off_budget=False, tag_selection=None):
         from whab.domain.accounts import is_on_budget
         from whab.domain.budget import posted_expense_amount
         from whab.domain.categories import category_group_id
@@ -1194,6 +1213,8 @@ class LedgerService:
                 if row["id"] in seen_ids:
                     raise StoreError("Transaction data changed while reading the report. Refresh Insights.")
                 seen_ids.add(row["id"])
+                if tag_selection is not None and not tag_selection.matches(row):
+                    continue
                 if row["accountId"] not in eligible:
                     continue
                 identifier = row["categoryId"]
@@ -1249,7 +1270,7 @@ class LedgerService:
 
     def _transaction_page(
         self, workspace, month, currency, account_id=None, *, account_ids=None,
-        start_date=None, end_date=None, search="", review="all", page=1, page_size=100, sort=(),
+        start_date=None, end_date=None, search="", review="all", page=1, page_size=100, sort=(), tag_selection=None,
     ) -> dict:
         """Read one public register page, preserving legacy storage compatibility."""
         self._workspace(workspace)
@@ -1284,7 +1305,8 @@ class LedgerService:
 
         def matches(row):
             return (
-                (not query or query in f"{row['merchant']} {row['note']}".casefold())
+                (tag_selection is None or tag_selection.matches(row))
+                and (not query or query in f"{row['merchant']} {row['note']}".casefold())
                 and (review != "needs-review" or not row["reviewed"])
                 and (review != "reviewed" or row["reviewed"])
             )
@@ -1300,7 +1322,8 @@ class LedgerService:
             }
 
         read = getattr(self._store, "transaction_register_page", None)
-        if ordering or not callable(read):
+        if ordering or not callable(read) or (
+                tag_selection is not None and not callable(getattr(self._store, "transaction_tag_rows", None))):
             data = self.transaction_register(
                 workspace, month, currency, account_id, account_ids=account_ids,
                 start_date=start_date, end_date=end_date,
@@ -1330,6 +1353,7 @@ class LedgerService:
             end_date = min(last, end_date) if end_date is not None else last
         data = _public(read(
             workspace, start_date, end_date, currency, selected, search, review, page, page_size,
+            **({"tag_selection": tag_selection.wire()} if tag_selection is not None else {}),
         ))
         try:
             accounts = data["accounts"]
@@ -1345,7 +1369,7 @@ class LedgerService:
                 "total", "count", "toReview", "page", "pages", "start", "end",
             )) or counts["count"] > counts["total"] or counts["toReview"] > counts["total"]:
                 raise ValueError
-            if not query and review == "all" and counts["count"] != counts["total"]:
+            if tag_selection is None and not query and review == "all" and counts["count"] != counts["total"]:
                 raise ValueError
             empty_scope = (
                 not available or selected is not None and not available.intersection(selected)

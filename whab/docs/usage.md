@@ -594,3 +594,15 @@ which ordinary transaction search omits. Exact recovery retains the original
 request ID, IDs, revision, fingerprint and attribution; never create a fresh
 intent after an uncertain response. See `trnx void --help`, `trnx unvoid --help`
 and the [public void contract](plugins.md#reversible-transaction-voids).
+
+## Transaction tags
+
+Open **Transactions** and click the Tags cell between Category and Memo. Pick a tag or use **Create & add** with a name and color. For a bulk edit, check the rows first and open the selection's Tags action. Changes save immediately. A partial count shows which tags apply to some of the selection. Use Remove to take a tag off the selected rows. The compact `+N` opens the same editor. Drag the column edge to resize it. The toolbar **Tags** dialog can hide or restore the column without deleting anything.
+
+The small name beside Category credits the agent that chose the category. A manual category change clears that name. Tags describe the transaction itself and survive category, note and review changes. Color is optional and the text is always available in the editor.
+
+In the toolbar or an Insights detail report, open **Tags**. Search, select all, exclude all or select none, then adjust individual choices and apply. Include matches any selected tag. Transactions without tags can be included alongside them or on their own. Exclude wins. Clearing every choice removes the filter. Share the resulting local URL only with people who can access the same budget. It can identify tags. Whole-budget summary fields and the Insights gallery stay independent of report filters.
+
+**Subscription** reflects the Subscriptions plugin's classification for eligible posted expenses. Enable Subscriptions for the budget to edit it. AI is optional. Set a known cadence in Subscriptions or with the CLI. An unknown cadence contributes to posted charges only. A removal records an explicit negative decision. Tag edits apply to the selected transactions. Use the plan editor to correct a recurring payment pattern. Review the plan in Insights → Subscriptions.
+
+See the [CLI guide](../app/plugins/interface/cli/README.md#transaction-tags) for bulk previews, audit history and offline examples.

@@ -2,7 +2,7 @@
 const STORAGE_KEY = 'whab.transaction-column-widths.v1';
 const MIN_WIDTH = 100;
 const MAX_WIDTH = 1000;
-const KEYS = ['account', 'merchant', 'category', 'note'];
+const KEYS = ['account', 'merchant', 'category', 'tags', 'note'];
 const clamp = width => Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, Math.round(width)));
 
 export function initTransactionColumns(table) {
@@ -39,7 +39,8 @@ export function initTransactionColumns(table) {
     if (group) return;
     const measured = headers.map(header => header.getBoundingClientRect().width);
     group = document.createElement('colgroup');
-    for (const width of measured) {
+    for (const [index, width] of measured.entries()) {
+      if (headers[index].hidden) continue;
       const column = document.createElement('col');
       column.style.width = `${width}px`;
       group.append(column);
@@ -50,7 +51,7 @@ export function initTransactionColumns(table) {
   }
   function resize(handle, width) {
     freeze();
-    group.children[headers.indexOf(handle.parentElement)].style.width = `${clamp(width)}px`;
+    group.children[headers.filter(header => !header.hidden).indexOf(handle.parentElement)].style.width = `${clamp(width)}px`;
     table.style.width = `${[...group.children].reduce((total, column) => total + parseFloat(column.style.width), 0)}px`;
     announce();
   }
@@ -61,7 +62,7 @@ export function initTransactionColumns(table) {
     table.style.width = '';
     for (const handle of handles) {
       const width = widths[handle.dataset.resizeColumn];
-      if (width !== undefined) resize(handle, width);
+      if (width !== undefined && !handle.parentElement.hidden) resize(handle, width);
     }
     announce();
   }
@@ -121,5 +122,5 @@ export function initTransactionColumns(table) {
     });
   }
   restoreLayout();
-  return {dispose() {finish(false); for (const remove of listeners) remove();}};
+  return {restoreLayout, dispose() {finish(false); for (const remove of listeners) remove();}};
 }

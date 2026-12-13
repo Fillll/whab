@@ -21,7 +21,7 @@
       {% for day in calendar.days %}
         {% set num = loop.index %}
         {% set iso = month ~ '-' ~ '%02d'|format(num) %}
-        <a class="calendar-day" href="{{ url('insights', month=month, insight_report=selection.report, calendar_day=iso) }}#calendar-day-detail"
+        <a class="calendar-day" href="{{ url('insights', month=month, insight_report=selection.report, calendar_day=iso, **tag_query) }}#calendar-day-detail"
            {% if loop.first %}style="grid-column-start:{{ grid.offset + 1 }}"{% endif %}
            {% if num == detail.number %}aria-current="true"{% endif %}
            aria-label="{{ month_label(month) }}, day {{ num }}, {{ day.transactions|length }} transactions">
@@ -36,10 +36,10 @@
   </section>
   <section class="calendar-detail" id="calendar-day-detail" tabindex="-1" aria-labelledby="calendar-detail-date">
     <header><div class="calendar-day-switch">
-      {% if detail.previous >= '1900-01-01' %}<a class="calendar-step" aria-label="Previous day" href="{{ url('insights', month=detail.previous[:7], insight_report=selection.report, calendar_day=detail.previous) }}#calendar-day-detail">{{ icon('chevron-left', 16) }}</a>{% endif %}
+      {% if detail.previous >= '1900-01-01' %}<a class="calendar-step" aria-label="Previous day" href="{{ url('insights', month=detail.previous[:7], insight_report=selection.report, calendar_day=detail.previous, **tag_query) }}#calendar-day-detail">{{ icon('chevron-left', 16) }}</a>{% endif %}
       <div><h2 id="calendar-detail-date">{{ detail.label }}</h2>
       <span class="subtle-label">{{ detail.rows|length }} transaction{{ '' if detail.rows|length == 1 else 's' }}</span></div>
-      {% if detail.next <= '2200-12-31' %}<a class="calendar-step" aria-label="Next day" href="{{ url('insights', month=detail.next[:7], insight_report=selection.report, calendar_day=detail.next) }}#calendar-day-detail">{{ icon('chevron-right', 16) }}</a>{% endif %}
+      {% if detail.next <= '2200-12-31' %}<a class="calendar-step" aria-label="Next day" href="{{ url('insights', month=detail.next[:7], insight_report=selection.report, calendar_day=detail.next, **tag_query) }}#calendar-day-detail">{{ icon('chevron-right', 16) }}</a>{% endif %}
       </div>
       <a class="text-link" href="{{ url('transactions', period='custom', start_date=detail.date, end_date=detail.date) }}">Open day in Transactions {{ icon('arrow-right', 14) }}</a>
     </header>

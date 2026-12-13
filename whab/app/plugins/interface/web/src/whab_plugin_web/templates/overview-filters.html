@@ -2,7 +2,8 @@
 {% set opts = overview_options %}
 <form class="monthly-insight-filters overview-filters" data-overview-form method="get" action="{{ request.url.path }}"
       data-monthly-filter-max-fields="{{ opts.max_fields }}">
-  <input type="hidden" name="insight_report" value="overview">
+  {% for key, values in tag_query|default({})|items %}{% for value in values %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}{% endfor %}
+    <input type="hidden" name="insight_report" value="overview">
   {{ monthly_multiselect('Spending accounts', 'overview_account', opts.accounts, opts.account_ids,
                          'All accounts', true, opts.account_none, true, opts.account_groups) }}
   {{ monthly_multiselect('Categories', 'overview_category', opts.categories, opts.category_ids,

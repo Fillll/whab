@@ -7,6 +7,7 @@ import {initMonthRange} from './month-range.js';
 import {initBudgetSourceLinks} from './budget-source-links.js';
 import {beginInsights} from './insight-navigation.js';
 import {initAccountNavigation} from './account-navigation.js';
+import {initTagFilters} from './transaction-tags.js';
 import {initTransactionRegister} from './transaction-register.js';
 import {hydrateCurrencyChoices, initAccountSettings, initSettingsCurrencyChoices} from './account-settings.js';
 import {initAccountList} from './account-list.js';
@@ -199,6 +200,7 @@ for (const button of document.querySelectorAll('[data-close-dialog]')) button.ad
   if (!dialog.querySelector('[data-budget-new][data-busy], [data-budget-open][data-busy], [data-budget-switch][data-busy], [data-account-classification][data-busy], [data-budget-history][data-busy]')) dialog.close();
 });
 for (const dialog of document.querySelectorAll('dialog')) {
+  if (dialog.hasAttribute('data-tag-editor') || dialog.hasAttribute('data-tag-picker')) continue;
   if (dialog.hasAttribute('data-transaction-receipt-dialog') || dialog.hasAttribute('data-transfer-panel')) continue;
   dialog.addEventListener('click', event => {
     if (event.target === dialog && !dialog.querySelector('[data-budget-new][data-busy], [data-budget-open][data-busy], [data-budget-switch][data-busy], [data-account-classification][data-busy], [data-budget-history][data-busy]')) dialog.close();
@@ -650,6 +652,7 @@ for (const dialog of document.querySelectorAll('[data-settings-page][data-plugin
 
 const pageControls = new WeakSet();
 function initPageControls(root = document) {
+  initTagFilters(root, getContext(), url => accountNavigation.navigate(url, {focus: '[data-tag-filter]'}));
   initInsightMonths(root);
   initPaceControls(root);
   initMonthlyInsights({root, navigate: (url, focus = '[data-monthly-insight-filters] button[type="submit"]') =>

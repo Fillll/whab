@@ -162,7 +162,7 @@ export function initSubscriptionInsight(root) {
     if (!root.querySelector('[data-subscriptions-mount]')) selected = {};
     return;
   }
-  const {apiPrefix, workspace, currency, month} = getContext();
+  const {apiPrefix, workspace, currency, month, tagSelections} = getContext();
   const key = JSON.stringify([apiPrefix, workspace, currency]);
   if (!report || key !== scope) selected = {};
   scope = key;
@@ -178,6 +178,7 @@ export function initSubscriptionInsight(root) {
     try {
       const {data} = await api('/plugin-settings/subscriptions', {
         workspace, month, currency, action:'insight', preview:Boolean(preview), filters,
+        ...(report && tagSelections && Object.keys(tagSelections).length ? {tags:tagSelections} : {}),
       });
       if (!target.isConnected || serial !== request) return;
       if (data?.month !== month || data.currency !== currency || data.report !== 'subscriptions') throw new Error();

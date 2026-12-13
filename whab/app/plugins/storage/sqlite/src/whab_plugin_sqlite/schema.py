@@ -67,6 +67,9 @@ def initialize_schema(db: sqlite3.Connection, selected_month: str) -> None:
                     db.execute("ROLLBACK TO migrate_column")
                     db.execute("RELEASE migrate_column")
                     raise
+    # Cover the currency/account scope, dates, membership and review counts
+    # before fetching only the visible page's merchant and memo text.
+    db.execute("CREATE INDEX IF NOT EXISTS tx_tag_counts ON transactions(workspace,account_id,date,id,reviewed,pending) WHERE deleted=0")
     db.execute("CREATE INDEX IF NOT EXISTS tx_uncategorized ON transactions(workspace,account_id,source,pending,is_transfer,inferred_transfer,date) WHERE deleted=0 AND category_id IS NULL")
     db.execute("CREATE INDEX IF NOT EXISTS tx_uncategorized_recent ON transactions(workspace,date DESC,id DESC,pending,is_transfer,inferred_transfer) WHERE deleted=0 AND category_id IS NULL")
     db.execute("CREATE INDEX IF NOT EXISTS tx_confirmed_transfer_account ON transactions(workspace,account_id,id,transfer_peer_id) WHERE transfer_peer_id IS NOT NULL")
