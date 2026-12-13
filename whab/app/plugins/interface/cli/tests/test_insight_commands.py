@@ -89,6 +89,9 @@ def test_insights_console(tmp_path, monkeypatch, capsys):
         assert day["date"] == "2024-02-02" and [t["amount"] for t in day["transactions"]] == [-1234, 200]
         assert day["categories"] == [{"category": "Trips / Rail", "outflow": 1234}]
         assert cli(name, "insights", "summary", *month) == summary
+        cli(name, "plugin", "enable", "subscriptions")
+        # Enabling this plugin requires a restart. Do not advertise it prematurely.
+        assert "subscriptions" not in {row["report"] for row in read("list")["reports"]}
 
 
 def test_report_refuses_mismatched_data():

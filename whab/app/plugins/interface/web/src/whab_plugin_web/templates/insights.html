@@ -2,7 +2,7 @@
 {% from 'insights-preview.html' import builtins %}
 {% set plugin_id = selection.report[7:] if selection.report[:7] == 'plugin:' else '' %}
 {% set descriptor = plugins|selectattr('id', 'equalto', plugin_id)|first|default(none) %}
-{% set title = descriptor.display_name if descriptor else builtins.get(selection.report, 'Insights') %}
+{% set title = 'Subscriptions' if selection.report == 'subscriptions' else descriptor.display_name if descriptor else builtins.get(selection.report, 'Insights') %}
 {% set insight_options = insight_options|default({}) or {} %}
 {% set is_calendar = descriptor and descriptor.capabilities|selectattr('name', 'equalto', 'reporting.insights')|selectattr('version', 'equalto', 5)|list %}
 {% macro report_month() %}
@@ -34,13 +34,15 @@
     <h1 id="insight-report-title">{{ title }}</h1>
     <div class="insight-page-period">
       <span class="subtle-label">{{ currency }}</span>
-      {% if selection.report in builtins or (descriptor and not (selection.visual and (is_calendar or insight_options or daily_insight_options))) %}
+      {% if selection.report == 'subscriptions' or selection.report in builtins or (descriptor and not (selection.visual and (is_calendar or insight_options or daily_insight_options))) %}
         {{ report_month() }}
       {% endif %}
     </div>
   </div>
   {% if selection.report == 'gallery' %}
     {% include 'insights-gallery.html' %}
+  {% elif selection.report == 'subscriptions' %}
+    {% include 'subscription-insight.html' %}
   {% elif descriptor %}
     {% if is_calendar %}
       {% include 'transaction-calendar.html' %}

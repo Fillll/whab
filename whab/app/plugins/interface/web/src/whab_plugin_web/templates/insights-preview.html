@@ -35,6 +35,10 @@
         {% for plugin in plugins if plugin.has_insights %}
           {{ report_link('plugin:' ~ plugin.id, plugin.display_name) }}
         {% endfor %}
+        {% set subscriptions = plugins|selectattr('id', 'equalto', 'subscriptions')|first %}
+        {% if subscriptions and subscriptions.capabilities|selectattr('name', 'equalto', 'subscriptions.insight')|list %}
+          {{ report_link('subscriptions', 'Subscriptions') }}
+        {% endif %}
         {{ report_link('categories', builtins.categories) }}
         {{ report_link('payees', builtins.payees) }}
       </div>

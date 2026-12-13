@@ -11,14 +11,17 @@ from whab.plugins import StoreError
 
 from .api import Subscriptions
 from .engine import Engine
+from .insight import project
 
 
 class Request(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     workspace: Literal["personal", "demo"]
-    action: Literal["status", "configure", "classify", "override", "start", "job", "stop", "set-mode"]
+    action: Literal["status", "insight", "configure", "classify", "override", "start", "job", "stop", "set-mode"]
     currency: str = Field(pattern=r"^[A-Z]{3}$")
     month: str = Field(pattern=r"^(19|20|21)\d{2}-(0[1-9]|1[0-2])$|^2200-(0[1-9]|1[0-2])$")
+    preview: bool = False
+    filters: dict[Literal["category", "payee", "account", "cadence"], list[str]] = Field(default_factory=dict)
     config: dict = Field(default_factory=dict)
     transactionId: str = Field(default="", max_length=200)
     fingerprint: str = Field(default="", max_length=64)
@@ -58,6 +61,16 @@ def router(context):
         jobs = feature.ai
         if body.action in {"configure", "classify", "start", "stop"} and jobs is None:
             raise StoreError("Enable AI subscription classification for model-based scans, or label payments manually.")
+        if body.action == "insight":
+            if body.preview and body.filters:
+                raise StoreError("Preview uses all plans. Open the report to filter.")
+            with context.service.operation_lock:
+                snapshot, rows = feature.snapshot(body.workspace)
+                engine = Engine(feature.budget(body.workspace))
+            data = snapshot["data"]
+            report = engine.report(rows, data["accounts"], data["categories"], body.month, body.currency, insight=True)
+            return {"budgetId": context.budget_id, "revision": snapshot["revision"],
+                    "data": project(report, body.month, body.currency, body.filters, preview=body.preview)}
         if body.action == "job":
             return jobs.status(body.workspace) if jobs is not None else idle()
         if body.action == "start":

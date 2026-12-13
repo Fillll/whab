@@ -20,6 +20,32 @@ Under **Review payments**, select subscription charges, uncertain payments, unch
 
 Monthly estimates use integer minor units, rounding half up: monthly charge, annual / 12, quarterly / 3, weekly × 52 / 12. Price changes use the latest charge rather than counting the former price as another plan. Charges for the same merchant/account/billing day are combined for reporting; distinct plans with those exact details need manual review. Duplicate charges on the latest billing date are counted together. A monthly/unknown plan is recent within 62 days, annual within 400, quarterly within 110 and weekly within 16, relative to the selected month end or today, whichever is earlier. These are estimates, not forecasts or cancellation detection. Historical payments are never removed from actual-cost charts.
 
+## Subscriptions in Insights
+
+Enable Subscriptions and restart WHAB. Web 1.81+ and CLI 2.31+ use the
+`subscriptions.insight` capability in Subscriptions 1.5+. The report reads the
+same budget labels as the management workspace. It never starts a scan.
+
+The gallery shows the full-month equivalent of active plans, charges posted
+in the selected month and the active plan count. The detail adds an annual
+estimate, actual charges for the 12 calendar months ending in the selected
+month, and totals by category and payee. A yearly bill of $120 contributes
+$10 to the full-month estimate, with the $120 charge shown in its billing
+month. Unknown frequencies contribute to actual charges and plan counts only.
+
+The local HTTPS settings action `insight` accepts the existing workspace, month
+and currency scope. Pass `preview: true` for just the unfiltered totals. Otherwise
+use optional `filters` arrays keyed by `account`, `payee`, `category` and `cadence`.
+Use exact labels from `data.choices`. Multiple values within a field combine.
+All specified fields must match. Omitting a field includes all values and an
+empty array matches none. Determine recency and the latest bill before filtering
+so a historical price cannot become a new active plan. Same-day bills contribute
+to their own categories. Actual charges keep their original dates and labels.
+
+The response includes budget ID, revision and one currency in integer minor
+units. It omits individual payments, fingerprints and provider configuration.
+See [CLI examples](../../interface/cli/README.md#insights-for-agents).
+
 ## Data and ownership
 
 AI receives bounded payee names, amounts, currencies, billing days, occurrence counts and up to 24 observed months, with request-local transaction numbers. Account IDs, full transaction dates, notes, categories, balances, receipts and bank credentials are excluded. Model responses are strictly validated before a batch is saved. Each result is revalidated against the current transaction fingerprint before saving. Materially edited, deleted, pending, newly transferred or explicitly Opening Balance transactions are skipped; note/category changes do not discard valid results. New imports wait for the next explicit scan. Successful earlier batches survive a later provider or persistence error. The plugin uses sanitized coherent portable ledger snapshots and its own namespaced files through public SDK contracts. The base plugin imports no AI package. Its optional companion uses declared public APIs; no private cross-plugin imports or state access.

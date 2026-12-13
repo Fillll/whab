@@ -43,6 +43,16 @@ def test_cli_reads_active_contracts_and_updates_plugin_using_same_transport_as_w
             assert code == 0, captured.err
             return json.loads(captured.out)
 
+        def read(report, *args):
+            return cli("insights", report, *args)["data"]
+
+        month = ("--month", "2024-02")
+        assert "subscriptions" in {row["report"] for row in read("list")["reports"]}
+        report = read("subscriptions", *month, "--account", "Travel wallet", "--cadence", "annual",
+                      "--payee", "Train", "--payee", "Other")
+        assert report["estimatedMonthly"] == 0 and len(report["months"]) == 12
+        assert read("subscriptions", "--currency", "JPY")["currencyMinorUnits"] == 0
+
         actions = cli("plugin", "settings", "ai-credentials")
         assert "save-key" in {r["id"] for r in actions["operations"]}
         assert cli("plugin", "settings", "ai-credentials", "save-key")["input"]["properties"][

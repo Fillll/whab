@@ -1,6 +1,9 @@
 """Name-addressed Insights, including reports installed after the CLI was built."""
 
 import argparse
+from datetime import date
+
+from .currency import budget_currency
 
 _BUNDLED = ("monthly-spending", "spending-pace", "transaction-calendar")
 _REPORTS = {
@@ -15,11 +18,14 @@ _REPORTS = {
     "spending-pace": ("Read cumulative daily values and comparison lines",
                       "--month 2026-02 --compare average3 --exclude-group Travel"),
     "transaction-calendar": ("Read daily inflows and outflows, optionally expand one day", "--day 2026-02-14"),
+    "subscriptions": ("Read full-month estimates, actual charges and 12 months of history",
+                      "--month 2026-02 --category 'Fun / Music' --cadence monthly"),
     "plugin": ("Run any enabled Insights plugin by exact ID", "monthly-spending --group-by group"),
 }
 _HELP = """Read-only JSON for graphing. Start with whab BUDGET insights list.
-Use insights filters for exact labels or IDs. Repeat a filter to include several
-choices. Different filters intersect. Omit filters for all. No bank sync or edits.
+For subscriptions use data.choices. For other reports use insights filters
+for labels or IDs. Repeat a filter to include several choices. Different filters
+intersect. Omit filters for all. No bank sync or edits.
 Check budgetId, revision and data.currency before combining reads. Monetary values
 are integer minor units. Divide by 10 ** data.currencyMinorUnits for display.
 Plugin records are in data.insights. Chart values follow chart.months in order.
@@ -43,6 +49,17 @@ def add_insights(commands):
             continue
         command.add_argument("--month", help="YYYY-MM, default current month. Sets the focus or reporting month.")
         command.add_argument("--currency", help="One ISO currency, e.g. EUR. Defaults to the budget currency.")
+        if report == "subscriptions":
+            command.epilog += """
+Requires Subscriptions 1.5+ enabled on this budget. Match exact labels from
+data.choices. Repeated choices combine within a filter. Read data.byCategory,
+data.byPayee and data.months. Active plans with unknown frequency count toward
+actual charges only. No inference runs or payment records are returned."""
+            for key in ("account", "category", "payee"):
+                command.add_argument("--" + key, action="append", help=f"Include exact {key} label. Repeatable.")
+            command.add_argument("--cadence", action="append",
+                                 choices=("weekly", "monthly", "quarterly", "annual", "unknown"),
+                                 help="Include this billing frequency. Repeatable.")
         if report == "plugin":
             command.add_argument("plugin", help="Enabled ID from insights list. Only use options supported by its report.")
         if report in {"monthly-spending", "spending-pace", "plugin"}:
@@ -73,11 +90,26 @@ def read_report(connection, identifier, prefix, args, exchange, error):
     if report in _BUNDLED:
         params["plugin"] = report
         report = "plugin"
-    result = exchange(connection, "GET", f"{prefix}/insights/{report}", params=params, ledger_errors=True)
+    if report == "subscriptions":
+        params["month"] = args.month or date.today().strftime("%Y-%m")
+        params["currency"] = (args.currency or budget_currency(connection, identifier, prefix, exchange, error)).upper()
+        filters = {key: getattr(args, key) for key in ("account", "category", "payee", "cadence") if getattr(args, key)}
+        result = exchange(connection, "POST", prefix.removesuffix("/local/v1") + "/plugin-settings/subscriptions",
+                          headers={"Authorization": ""}, plugin_errors=True,
+                          json={"action": "insight", "workspace": "personal", "month": params["month"],
+                                "currency": params["currency"], "filters": filters})
+    else:
+        result = exchange(connection, "GET", f"{prefix}/insights/{report}", params=params, ledger_errors=True)
     data = result.get("data")
     if (result.get("budgetId") != identifier or not result.get("revision") or not isinstance(data, dict)
             or data.get("report") != report or data.get("plugin") != params.get("plugin")
             or ("currency" in params and data.get("currency") != params["currency"].upper())
             or ("month" in params and data.get("month") != params["month"])):
         raise error("WHAB returned an invalid or mismatched Insights report. Check the budget and refresh.")
+    if report == "list":
+        status = exchange(connection, "GET", prefix + "/plugins", plugin_errors=True)
+        if any(capability["name"] == "subscriptions.insight"
+               for row in status["plugins"] if row["id"] == "subscriptions" and row["active"]
+               for capability in row["compatibility"]["capabilities"]):
+            data["reports"].append({"report": "subscriptions", "title": "Subscriptions"})
     return result

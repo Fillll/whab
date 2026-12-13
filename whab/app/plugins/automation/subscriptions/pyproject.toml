@@ -1,6 +1,6 @@
 [project]
 name = "whab_plugin_subscriptions"
-version = "1.4.0"
+version = "1.5.0"
 description = "Manual subscription labels and spend reports for WHAB"
 readme = "README.md"
 requires-python = ">=3.15,<3.16"
@@ -23,7 +23,7 @@ whab_plugin_subscriptions = ["plugin.json", "operations.json"]
 
 [tool.whab.plugin]
 api-version = 1
-capabilities = [{ name = "interface.api", version = 1, composition = "additive" }, { name = "subscriptions.labels", version = 1, composition = "additive" }]
+capabilities = [{ name = "interface.api", version = 1, composition = "additive" }, { name = "subscriptions.insight", version = 1, composition = "additive" }, { name = "subscriptions.labels", version = 1, composition = "additive" }]
 requires = []
 conflicts = []
 lifecycle = "restart"

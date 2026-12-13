@@ -97,6 +97,7 @@ function harness(initial = 'budget') {
     initInsightMonths() {},
     initPaceControls() {},
     initMonthlyInsights() {},
+    initSubscriptionInsight() {},
     beginInsights() {},
     initAccountNavigation(options) {navigationOptions = options; return navigator;},
     initTransactionRegister() {

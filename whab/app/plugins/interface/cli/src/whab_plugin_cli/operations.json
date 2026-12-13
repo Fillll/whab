@@ -1520,6 +1520,389 @@
       "availability": "whab BUDGET insights transaction-calendar [--day YYYY-MM-DD] (WHAB 2.99+, CLI 2.30+). See this command with --help."
     },
     {
+      "name": "insights.subscriptions",
+      "kind": "local",
+      "summary": "Read full-month subscription estimates, posted history and filtered category and payee costs in minor units.",
+      "input": {
+        "type": "object",
+        "description": "Match any supplied label within a dimension and intersect across dimensions.",
+        "properties": {
+          "month": {
+            "type": "string",
+            "description": "End month YYYY-MM.",
+            "pattern": "^(19|20|21)\\d{2}-(0[1-9]|1[0-2])$|^2200-(0[1-9]|1[0-2])$"
+          },
+          "currency": {
+            "type": "string",
+            "description": "One ISO currency without conversion.",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "budget": {
+            "type": "string",
+            "description": "Registered name or budget ID."
+          },
+          "category": {
+            "type": "array",
+            "description": "Exact Group / Category labels or Uncategorized.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "payee": {
+            "type": "array",
+            "description": "Exact payment merchant labels.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "account": {
+            "type": "array",
+            "description": "Exact account names.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cadence": {
+            "type": "array",
+            "description": "Billing intervals such as monthly or annual.",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "budget"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "One aggregate report, without transactions, provider settings or payment fingerprints.",
+        "properties": {
+          "budgetId": {
+            "type": "string",
+            "description": "Addressed budget."
+          },
+          "revision": {
+            "type": "string",
+            "description": "Opaque ledger revision."
+          },
+          "data": {
+            "type": "object",
+            "description": "Filtered subscription costs and unfiltered choices.",
+            "properties": {
+              "report": {
+                "type": "string",
+                "description": "Report identifier.",
+                "const": "subscriptions"
+              },
+              "month": {
+                "type": "string",
+                "description": "End month YYYY-MM.",
+                "pattern": "^(19|20|21)\\d{2}-(0[1-9]|1[0-2])$|^2200-(0[1-9]|1[0-2])$"
+              },
+              "currency": {
+                "type": "string",
+                "description": "One ISO currency without conversion.",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "currencyMinorUnits": {
+                "type": "integer",
+                "description": "Decimal places for all monetary fields."
+              },
+              "asOfDate": {
+                "type": "string",
+                "description": "Last included date, capped at today."
+              },
+              "estimatedMonthly": {
+                "type": "integer",
+                "description": "Monthly equivalents of active plans with known frequency."
+              },
+              "actualMonth": {
+                "type": "integer",
+                "description": "Actual charges during the chosen month."
+              },
+              "activePlans": {
+                "type": "integer",
+                "description": "Matching recent plans, including unknown frequency."
+              },
+              "unknownPlans": {
+                "type": "integer",
+                "description": "Active plans excluded from estimates for lack of frequency."
+              },
+              "estimatedAnnual": {
+                "type": "integer",
+                "description": "Active annual cost rounded directly from payments."
+              },
+              "byCategory": {
+                "type": "array",
+                "description": "Ranked by estimated monthly cost, then actual charges.",
+                "items": {
+                  "type": "object",
+                  "description": "One label.",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "Display label."
+                    },
+                    "estimatedMonthly": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "Full-month cost or null when no active plan has a known frequency."
+                    },
+                    "actualMonth": {
+                      "type": "integer",
+                      "description": "Posted charges in the chosen month."
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "estimatedMonthly",
+                    "actualMonth"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "byPayee": {
+                "type": "array",
+                "description": "Ranked by estimated monthly cost, then actual charges.",
+                "items": {
+                  "type": "object",
+                  "description": "One label.",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "Display label."
+                    },
+                    "estimatedMonthly": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "Full-month cost or null when no active plan has a known frequency."
+                    },
+                    "actualMonth": {
+                      "type": "integer",
+                      "description": "Posted charges in the chosen month."
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "estimatedMonthly",
+                    "actualMonth"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "months": {
+                "type": "array",
+                "description": "Twelve months of actual charges, oldest first, including empty months.",
+                "items": {
+                  "type": "object",
+                  "description": "Calendar month.",
+                  "properties": {
+                    "month": {
+                      "type": "string",
+                      "description": "YYYY-MM."
+                    },
+                    "amount": {
+                      "type": "integer",
+                      "description": "Classified charges."
+                    }
+                  },
+                  "required": [
+                    "month",
+                    "amount"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "choices": {
+                "type": "object",
+                "description": "Available labels before filtering.",
+                "properties": {
+                  "category": {
+                    "type": "array",
+                    "description": "Exact Group / Category labels or Uncategorized.",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "payee": {
+                    "type": "array",
+                    "description": "Exact payment merchant labels.",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "account": {
+                    "type": "array",
+                    "description": "Exact account names.",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "cadence": {
+                    "type": "array",
+                    "description": "Billing intervals such as monthly or annual.",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "category",
+                  "payee",
+                  "account",
+                  "cadence"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "report",
+              "month",
+              "currency",
+              "currencyMinorUnits",
+              "asOfDate",
+              "estimatedMonthly",
+              "actualMonth",
+              "activePlans",
+              "unknownPlans",
+              "estimatedAnnual",
+              "byCategory",
+              "byPayee",
+              "months",
+              "choices"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "budgetId",
+          "revision",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "examples": [
+        {
+          "input": {
+            "month": "2025-12",
+            "currency": "USD",
+            "budget": "Practice",
+            "payee": [
+              "Example Music"
+            ]
+          },
+          "output": {
+            "budgetId": "default",
+            "revision": "sample-revision",
+            "data": {
+              "report": "subscriptions",
+              "month": "2025-12",
+              "currency": "USD",
+              "currencyMinorUnits": 2,
+              "asOfDate": "2025-12-31",
+              "estimatedMonthly": 1500,
+              "actualMonth": 1500,
+              "activePlans": 1,
+              "unknownPlans": 0,
+              "estimatedAnnual": 18000,
+              "byCategory": [
+                {
+                  "name": "Fun / Music",
+                  "estimatedMonthly": 1500,
+                  "actualMonth": 1500
+                }
+              ],
+              "byPayee": [
+                {
+                  "name": "Example Music",
+                  "estimatedMonthly": 1500,
+                  "actualMonth": 1500
+                }
+              ],
+              "months": [
+                {
+                  "month": "2025-01",
+                  "amount": 0
+                },
+                {
+                  "month": "2025-02",
+                  "amount": 0
+                },
+                {
+                  "month": "2025-03",
+                  "amount": 0
+                },
+                {
+                  "month": "2025-04",
+                  "amount": 0
+                },
+                {
+                  "month": "2025-05",
+                  "amount": 0
+                },
+                {
+                  "month": "2025-06",
+                  "amount": 0
+                },
+                {
+                  "month": "2025-07",
+                  "amount": 0
+                },
+                {
+                  "month": "2025-08",
+                  "amount": 0
+                },
+                {
+                  "month": "2025-09",
+                  "amount": 0
+                },
+                {
+                  "month": "2025-10",
+                  "amount": 0
+                },
+                {
+                  "month": "2025-11",
+                  "amount": 0
+                },
+                {
+                  "month": "2025-12",
+                  "amount": 1500
+                }
+              ],
+              "choices": {
+                "category": [
+                  "Fun / Music"
+                ],
+                "account": [
+                  "Everyday"
+                ],
+                "payee": [
+                  "Example Music"
+                ],
+                "cadence": [
+                  "monthly"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "side_effects": "Read only. No inference, classification, bank sync or ledger edits.",
+      "permissions": "Enabled Subscriptions 1.5+ on the local budget host.",
+      "scope": "One budget and currency. Estimates include only active plans with known billing frequency.",
+      "errors": [
+        "Plugin disabled, unsupported currency or invalid month or filter."
+      ],
+      "retry": "Check the plugin, then read without filters for available labels.",
+      "availability": "whab BUDGET insights subscriptions [--month YYYY-MM] [--category LABEL] [--payee LABEL] [--account NAME] [--cadence monthly]"
+    },
+    {
       "name": "insights.plugin",
       "kind": "local",
       "summary": "Invoke one enabled Insights plugin by ID. Only use options for its declared report capability.",

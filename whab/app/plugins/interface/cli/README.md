@@ -1804,6 +1804,9 @@ whab Practice insights overview --month 2024-02
 whab Practice insights categories --month 2024-02
 whab Practice insights payees --month 2024-02
 whab Practice insights filters --currency USD
+whab Practice insights subscriptions --month 2024-02 --currency USD
+whab Practice insights subscriptions --month 2024-02 --category 'Fun / Music' --cadence annual
+whab api describe --offline --plugin cli --operation insights.subscriptions --json
 whab Practice insights monthly-spending --from 2023-09 --to 2024-02 --group-by category --account Checking
 whab Practice insights spending-pace --month 2024-02 --compare average3 --exclude-group Trips
 whab Practice insights spending-pace --month 2024-02 --compare range --from 2023-01 --to 2023-12
@@ -1849,6 +1852,19 @@ average of up to 24 references. Use `average3`, `average6`, `average12` or
 `range` for completed months. A range needs both endpoints. Missing future
 days of the current month have no values. Completed shorter months carry
 their final total forward.
+
+**Subscriptions** needs the active Subscriptions 1.5+ plugin. Restart WHAB
+after enabling it. Run the report without filters first to read `data.choices`.
+Repeat `--payee`, `--category`, `--account` or `--cadence` to include multiple
+exact labels. Choices within each filter combine, and different filters intersect.
+The default month is the current month and the default currency is the budget's.
+
+Graph `data.months` in order for 12 months of posted charges. Compare
+`data.estimatedMonthly`, `data.estimatedAnnual` and `data.actualMonth`.
+Each row in `data.byCategory` and `data.byPayee` has a name, monthly estimate
+and actual amount. A null row estimate means there is no active bill with a
+known frequency for that row. Check `data.unknownPlans` before interpreting
+the total. The read uses existing labels and never runs classification.
 
 Both spending charts accept repeated `--account`, `--group` and `--category`
 options. Pass an exact label or ID from `insights filters` for that currency,

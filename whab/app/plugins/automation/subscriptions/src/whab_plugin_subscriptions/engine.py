@@ -17,6 +17,17 @@ DEFAULTS = {
     "effort": "default",
     "consent": False,
 }
+
+
+def equivalent(amount, cadence, months=1):
+    """Round once per payment. An unknown interval contributes no estimate."""
+    numerator, denominator = {
+        "monthly": (1, 1), "annual": (1, 12), "quarterly": (1, 3),
+        "weekly": (52, 12), "unknown": (0, 1),
+    }[cadence]
+    return (amount * numerator * months + denominator // 2) // denominator
+
+
 def digest(value):
     return hashlib.sha256(
         json.dumps(value, sort_keys=True, ensure_ascii=False).encode()
@@ -157,7 +168,24 @@ class Engine:
                 self.put(peer, decision, "manual")
         self.write()
 
-    def report(self, rows, accounts, categories, month, currency):
+    def insight_candidates(self, rows, currency):
+        # A saved payment or a new manual match must share account, amount and
+        # currency with a positive label. Narrow before sorting and hashing.
+        # The normal pattern, fingerprint, exclusion and confidence checks follow.
+        labels = self.saved["labels"]
+        if not labels:
+            return []
+        possible = {
+            (row["accountId"], row["amount"]) for row in rows
+            if row["currency"] == currency and (item := labels.get(row["id"]))
+            and item["decision"]["isSubscription"]
+        }
+        return [row for row in rows if row["currency"] == currency
+                and (row["accountId"], row["amount"]) in possible]
+
+    def report(self, rows, accounts, categories, month, currency, *, insight=False):
+        if insight:
+            rows = self.insight_candidates(rows, currency)
         manual = self.manual_index(rows)
         names = {r["id"]: f"{r['group']} / {r['name']}" if r.get("group") else r["name"] for r in categories}
         account_names = {r["id"]: r["name"] for r in accounts}
@@ -186,6 +214,8 @@ class Engine:
                 if decision["isSubscription"]
                 else "not-subscription"
             )
+            if insight and state != "subscription":
+                continue
             visible.append(
                 {
                     "id": row["id"],
@@ -214,19 +244,11 @@ class Engine:
                     cadence
                 ]
             )
-            # Unknown intervals have no invented monthly equivalent.
-            numerator, denominator = {
-                "monthly": (1, 1),
-                "annual": (1, 12),
-                "quarterly": (1, 3),
-                "weekly": (52, 12),
-                "unknown": (0, 1),
-            }[cadence]
             latest_charges = [r for r in charges if r["date"] == latest["date"]]
             amount = sum(r["amount"] for r in latest_charges)
-            estimates = [(r, (r["amount"] * numerator + denominator // 2) // denominator) for r in latest_charges]
+            estimates = [(r, equivalent(r["amount"], cadence)) for r in latest_charges]
             estimate = sum(value for _, value in estimates)
-            annual = sum((r["amount"] * numerator * 12 + denominator // 2) // denominator for r in latest_charges)
+            annual = sum(equivalent(r["amount"], cadence, 12) for r in latest_charges)
             subscriptions.append(
                 {
                     **latest,

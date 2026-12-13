@@ -54,6 +54,15 @@ def test_manual_http_and_feature_commands_preserve_ledger_and_reuse_new_payments
             "transactionId": identifier, "fingerprint": row["fingerprint"], "isSubscription": True, "cadence": "monthly"}}
         result = service.command("feature", "personal", payload, request_id="label-one", expected_revision=read["revision"])
         assert result["data"]["saved"]
+        insight = {**body, "action": "insight"}
+        view = client.post(path, json=insight).json()
+        assert view["revision"] == result["revision"]
+        assert view["data"]["estimatedMonthly"] == 1200
+        assert client.post(path, json={**insight, "workspace": "demo"}).json()["data"]["activePlans"] == 0
+        assert client.post(path, json={**insight, "currency": "JPY"}).json()["data"]["currencyMinorUnits"] == 0
+        assert client.post(path, json={**insight, "filters": {"payee": []}}).json()["data"]["actualMonth"] == 0
+        assert client.post(path, json={**insight, "preview": True, "filters": {"payee": []}}).status_code == 400
+        assert client.post(path, json={**insight, "filters": {"unknown": []}}).status_code == 400
         assert service.command("feature", "personal", payload, request_id="label-one", expected_revision=read["revision"]) == result
         assert store.export_budget() == before
         assert client.post(path, json=body).json()["estimatedMonthly"] == 1200

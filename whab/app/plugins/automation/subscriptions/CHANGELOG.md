@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0 — 2026-12-12
+
+PR: [#244](https://github.com/Fillll/whab/pull/244)
+
+- Read active subscription estimates, posted charges, 12 monthly totals and category and payee breakdowns through a filtered, read-only Insights action. Labels and billing rules are shared with the management screen.
+
 ## 1.4.0 — 2026-11-14
 
 PR: [#204](https://github.com/Fillll/whab/pull/204)
