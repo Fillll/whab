@@ -214,6 +214,13 @@ export function initMonthlyFilter(picker) {
     const count = selectedCount();
     if (explicitEmpty && noneSelected(count)) label.textContent = 'None selected';
     else if (!count || (explicitEmpty && !keepGroupScope && count === checkboxes.length)) label.textContent = picker.dataset.allLabel;
+    else if (name === 'overview_account') {
+      const scope = Array.from(picker.querySelectorAll('[data-pace-category-group]')).find(group => {
+        const inputs = group.querySelectorAll('[data-monthly-filter-option] input');
+        return inputs.length === count && [...inputs].every(input => input.checked);
+      });
+      label.textContent = scope ? scope.querySelector('label span').textContent + ' accounts' : count + ' selected';
+    }
     else label.textContent = `${count} selected`;
   }
   function selectEvery(checked) {
@@ -304,7 +311,10 @@ export function initMonthlyFilter(picker) {
       filters.delete(name + '_except');
     }
     if (noneSelected(count)) filters.set(noneName, '1');
-    else if (!keepGroupScope && count === checkboxes.length) filters.delete(name);
+    else if (!keepGroupScope && count === checkboxes.length) {
+      filters.delete(name);
+      if (name === 'overview_account') filters.set(name + '_all', '1');
+    }
     else if (picker.dataset.compactSelection !== undefined && count > checkboxes.length / 2) {
       filters.delete(name);
       for (const input of checkboxes) {
@@ -319,8 +329,9 @@ export function initMonthlyInsights({root, navigate}) {
   dismissFilter?.();
   const report = root.querySelector('[data-monthly-chart]');
   const form = report ? report.querySelector('[data-monthly-insight-filters]')
-    : root.querySelector('[data-pace-controls][data-monthly-filter-max-fields]');
+    : root.querySelector('[data-pace-controls][data-monthly-filter-max-fields]') || root.querySelector('[data-overview-form]');
   if (form) {
+    if (form.hasAttribute?.('data-overview-form')) initOverview(root);
     const maxFields = Number(form.dataset?.monthlyFilterMaxFields);
     const limitError = maxFields && form.querySelector('[data-monthly-filter-limit-error]');
     const writeSelections = Array.from((report || form).querySelectorAll('[data-monthly-filter]'), initMonthlyFilter).filter(Boolean);
@@ -335,7 +346,8 @@ export function initMonthlyInsights({root, navigate}) {
       }
       const url = new URL(form.action);
       url.search = filters;
-      const focus = report ? undefined : event.submitter?.matches('[data-pace-apply-filters]')
+      const focus = report ? undefined : form.hasAttribute?.('data-overview-form') ? '[data-overview-apply]'
+        : event.submitter?.matches('[data-pace-apply-filters]')
         ? '[data-pace-apply-filters]' : '[data-pace-apply]';
       if (!(await navigate(url, focus))) location.assign(url);
     });
@@ -365,4 +377,46 @@ export function initMonthlyInsights({root, navigate}) {
       });
     }
   }
+}
+
+// Use the server-formatted numbers from the accessible table in the chart key.
+function initOverview(root) {
+  const report = root.querySelector('.overview-breakdown');
+  if (!report) return;
+  const select = report.querySelector('[data-area-select]');
+  const guides = report.querySelectorAll('[data-area-guide]');
+  const cells = report.querySelectorAll('[data-area-column]');
+  const bands = report.querySelectorAll('[data-area-series]');
+  const keys = report.querySelectorAll('button[data-area-key]');
+  const rows = report.querySelectorAll('tr[data-area-key]');
+  let month, pinned;
+  function showMonth(index) {
+    if (month === index) return;
+    month = select.value = index;
+    guides.forEach(line => line.classList.toggle('is-active', month === line.dataset.areaGuide));
+    cells.forEach(td => td.classList.toggle('is-active', month === td.dataset.areaColumn));
+    keys.forEach((key, i) => {
+      const cell = rows[i].cells[Number(index) + 1];
+      key.querySelector('strong').textContent = cell.firstChild.textContent.trim() + ' · ' + cell.querySelector('small').textContent;
+    });
+  }
+  function highlight(row) {
+    bands.forEach(band => band.classList.toggle('is-muted', row !== undefined && row !== band.dataset.areaSeries));
+  }
+  function inspect(event) {
+    const cell = event.target.closest('[data-area-column], [data-area-month]');
+    if (cell) showMonth(cell.dataset.areaColumn ?? cell.dataset.areaMonth);
+    const key = event.target.closest('[data-area-key]');
+    if (event.type === 'click' && key?.matches('button')) {
+      pinned = pinned === key.dataset.areaKey ? undefined : key.dataset.areaKey;
+      keys.forEach(item => item.setAttribute('aria-pressed', String(item.dataset.areaKey === pinned)));
+    }
+    highlight(key?.dataset.areaKey ?? pinned);
+  }
+  select.addEventListener('change', () => showMonth(select.value));
+  report.addEventListener('pointerover', inspect);
+  report.addEventListener('pointerleave', () => highlight(pinned));
+  report.addEventListener('click', inspect);
+  showMonth(select.value);
+  report.querySelector('.overview-legend').hidden = false;
 }

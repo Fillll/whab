@@ -21,6 +21,7 @@ from whab.web.insight_options import insight_selections, visual_insight_snapshot
 from whab.web.navigation import PAGES, budget_key, page_url
 from whab.web.plugin_snapshot import build_snapshot, prior_calendar_previews
 from whab.web.schemas import valid_month
+from whab.web.spending_overview import spending_overview
 from whab.web.transaction_filters import transaction_period
 
 
@@ -466,6 +467,13 @@ def gallery_response(service, load, identifier, workspace, month, currency, ui_g
 def populate_insights(context, request, workspace, data, plugins, service):
     """Only build the projections and run the hooks required by the requested report."""
     selected_report = request.query_params.get("insight_report")
+    if selected_report == "overview":
+        query = request.query_params
+        context["overview_options"], context["overview_chart"] = spending_overview(
+            build_snapshot(workspace, data), data, query, service,
+        )
+        context["overview_filters"] = {name: query.getlist(name) for name in query if name.startswith("overview_")}
+        return
     insight_plugins = tuple(p for p in context["plugins"] if p.has_insights
                             and (not selected_report or selected_report == "plugin:" + p.id))
     if not insight_plugins:

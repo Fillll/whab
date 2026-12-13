@@ -33,7 +33,8 @@
         </div>
         <div class="monthly-insight-filter-options">
           {% if groups is not none %}
-          {% for group in groups|sort(attribute='name') %}
+          {% set account_tree = name == 'overview_account' %}
+          {% for group in (groups if account_tree else groups|sort(attribute='name')) %}
           {% set group_key = name ~ '-group-' ~ loop.index %}
           <div class="pace-category-group" role="group" aria-labelledby="{{ group_key }}-label" data-pace-category-group>
             <div class="pace-category-heading">
@@ -42,15 +43,21 @@
                 <span id="{{ group_key }}-label">{{ group.name }}</span>
               </label>
               <span class="subtle-label" id="{{ group_key }}-count" data-pace-group-count></span>
-              <button class="icon-button" type="button" data-pace-group-disclosure aria-label="Categories in {{ group.name }}"
+              <button class="icon-button" type="button" data-pace-group-disclosure aria-label="{{ 'Accounts' if account_tree else 'Categories' }} in {{ group.name }}"
                       aria-expanded="true" aria-controls="{{ group_key }}-children" hidden>{{ icon('chevron-down', 14) }}</button>
             </div>
             <div id="{{ group_key }}-children" class="pace-category-children" data-pace-group-children>
+            {% if account_tree %}
+            {% for child in group.accounts %}
+              {{ filter_option(name, child.id, child.label, child.id in selected or implicit_all, group.name ~ ' / ' ~ child.label) }}
+            {% endfor %}
+            {% else %}
             {% for row in group.rows|sort(attribute='category.name') %}
               {% set child = row.category %}
               {% set value = 'category:' ~ child.id %}
               {{ filter_option(name, value, child.name, value in selected or implicit_all, group.name ~ ' / ' ~ child.name) }}
             {% endfor %}
+            {% endif %}
             </div>
           </div>
           {% endfor %}

@@ -51,6 +51,16 @@ def test_insights_console(tmp_path, monkeypatch, capsys):
         assert overview["summary"] == summary["data"]["summary"]
         assert overview["purchases"] == 1 and overview["trend"][-1]["spent"] == 1034
         assert overview["changePercent"] == pytest.approx(106.8)
+        chart = overview["breakdown"]
+        assert chart["totals"] == [0, 0, 0, 0, 500, 1034] and chart["purchases"] == 1
+        assert chart["series"] == [{"id": group, "label": "Trips", "amounts": chart["totals"],
+                                    "sharesBps": [None, None, None, None, 10000, 10000]}]
+        assert overview["accounts"][0]["group_id"] == "On-budget"
+        details = read("overview", *month, "--account", "Travel wallet", "--group", "Trips", "--group-by", "category")
+        assert details["breakdown"]["series"][0]["label"] == "Trips / Rail"
+        assert read("overview", *month, "--exclude-account", "Travel wallet")["breakdown"]["purchases"] == 0
+        assert read("overview", *month, "--all-accounts", "--exclude-category", "Trips / Rail")["breakdown"]["series"] == []
+        assert read("overview", *month, "--all-accounts")["breakdown"] == chart
         assert read("categories", *month)["categories"] == [
             {"id": category, "group": "Trips", "name": "Rail", "spent": 1034}]
         assert read("payees", *month)["payees"] == [{"payee": "Train", "spent": 1034}]

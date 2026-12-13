@@ -1075,10 +1075,12 @@ class LedgerService:
             return {**data, "transactionPage": {**data["transactionPage"], "revision": self._revision}}
 
     def insight_spending(self, workspace, start_month, end_month, currency, *,
-                         account_ids=(), category_ids=(), group_ids=(), include_contributors=False):
+                         account_ids=(), category_ids=(), group_ids=(), include_contributors=False,
+                         include_off_budget=False):
         """Return aggregates for any selected value in each active filter."""
         rows, _ = self._insight_spending(workspace, start_month, end_month, currency, account_ids=account_ids,
-                                         category_ids=category_ids, group_ids=group_ids, include_contributors=include_contributors)
+                                         category_ids=category_ids, group_ids=group_ids, include_contributors=include_contributors,
+                                         include_off_budget=include_off_budget)
         return rows
 
     def insight_daily_spending(self, workspace, months, currency, through_date, *, account_ids=(), category_ids=(),
@@ -1112,7 +1114,7 @@ class LedgerService:
 
     def _insight_spending(self, workspace, start_month, end_month, currency, *, account_ids=(), category_ids=(),
                           group_ids=(), include_contributors=False, through_date=None, remaining=30_000,
-                          match_none=False):
+                          match_none=False, include_off_budget=False):
         from whab.domain.accounts import is_on_budget
         from whab.domain.budget import posted_expense_amount
         from whab.domain.categories import category_group_id
@@ -1142,7 +1144,7 @@ class LedgerService:
         selected_accounts = set(account_ids or ())
         # A compact exclusion link may resolve to more IDs than a register page accepts.
         # Keep the full membership check in collect(), even for a bounded unfiltered read.
-        read_accounts = None if through_date and len(selected_accounts) > MAX_REGISTER_ACCOUNTS else account_ids
+        read_accounts = None if (through_date or include_off_budget) and len(selected_accounts) > MAX_REGISTER_ACCOUNTS else account_ids
         category_ids = set(selection(category_ids, allow_uncategorized=True))
         group_ids = set(selection(group_ids))
         months = tuple(month for offset in range(MAX_INSIGHT_MONTHS)
@@ -1172,7 +1174,7 @@ class LedgerService:
             remaining -= len(data["transactions"])
             if remaining < 0:
                 raise InsightRangeTooLarge("More than 30,000 transactions in this range. Choose fewer months.")
-            eligible = {row["id"] for row in data["accounts"] if is_on_budget(row)}
+            eligible = {row["id"] for row in data["accounts"] if include_off_budget or is_on_budget(row)}
             if not selected_accounts <= eligible:
                 raise StoreError("A spending account is unavailable for this budget and currency.")
             eligible = selected_accounts or eligible

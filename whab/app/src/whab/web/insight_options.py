@@ -28,8 +28,8 @@ def insight_selections(query):
     for parameter, _, _, _ in _FILTERS:
         selections[parameter] = list(dict.fromkeys(value for value in query.getlist(parameter) if value))
         selections[parameter + "_none"] = query.getlist(parameter + "_none")
-    # Keep repeated Spending pace filters intact in the canonical URL and browser history.
-    for name in ("pace_account", "pace_category"):
+    # Keep repeated choices intact in the canonical URL and browser history.
+    for name in ("pace_account", "pace_category", "overview_account", "overview_category"):
         for suffix in ("", "_except", "_none", "_set"):
             key = name + suffix
             if key in query:
@@ -37,12 +37,16 @@ def insight_selections(query):
     return selections
 
 
-def spending_filter_choices(snapshot):
+def spending_filter_choices(snapshot, *, include_off_budget=False):
     def by_label(row):
         return row["label"].casefold(), row["id"]
 
     accounts = [{"id": row.id, "label": f"{row.name} (closed)" if row.closed else row.name}
-                for row in snapshot.accounts if row.on_budget]
+                for row in snapshot.accounts if row.on_budget or include_off_budget]
+    if include_off_budget:
+        scope = {row.id: "On-budget" if row.on_budget else "Off-budget" for row in snapshot.accounts}
+        for account in accounts:
+            account["group_id"] = scope[account["id"]]
     groups = {}
     categories = []
     for row in snapshot.categories:
@@ -56,6 +60,37 @@ def spending_filter_choices(snapshot):
         "category_groups": sorted(groups.values(), key=by_label),
         "categories": sorted(categories, key=by_label) + [{"id": "uncategorized", "label": "Uncategorized", "group_id": ""}],
     }
+
+
+def compact_filters(choices, query, prefix):
+    options = {"max_fields": MAX_UI_QUERY_FIELDS}
+    ledger_filters = {}
+    for key, plural in (("account", "accounts"), ("category", "categories")):
+        name = prefix + "_" + key
+        available = [row["id"] for row in choices[plural]]
+        include = set(query.getlist(name))
+        exclude = set(query.getlist(name + "_except"))
+        none = query.getlist(name + "_none")
+        native = query.getlist(name + "_set")
+        # A plain HTML form with all checkboxes unchecked sends only its presence marker.
+        if native == ["1"] and not include and not exclude and not none:
+            none = ["1"]
+        options[plural] = choices[plural]
+        options[key + "_ids"] = [value for value in available if value in include or (exclude and value not in exclude)]
+        options[key + "_none"] = bool(none or (exclude and not options[key + "_ids"]))
+        if (sum(map(bool, (include, exclude, none))) > 1 or (none and none != ["1"])
+                or (native and (native != ["1"] or exclude))):
+            options["error"] = f"Choose {plural} to include, exclude, or deselect all."
+        elif (include | exclude).difference(available):
+            options["error"] = f"Choose {plural} available for this budget and currency."
+        elif options[key + "_none"]:
+            ledger_filters["match_none"] = True
+        elif include or exclude:
+            values = options[key + "_ids"]
+            if key == "category":
+                values = [None if value == "uncategorized" else value.removeprefix("category:") for value in values]
+            ledger_filters[key + "_ids"] = tuple(values)
+    return options, ledger_filters
 
 
 def visual_insight_snapshot(snapshot, query, service, *, include_contributors=False):
