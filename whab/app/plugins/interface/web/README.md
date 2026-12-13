@@ -765,4 +765,6 @@ category, create/classify and review `--help` work offline.
 
 ## Spending pace
 
+In **Spending pace** and **Monthly spending**, use the month picker to set the report period. When the browser displays month fields as text, WHAB shows separate month and year menus. For example, choose **Average over a date range**, set **From** to **Sep 2025** and **Through** to **Nov 2025**, then choose **Apply**. This compares the focus month with the average of those three completed months. Both ends are inclusive. For separate comparisons, choose **Selected months** and use **Add month** for each entry.
+
 In **Insights → Spending pace**, hover, tap or focus the chart and use the arrow keys to read each line’s cumulative amount on the same day. Use **Accounts** and **Categories** below the chart to filter every comparison. In **Categories**, check or clear a group to change all its categories. Open its arrow to choose individual categories. A dash marks a partly selected group. **Select all** and **Select none** work across the entire list, including **Uncategorized**. Choose **Apply filters** to update the chart. See the [Spending pace guide](../../insight/spending-pace/README.md).

@@ -127,6 +127,7 @@ export function initPaceControls(root) {
       if (!input.value) return true;
       months.add(input.value);
       input.value = '';
+      input.dispatchEvent(new Event('change'));
       render();
       return true;
     }
@@ -134,6 +135,9 @@ export function initPaceControls(root) {
       form.elements.pace_reference.disabled = mode.value !== 'month';
       form.elements.pace_from.disabled = form.elements.pace_to.disabled = mode.value !== 'range';
       field.disabled = input.disabled = !['months', 'selected'].includes(mode.value);
+      for (const group of form.querySelectorAll('.insight-month')) {
+        group.disabled = group.querySelector('input').disabled;
+      }
     }
     addButton.addEventListener('click', add);
     input.form.addEventListener('submit', event => {
