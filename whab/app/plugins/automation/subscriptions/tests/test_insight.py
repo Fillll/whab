@@ -4,11 +4,12 @@ from whab_plugin_subscriptions.engine import Engine
 from whab_plugin_subscriptions.insight import project
 
 
-def test_selected_month_recency_same_day_and_history():
-    class Files:
-        def read_file(self, name):
-            return None
+class Files:
+    def read_file(self, name):
+        return None
 
+
+def test_selected_month_recency_same_day_and_history():
     store = Engine(Files())
     categories = [{"id": key, "name": key, "group": "Home"} for key in ("A", "B")]
     accounts = [{"id": key, "name": key} for key in ("Checking", "Card")]
@@ -66,3 +67,20 @@ def test_selected_month_recency_same_day_and_history():
     prior = project(store.report(rows, accounts, categories, "2025-02", "USD"), "2025-02", "USD",
                     {"payee": ["Yearly"]})
     assert prior["estimatedMonthly"] == 1000 and not any(row["amount"] for row in prior["months"])
+
+
+def test_insights_keep_manual_matches_and_validate_all_candidate_charges():
+    store = Engine(Files())
+    original = {"id": "original", "date": "2024-01-07", "amount": 500, "accountId": "card",
+                "currency": "USD", "merchant": "Music"}
+    store.put(original, {"isSubscription": True, "cadence": "monthly", "score": 1}, "manual")
+    peer = {**original, "id": "new", "date": "2024-02-07", "merchant": " MUSIC "}
+    items = [original, peer, {**peer, "id": "other", "merchant": "Coffee"},
+             {**peer, "id": "unrelated", "amount": 600}, {**peer, "id": "foreign", "currency": "CAD"},
+             {**peer, "id": "unrelated-account", "accountId": "checking"}]
+    accounts = [{"id": "card", "name": "Card"}, {"id": "checking", "name": "Checking"}]
+    assert [row["id"] for row in store.insight_candidates(items, "USD")] == ["original", "new", "other"]
+    report = store.report(items, accounts, [], "2024-02", "USD", insight=True)
+    assert report["actualMonth"] == report["estimatedMonthly"] == 500
+    assert [row["id"] for row in report["transactions"]] == ["new", "original"]
+    assert report["months"] == store.report(items, accounts, [], "2024-02", "USD")["months"]

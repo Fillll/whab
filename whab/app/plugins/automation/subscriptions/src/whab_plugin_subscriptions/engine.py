@@ -168,10 +168,24 @@ class Engine:
                 self.put(peer, decision, "manual")
         self.write()
 
+    def insight_candidates(self, rows, currency):
+        # A saved payment or a new manual match must share account, amount and
+        # currency with a positive label. Narrow before sorting and hashing.
+        # The normal pattern, fingerprint, exclusion and confidence checks follow.
+        labels = self.saved["labels"]
+        if not labels:
+            return []
+        possible = {
+            (row["accountId"], row["amount"]) for row in rows
+            if row["currency"] == currency and (item := labels.get(row["id"]))
+            and item["decision"]["isSubscription"]
+        }
+        return [row for row in rows if row["currency"] == currency
+                and (row["accountId"], row["amount"]) in possible]
+
     def report(self, rows, accounts, categories, month, currency, *, insight=False):
-        # The management screen needs every review row. Insights only needs plans.
-        if insight and not self.saved["labels"]:
-            rows = []
+        if insight:
+            rows = self.insight_candidates(rows, currency)
         manual = self.manual_index(rows)
         names = {r["id"]: f"{r['group']} / {r['name']}" if r.get("group") else r["name"] for r in categories}
         account_names = {r["id"]: r["name"] for r in accounts}
