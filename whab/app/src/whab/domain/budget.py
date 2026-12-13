@@ -180,6 +180,41 @@ def _currency_history(state: dict) -> dict:
             "openingCredit": opening_credit}
 
 
+def uncategorized_spending(data):
+    """Sum the displayed cleared purchases that have no category to review."""
+    accounts = {account["id"]: account for account in data["accounts"]}
+    return sum(
+        transaction["amount"]
+        for transaction in data["transactions"]
+        if not transaction["pending"] and not transaction.get("isTransfer")
+        and transaction["amount"] > 0 and not transaction["categoryId"]
+        and (
+            transaction.get("accountId") not in accounts
+            or is_on_budget(accounts[transaction["accountId"]])
+        )
+    )
+
+
+def _planner_period(period: dict) -> dict:
+    """Preserve one month's envelope values without sending the underlying register."""
+    return {
+        **period,
+        "uncategorizedSpending": uncategorized_spending(period),
+        "toReview": sum(not row["reviewed"] and not row["pending"] for row in period["transactions"]),
+        "transactions": [],
+    }
+
+
+def planner_projection(rows: list[dict], currency: str) -> dict:
+    """Share one set of account and category metadata across the visible months."""
+    periods = [_planner_period(select_currency(row, currency)) for row in rows]
+    fields = ("month", "summary", "budget", "monthlyFundingFlow", "nextMonthFundingEditable",
+              "incomingRolloverMode", "rolloverMode", "rolloverModeEditable", "uncategorizedSpending")
+    return {**periods[0], "periods": [
+        {key: row[key] for key in fields if key in row} for row in periods
+    ]}
+
+
 def register_activity(register: dict, month: str) -> dict:
     """Read only posted activity from a currency-scoped month, without projecting balances."""
     history = _currency_history({

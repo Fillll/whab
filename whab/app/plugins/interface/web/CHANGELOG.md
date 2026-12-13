@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.79.0 — 2026-12-12
+
+PR: [#241](https://github.com/Fillll/whab/pull/241)
+
+- Request only the visible Budget months and their totals when switching pages. Highlight the destination while the fresh view loads and display the new content without a fade. Start the live register with 40 rows and create privacy masks only when hiding amounts.
+
 ## 1.78.1 — 2026-12-12
 
 PR: [#240](https://github.com/Fillll/whab/pull/240)

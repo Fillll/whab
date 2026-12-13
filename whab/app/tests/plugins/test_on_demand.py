@@ -97,3 +97,11 @@ def test_report_batch_limits_reuse_to_one_worker_and_one_operation(monkeypatch):
             raise RuntimeError("cancel")
     assert all(child.closed for child in children) and not owner.children and not other.children
     assert report(6) == 6 and len(children) == 5 and children[-1].closed
+
+
+def test_visual_interface_keeps_its_generation_worker(tmp_path):
+    from whab.plugins import UserInterface
+
+    ui = UserInterface(tmp_path, tmp_path, lambda *args, **kw: {}, render=lambda payload: b"page")
+    plugin = Plugin("fictional", "Fictional", ui=ui, contract=PluginContract(lifecycle="live"))
+    assert release_stateless(original(), plugin) is plugin

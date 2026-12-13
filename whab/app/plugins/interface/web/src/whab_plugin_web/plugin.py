@@ -15,6 +15,7 @@ plugin = Plugin(
         static=resources / "static",
         build_context=build_context,
         budget_months=5,
+        lightweight_budget=True,
         lightweight_transactions=True,
         lightweight_accounts=True,
         transaction_page_size=100,

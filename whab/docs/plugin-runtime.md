@@ -45,6 +45,12 @@ saved-state upgrade, or other capability. The maintained `example` 1.4.0 plugin
 demonstrates this contract. Legacy plugins and other families retain an accurate
 restart requirement until their adapters are implemented.
 
+The active visual worker belongs to its budget generation. Its default renderer
+reuses one compiled template environment for the same immutable UI and extension
+templates. Changing an extension replaces that environment. Each render builds a
+fresh request and context, including the current workspace, routing and amounts.
+Retiring the generation releases the worker after its leases drain.
+
 An Insights gallery request can invoke a stateless calendar report for several
 months. The host verifies the worker once, sends each month as a separate
 snapshot and closes the worker at the end of the request. A failed invocation

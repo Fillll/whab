@@ -210,6 +210,7 @@ for (const sourcePage of ['budget', 'transactions', 'insights', 'accounts', 'sub
       const legacy = sourcePage === 'transactions' && targetPage === 'transactions';
       const headers = state.requests[0].options.headers;
       assert.equal(headers[legacy ? 'X-WHAB-Transactions-Fragment' : 'X-WHAB-Page-Fragment'], '1');
+      assert.equal(headers['X-WHAB-Transactions-Page-Size'], targetPage === 'transactions' ? '40' : undefined);
       assert.equal(state.requests[0].options.cache, 'no-store');
       state.respond(0); await pending;
       assert.equal(state.replacements.length, 1);
@@ -587,4 +588,43 @@ test('canceling an Insights preview leaves the original content, address and his
   assert.deepEqual(state.histories, []);
   assert.deepEqual(state.fallbacks, []);
   state.controller.dispose();
+});
+
+test('a page switch marks only the pending link and cancellation restores the saved view', async () => {
+  const state = harness();
+  const [budget, transactions, , accounts] = state.navigationLinks;
+  const first = state.controller.navigate(address('accounts'));
+  await tick();
+  assert.equal(accounts.attributes['aria-busy'], 'true');
+  assert.equal(budget.attributes['aria-current'], 'page');
+  assert.equal(state.location.href, address('budget'));
+  const second = state.controller.navigate(address('transactions'));
+  await tick();
+  assert.equal(accounts.attributes['aria-busy'], undefined);
+  assert.equal(transactions.attributes['aria-busy'], 'true');
+  state.respond(0);
+  await first;
+  assert.equal(transactions.attributes['aria-busy'], 'true');
+  state.controller.cancelPending();
+  state.respond(1);
+  await second;
+  assert.equal(transactions.attributes['aria-busy'], undefined);
+  assert.equal(state.content(), state.original);
+  const third = state.controller.navigate(address('accounts'));
+  await tick();
+  state.respond(2);
+  await third;
+  assert.equal(accounts.attributes['aria-current'], 'page');
+  assert.equal(accounts.attributes['aria-busy'], undefined);
+  state.controller.dispose();
+});
+
+test('an explicit transaction page keeps the original bookmark offset', async () => {
+  const state = harness({page: 'budget'});
+  const pending = state.controller.navigate(address('transactions', '2026-11') + '?tx_page=2');
+  await tick();
+  assert.equal(state.requests[0].options.headers['X-WHAB-Transactions-Page-Size'], undefined);
+  state.respond(0);
+  await pending;
+  assert.equal(state.replacements.length, 1);
 });

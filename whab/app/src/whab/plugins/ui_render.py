@@ -3,6 +3,7 @@
 import json
 import math
 from dataclasses import fields
+from functools import lru_cache
 from urllib.parse import urlencode
 
 from starlette.requests import Request
@@ -22,7 +23,7 @@ from .sdk import (
     StackedMonthlyChart,
     TransactionCalendar,
 )
-from .wire import MAX_METADATA_BYTES, Frame, WireError
+from .wire import MAX_METADATA_BYTES, WireError
 
 MAX_UI_QUERY_FIELDS = 128
 
@@ -64,10 +65,18 @@ def _public(value, budget, depth=0):
             raise WireError()
     elif value is not None and type(value) is not bool:
         raise WireError()
-    try:
-        _reserve(budget, len(json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8")))
-    except (ValueError, UnicodeError):
-        raise WireError() from None
+    # Count the exact compact JSON bytes here. The transport encodes and
+    # validates the actual frame, including its surrounding protocol fields.
+    if type(value) is str:
+        try:
+            size = len(json.encoder.encode_basestring(value).encode("utf-8"))
+        except UnicodeError:
+            raise WireError() from None
+    elif type(value) in (int, float):
+        size = len(str(value))
+    else:
+        size = 5 if value is False else 4  # false, true or null
+    _reserve(budget, size)
     return value
 
 
@@ -94,9 +103,7 @@ def render_arguments(inputs, context, routing, request, templates=None, *, works
     }
     # Reuse the negotiated frame's strict scalar/depth/size validation before
     # the parent allocates or writes a worker message.
-    value = public_value(value)
-    read_arguments(value, workspace_pages=workspace_pages)
-    return value
+    return read_arguments(value, workspace_pages=workspace_pages)
 
 
 def read_arguments(value, *, workspace_pages=()):
@@ -132,17 +139,40 @@ def read_arguments(value, *, workspace_pages=()):
                    or type(content) is not str for name, content in templates.items())
             or sum(len(content.encode("utf-8")) for content in templates.values()) > 4 * 1024 * 1024):
         raise WireError()
-    Frame(value).encode()
     return value
 
 
-def render_page(ui, arguments):
-    """Run inside the trusted visual worker; no Python object crosses IPC."""
+def _base_template(ui, extensions):
     from jinja2 import ChoiceLoader, DictLoader
     from starlette.templating import Jinja2Templates
 
+    templates = Jinja2Templates(directory=ui.templates or ".")
+    if ui.resources is not None:
+        templates.env.loader = DictLoader({name.removeprefix("templates/"): raw.decode("utf-8")
+                                          for name, raw in ui.resources.files.items() if name.startswith("templates/")})
+    templates.env.loader = ChoiceLoader([templates.env.loader, DictLoader(dict(extensions))])
+    return templates.env.get_template("base.html")
+
+
+def visual_renderer(ui):
+    """Keep only compiled resources for this worker's immutable UI generation."""
+    @lru_cache(maxsize=1)
+    def template(extensions):
+        return _base_template(ui, extensions)
+
+    def render(arguments):
+        return render_page(ui, arguments, template=template)
+
+    return render
+
+
+def render_page(ui, arguments, *, template=None):
+    """Build a new context and render it inside the trusted visual worker."""
     value = read_arguments(arguments, workspace_pages=ui.workspace_pages)
     inputs, routing, request = value["input"], value["routing"], value["request"]
+    if ui.lightweight_budget:
+        for name in ("data", "status"):
+            value["context"].setdefault(name, inputs[name])
     context = ui.build_context(inputs["data"], inputs["status"], inputs["items"],
                                **{name: inputs[name] for name in ("workspace", "page", "month", "selected")})
     if type(context) is not dict:
@@ -170,12 +200,9 @@ def render_page(ui, arguments):
              "server": ("localhost", 443)}
     # The request deliberately has no app, credential, session or backend state.
     context["request"] = Request(scope)
-    templates = Jinja2Templates(directory=ui.templates or ".")
-    if ui.resources is not None:
-        templates.env.loader = DictLoader({name.removeprefix("templates/"): raw.decode("utf-8")
-                                          for name, raw in ui.resources.files.items() if name.startswith("templates/")})
-    templates.env.loader = ChoiceLoader([templates.env.loader, DictLoader(value["templates"])])
-    output = templates.env.get_template("base.html").render(context).encode("utf-8")
+    extensions = tuple(value["templates"].items())
+    root = template(extensions) if template else _base_template(ui, extensions)
+    output = root.render(context).encode("utf-8")
     if len(output) > 16 * 1024 * 1024:
         raise WireError()
     return output

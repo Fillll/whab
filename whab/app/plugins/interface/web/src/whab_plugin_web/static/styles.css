@@ -291,11 +291,18 @@ strong {
 .nav-item:hover {
   background: var(--surface);
 }
-.nav-item.active {
+.nav-item.active,
+.nav-item[aria-busy='true'] {
   background: var(--selection);
   color: var(--selection-ink);
   font-weight: 600;
 }
+.sidebar nav:has(.nav-item[aria-busy='true']) .nav-item.active:not([aria-busy]) {
+  background: transparent;
+  color: var(--text-secondary);
+  font-weight: inherit;
+}
+.nav-item[aria-busy='true'] svg,
 .nav-item.active svg {
   color: inherit;
 }
@@ -494,7 +501,6 @@ strong {
 }
 .page-content {
   padding: 38px 39px 25px;
-  animation: page-enter 0.24s ease-out;
 }
 .page-title-row {
   display: flex;
@@ -1712,7 +1718,6 @@ strong {
   margin-bottom: 28px;
   border-bottom: 1px solid var(--line);
 }
-.page-content:has([data-preview-report]) { animation: none; }
 .page-content.is-awaiting-insights { display: none !important; }
 .insight-page {
   container: insight-page / inline-size;
@@ -3192,16 +3197,6 @@ html[data-amounts='hidden'] .monthly-chart-contributors { display: none !importa
 @keyframes spin {
   to {
     transform: rotate(360deg);
-  }
-}
-@keyframes page-enter {
-  from {
-    opacity: 0;
-    transform: translateY(5px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
   }
 }
 @keyframes row-enter {

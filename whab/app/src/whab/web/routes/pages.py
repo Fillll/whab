@@ -1,9 +1,11 @@
 """Server-rendered pages and public connection status."""
 
+import asyncio
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
+from starlette.concurrency import iterate_in_threadpool
 
 from whab import __version__
 from whab.domain.accounts import account_summary
@@ -176,13 +178,23 @@ def create_router(
                 requested_page = max(1, int(request.query_params.get("tx_page", "1")))
             except ValueError:
                 requested_page = 1
+            # A live register can stream smaller batches. Direct links keep
+            # their original page offsets and the UI still sets the upper bound.
+            page_size = ui.transaction_page_size
+            requested_size = request.headers.get("X-WHAB-Transactions-Page-Size", "")
+            if (request.headers.get("X-WHAB-Page-Fragment") == "1"
+                    or request.headers.get("X-WHAB-Transactions-Fragment") == "1"):
+                if len(requested_size) <= 4 and requested_size.isdecimal() and 0 < int(requested_size) < page_size:
+                    page_size = int(requested_size)
             data = service.transaction_page(
                 workspace, transaction_range.query_month, currency, account,
                 account_ids=selected_ids, start_date=transaction_range.start, end_date=transaction_range.end,
                 search=request.query_params.get("q", ""), review=review,
-                page=requested_page, page_size=ui.transaction_page_size,
+                page=requested_page, page_size=page_size,
                 sort=request.query_params.getlist("sort"),
             )
+            if page_size != ui.transaction_page_size:
+                data["transactionPage"]["streamSize"] = page_size
         elif page == "transactions" and ui.lightweight_transactions:
             data = service.transaction_register(
                 workspace, transaction_range.query_month, currency, account,
@@ -190,6 +202,8 @@ def create_router(
             )
         elif page == "accounts" and ui.lightweight_accounts:
             data = service.account_overview(workspace, month, currency)
+        elif page == "budget" and ui.lightweight_budget:
+            data = planner_view(service, workspace, month, currency, ui.budget_months, request.query_params.get("months"))
         elif page == "budget" and ui.budget_months > 1:
             periods = [
                 select_currency(period, currency)
@@ -385,7 +399,8 @@ def create_router(
             if page == "budget":
                 vary.append("X-WHAB-Budget-Fragment")
             if page == "transactions":
-                vary.extend(("X-WHAB-Transactions-Fragment", "X-WHAB-Transactions-Sidebar"))
+                vary.extend(("X-WHAB-Transactions-Fragment", "X-WHAB-Transactions-Sidebar",
+                             "X-WHAB-Transactions-Page-Size"))
             response.headers["Vary"] = ", ".join(vary)
             if request.headers.get("X-WHAB-Page-Fragment") == "1":
                 response.headers["X-WHAB-Page-Fragment"] = "1"
@@ -402,6 +417,12 @@ def create_router(
     return router
 
 
+def planner_view(service, workspace, month, currency, maximum, requested):
+    """Send shared account/category metadata once and only the visible months."""
+    count = int(requested) if requested in {str(n) for n in range(1, maximum + 1)} else min(maximum, 3)
+    return service.planner(workspace, month, count, currency)
+
+
 def gallery_response(service, load, identifier, workspace, month, currency, ui_generation):
     """Send month activity before projecting history, then the trend and complete gallery."""
     register = service.transaction_register(workspace, month, currency)
@@ -415,8 +436,15 @@ def gallery_response(service, load, identifier, workspace, month, currency, ui_g
 
     first = totals(register_activity(register, month))
 
-    def frames():
+    async def frames():
         yield first
+        # Debounce only the expensive history pass. An aborted gallery stream
+        # can now stop before it occupies the ledger lock needed by the next page.
+        await asyncio.sleep(0.3)
+        async for frame in iterate_in_threadpool(details()):
+            yield frame
+
+    def details():
         # Always replace the initial figures with the gallery projection. A save
         # may have committed between the month-only read and the history read.
         try:

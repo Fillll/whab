@@ -61,6 +61,15 @@ def _month(value: str) -> None:
         raise StoreError("Month must be between 1900-01 and 2200-12.")
 
 
+def _period_count(month: str, count: int) -> int:
+    _month(month)
+    if type(count) is not int or not 1 <= count <= 12:
+        raise StoreError("Period count must be an integer between 1 and 12.")
+    year, number = map(int, month.split("-"))
+    remaining = (2200 - year) * 12 + (12 - number) + 1
+    return min(count, remaining)
+
+
 def _public(value):
     """Defense in depth for backend projections: never serialize private bank state."""
     if isinstance(value, dict):
@@ -1375,6 +1384,19 @@ class LedgerService:
             "transactionPage": window, "toReview": window["toReview"],
         }
 
+    def planner(self, workspace: str, month: str, count: int, currency: str) -> dict:
+        """Read the same consecutive projections, without transporting register rows."""
+        from whab.domain.budget import planner_projection
+
+        self._workspace(workspace)
+        count = _period_count(month, count)
+        currency = currency_code(currency)
+        with self._lock:
+            compact = getattr(self._store, "budget_planner", None)
+            if callable(compact) and callable(getattr(self._store, "workspace_periods", None)):
+                return _public(compact(workspace, month, count, currency))
+        return planner_projection(self.workspace_periods(workspace, month, count), currency)
+
     def workspace_periods(self, workspace: str, month: str, count: int) -> list[dict]:
         """Read consecutive core projections under the budget's shared command lock.
 
@@ -1382,12 +1404,7 @@ class LedgerService:
         therefore uses the same financial rules for local and remote storage.
         """
         self._workspace(workspace)
-        _month(month)
-        if type(count) is not int or not 1 <= count <= 12:
-            raise StoreError("Period count must be an integer between 1 and 12.")
-        year, number = map(int, month.split("-"))
-        remaining = (2200 - year) * 12 + (12 - number) + 1
-        count = min(count, remaining)
+        count = _period_count(month, count)
         with self._lock:
             read = getattr(self._store, "workspace_periods", None)
             if callable(read):

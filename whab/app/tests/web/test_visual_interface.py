@@ -73,8 +73,10 @@ def test_routes_resolve_current_projection_and_keep_exact_retained_generations_a
     asyncio.run(run())
 
 
-def test_worker_parent_context_is_data_only_and_private_request_headers_never_cross(tmp_path):
+@pytest.mark.parametrize("compact", [True, False])
+def test_worker_parent_context_is_data_only_and_private_request_headers_never_cross(tmp_path, compact):
     original = descriptor("worker")
+    original = replace(original, ui=replace(original.ui, lightweight_budget=compact))
     seen = []
     def child(arguments):
         seen.append(arguments)
@@ -87,12 +89,15 @@ def test_worker_parent_context_is_data_only_and_private_request_headers_never_cr
              "headers": [(b"authorization", b"Bearer PRIVATE"), (b"cookie", b"PRIVATE"), (b"x-whab-page-fragment", b"1")],
              "server": ("localhost", 443)}
     context = ui.build_context({"amount": 456}, {}, [], workspace="personal", page="budget", month="2000-01", selected=None)
+    context.update(data=context["_ui_inputs"]["data"], status=context["_ui_inputs"]["status"])
     context.update(url=lambda: pytest.fail("A Python URL helper must not cross IPC"), _ui_routing={
         "key": "fictional", "personal_key": "fictional", "workspace": "personal", "page": "budget",
         "month_token": "2000-01", "currency": "USD", "account_slugs": {},
     })
     response = VisualTemplates(runtime, LeasedPluginRegistry(runtime)).TemplateResponse(request=Request(scope), name="base.html", context=context)
     assert response.body == b"<p>worker:fictional:456</p>"
+    assert ("data" in seen[0]["context"]) is (not compact)
+    assert ("status" in seen[0]["context"]) is (not compact)
     assert "PRIVATE" not in repr(seen) and seen[0]["request"]["headers"] == {"x-whab-page-fragment": "1"}
 
 

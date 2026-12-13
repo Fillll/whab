@@ -388,14 +388,14 @@ def interface_documentation(app, plugins):
 def normalize(plugin):
     """Capture version-coherent resources and keep rendering code in the child."""
     from .sdk import BankUI, FileImport
-    from .ui_render import render_page
+    from .ui_render import visual_renderer
     from .ui_worker import snapshot_ui
     from .worker_resources import capture_bank_resources, capture_resources
 
     updates = {}
     if plugin.ui is not None:
         ui = snapshot_ui(plugin.ui)
-        updates["ui"] = replace(ui, render=ui.render or (lambda arguments: render_page(ui, arguments)))
+        updates["ui"] = replace(ui, render=ui.render or visual_renderer(ui))
     if plugin.bank_ui is not None:
         updates["bank_ui"] = BankUI(resources=capture_bank_resources(plugin.bank_ui))
     if plugin.file_import is not None and (plugin.file_import.resources is not None or plugin.file_import.templates is not None):

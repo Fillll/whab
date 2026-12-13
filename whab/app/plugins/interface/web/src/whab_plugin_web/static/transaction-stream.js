@@ -41,7 +41,11 @@ export function initTransactionStream({root, ready, append, changed, context = {
   async function load(value, signal) {
     const target = new URL(value, location.href);
     if (target.origin !== location.origin || scope(target) !== first) throw new Error('Transaction address changed. Reload this view.');
-    const response = await fetch(target, {signal, cache: 'no-store', headers: {'X-WHAB-Transactions-Fragment': '1', 'X-WHAB-Transactions-Sidebar': 'omit'}});
+    // Continue with the batch size accepted by the first response, including
+    // after Back/Forward or a save. A different offset could silently skip rows.
+    const headers = {'X-WHAB-Transactions-Fragment': '1', 'X-WHAB-Transactions-Sidebar': 'omit'};
+    if (root.dataset.streamSize) headers['X-WHAB-Transactions-Page-Size'] = root.dataset.streamSize;
+    const response = await fetch(target, {signal, cache: 'no-store', headers});
     if (!response.ok || response.headers.get('X-WHAB-Transactions-Fragment') !== '1' || response.url && scope(response.url) !== first) throw new Error('More transactions could not be loaded.');
     const page = new DOMParser().parseFromString(await response.text(), 'text/html');
     const fresh = JSON.parse(page.querySelector('[data-transactions-fragment]')?.dataset.pageContext || 'null');
@@ -49,7 +53,7 @@ export function initTransactionStream({root, ready, append, changed, context = {
       throw new Error('The transaction view changed. Reload this view.');
     }
     const register = page.querySelector('[data-transaction-register]');
-    if (!register || register.dataset.workspace !== root.dataset.workspace) throw new Error('The transaction response did not match this view.');
+    if (!register || register.dataset.workspace !== root.dataset.workspace || register.dataset.streamSize !== root.dataset.streamSize) throw new Error('The transaction response did not match this view.');
     const rows = [...register.querySelectorAll('.transaction-row')];
     if (rows.length > 100 || rows.some(row => !row.dataset.transactionId) || new Set(rows.map(row => row.dataset.transactionId)).size !== rows.length) {
       throw new Error('The transaction response was invalid.');

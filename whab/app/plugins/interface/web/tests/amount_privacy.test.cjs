@@ -96,7 +96,7 @@ test('prepaint preference precedes body parsing; placeholders keep a fixed lengt
   assert.equal(h.amount.title, 'Amount hidden'); assert.equal(h.input.getAttribute('aria-label'), 'Amount hidden');
   assert.equal(h.label.getAttribute('aria-valuenow'), null); assert.equal(h.label.title, 'Amount hidden');
   h.click(h.toggle);
-  assert.equal(h.root.dataset.amounts, 'shown'); assert.equal(h.amount.nextElementSibling.hidden, true);
+  assert.equal(h.root.dataset.amounts, 'shown'); assert.equal(h.body.querySelector('[data-private-mask]'), null);
   assert.equal(h.amount.title, '$1,234.56 available'); assert.equal(h.input.getAttribute('aria-label'), 'Assign $234.56');
   assert.equal(h.label.getAttribute('aria-valuenow'), '1234.56'); assert.equal(h.label.title, 'Available $1,234.56');
   assert.deepEqual(h.writes, [['whab.amounts', 'shown']]); assert.equal(h.toggle.getAttribute('aria-pressed'), 'false');
@@ -145,7 +145,7 @@ test('unavailable balances use the same mask and restore their unavailable meani
   h.click(h.toggle);
   assert.equal(balance.textContent, 'Unavailable');
   assert.equal(balance.title, 'Balance unavailable');
-  assert.equal(balance.nextElementSibling.hidden, true);
+  assert.equal(balance.nextElementSibling, null);
 });
 
 test('revealing a rounded amount opens its exact editor without changing cents', () => {
@@ -230,7 +230,7 @@ test('opaque sections, hidden controls and SVG text preserve their own visibilit
   const svg = h.document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   const text = h.document.createElementNS(svg.namespaceURI, 'text'); text.setAttribute('data-private-amount', ''); text.setAttribute('x', '42'); text.setAttribute('y', '17'); text.textContent = '$75'; svg.append(text); h.body.append(svg); h.refresh();
   const mask = text.nextElementSibling; assert.equal(mask.namespaceURI, svg.namespaceURI); assert.equal(mask.getAttribute('x'), '42'); assert.equal(mask.getAttribute('y'), '17'); assert.equal(mask.textContent, '$X,XXX');
-  h.click(h.toggle); assert.equal(mask.hidden, true); assert.equal(text.textContent, '$75');
+  h.click(h.toggle); assert.equal(mask.isConnected, false); assert.equal(text.textContent, '$75');
 });
 
 test('cross-tab synchronization, reset and unavailable storage keep the toggle usable', () => {
@@ -244,4 +244,19 @@ test('cross-tab synchronization, reset and unavailable storage keep the toggle u
   const blocked = harness({blocked: true}); blocked.click(blocked.toggle);
   assert.equal(blocked.root.dataset.amounts, 'hidden'); assert.match(blocked.status.textContent, /for this page.*unavailable/);
   assert.equal(blocked.writes.length, 0); blocked.click(blocked.input.nextElementSibling); assert.equal(blocked.root.dataset.amounts, 'shown');
+});
+
+test('visible amounts skip mask nodes until privacy is enabled on the current page', () => {
+  const h = harness();
+  assert.equal(h.toggle.hidden, false);
+  assert.equal(h.body.querySelector('[data-private-mask]'), null);
+  const fresh = new Element('span', {'data-private-amount': ''}, '$83');
+  h.body.append(fresh);
+  h.refresh();
+  assert.equal(h.body.querySelector('[data-private-mask]'), null);
+  h.click(h.toggle);
+  assert.equal(fresh.nextElementSibling.textContent, '$X,XXX');
+  h.click(h.toggle);
+  assert.equal(h.body.querySelector('[data-private-mask]'), null);
+  assert.equal(fresh.textContent, '$83');
 });
