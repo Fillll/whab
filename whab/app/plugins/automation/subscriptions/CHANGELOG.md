@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.1 — 2026-12-12
+
+PR: [#245](https://github.com/Fillll/whab/pull/245)
+
+- Load subscription costs and manual labels from public ledger rows even when portable export is unavailable. Skip the transaction scan for Insights when no labels are saved.
+
 ## 1.5.0 — 2026-12-12
 
 PR: [#244](https://github.com/Fillll/whab/pull/244)

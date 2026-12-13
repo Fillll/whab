@@ -58,8 +58,13 @@ class Subscriptions:
         ) if workspace == "demo" else base
 
     def snapshot(self, workspace):
-        snapshot = self.context.service.query("portable", workspace)
-        data = snapshot["data"]
+        # Subscription labels only need public ledger rows. A portable export
+        # also serializes unrelated budget data and can exceed transfer limits.
+        service = self.context.service
+        with service.operation_lock:
+            data = {key: service.query(key, workspace)["data"]
+                    for key in ("accounts", "categories", "transactions")}
+            snapshot = {"revision": service.revision, "data": data}
         accounts = {row["id"]: row for row in data["accounts"]}
         categories = {row["id"]: row for row in data["categories"]}
         rows = [{**row, "currency": accounts[row["accountId"]]["currency"],
