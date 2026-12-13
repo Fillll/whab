@@ -538,6 +538,22 @@ and currency. Existing filtered Monthly spending links continue to open that
 report, including links with multiple filter choices. Hide amounts also conceals
 financial values and chart shapes in tile previews.
 
+**Spending overview** shows the six months ending in the selected month.
+Open **Spending accounts** to include on-budget or off-budget accounts, or
+**Categories** for groups, individual expense categories and Uncategorized.
+Use the checkboxes for a whole section, expand it for individual choices,
+or search. **Select all** and **Select none** affect the entire picker.
+**Show by** controls the chart bands independently of the selected categories.
+Choose **Apply** to update spending, purchase count, change and trend.
+**Reset** restores on-budget accounts, all categories and group bands.
+
+The first area chart shows net spending. Refunds reduce each band and may
+take it below zero. The share chart divides each positive net amount by
+their total for that month. A gap indicates there was no positive spending.
+Hover or tap a month, or use the legend's month menu. Select a legend entry
+to highlight it on both charts. Expand **Monthly breakdown** for all values.
+Income remains the on-budget total. These controls never change budget scope.
+
 The gallery labels the period on each tile. Open a report to change it.
 Use the month and year menus or adjacent arrows in Spending overview, By
 category, Top payees, Transaction calendar and single-month plugin reports.

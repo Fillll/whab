@@ -307,6 +307,14 @@ currency, and selected month. The gallery shows each preview's period. Open
 a report to change its month using the menus or arrows, or use the date
 controls inside a multi-month report.
 
+In **Spending overview**, choose accounts and expense categories, then
+**Apply**. Expand either account section or a category group to pick
+individual entries. The default includes all on-budget accounts. **Select all**
+under accounts adds off-budget activity for this report only. Compare net
+amounts with shares of positive spending over the same six months. Use the
+legend or **Monthly breakdown** for details. See the [Web guide](../app/plugins/interface/web/README.md)
+for grouping and refund handling.
+
 For JSON data, start with `whab Practice insights list` and
 `whab Practice insights overview --month 2024-02`. Replace Practice with
 your budget name. See [Insights for agents](../app/plugins/interface/cli/README.md#insights-for-agents)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.33.0 — 2026-12-13
+
+PR: [#247](https://github.com/Fillll/whab/pull/247)
+
+- Filter `whab BUDGET insights overview` by account, group or category. Read monthly amounts and shares from `data.breakdown`. Offline help includes JSON schemas and a worked example.
+
 ## 2.32.0 — 2026-12-13
 
 PR: [#246](https://github.com/Fillll/whab/pull/246)

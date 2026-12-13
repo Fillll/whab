@@ -1895,7 +1895,21 @@ categories, balances and review flags unchanged. Reuse a request ID only for
 an identical retry. If the revision or fingerprint changed, read payments again
 and verify the row before submitting a new decision.
 
-Both spending charts accept repeated `--account`, `--group` and `--category`
+For a six-month overview ending in the chosen month, run
+`whab Practice insights overview --month 2024-02 --group-by category --group Trips`.
+The account default is on-budget. Read `data.accounts` for both sections,
+then select any accounts by name or ID with `--account`. Use `--all-accounts`
+for both sections together, optionally with `--exclude-account`. Exclusions
+alone start from on-budget accounts. Use `--group-by group` (default) to
+combine children after filtering. `data.breakdown.months` orders the
+filtered `totals` and each series' `amounts` and `sharesBps`. Divide amounts
+by 10 to the power of `currencyMinorUnits` and shares by 100 to show percentages.
+Refunds reduce net spending. Only positive net amounts contribute to shares,
+which are null if there are none. `breakdown.purchases` and
+`breakdown.changePercent` reflect the selection. Top-level summary, purchase
+count, comparison and trend retain the unfiltered on-budget scope.
+
+Spending overview, Monthly spending and Spending pace accept repeated `--account`, `--group` and `--category`
 options. Pass an exact label or ID from `insights filters` for that currency,
 including `Group / Child` or `Uncategorized`. Use `--exclude-account`,
 `--exclude-group` or `--exclude-category` to remove choices. Pick one direction

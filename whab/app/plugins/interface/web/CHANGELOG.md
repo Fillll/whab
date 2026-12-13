@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.83.0 — 2026-12-13
+
+PR: [#247](https://github.com/Fillll/whab/pull/247)
+
+- Compare spending amounts and percentage shares in linked area charts. Filter by account section, individual account, category group or child, then inspect each month in the legend or table.
+
 ## 1.82.0 — 2026-12-13
 
 PR: [#246](https://github.com/Fillll/whab/pull/246)

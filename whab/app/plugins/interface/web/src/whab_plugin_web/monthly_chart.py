@@ -98,3 +98,60 @@ def daily_spending_plot(month, focus, references, currency):
             "days": range(1, max(map(len, curves)) + 1),
             "labels": [(day, x(day)) for day in (1, 7, 14, 21, days)],
             "ticks": [(amount, y(amount)) for amount in range(bottom, top + step, step)]}
+
+
+def overview_plot(vectors, currency, *, share=False, trend=False):
+    """Stack both sides of zero separately. Never interpolate through missing shares."""
+    columns = list(zip(*vectors, strict=True))
+    high = max(sum(max(0, v or 0) for v in column) for column in columns)
+    low = min(sum(min(0, v or 0) for v in column) for column in columns)
+    step = 2500 if share else _tick_step(high - low, currency_minor_units(currency))
+    top = 10000 if share else max(step, (high + step - 1) // step * step)
+    bottom = low // step * step
+    width, height = (880, 170) if trend else (540, 202)
+    left, right = (112, width - 18) if trend else (86, width - 23)
+    count = len(columns)
+
+    def y(amount):
+        return round(18 + height * (top - amount) / (top - bottom), 2)
+
+    xs = [round(left + (right - left) * (i / (count - 1) if count > 1 else 0.5), 2) for i in range(count)]
+    ticks = [{"amount": value, "y": y(value)} for value in range(bottom, top + step, step)]
+    bands = []
+    for sign in (1, -1):
+        bases = [0] * count
+        for index, vector in enumerate(vectors):
+            if not any(sign * (v or 0) > 0 for v in vector):
+                continue
+            for start, end in _runs(vector):
+                upper, lower, dots = [], [], []
+                for i in range(start, end):
+                    amount = sign * max(0, sign * vector[i])
+                    lower.append((xs[i], y(bases[i])))
+                    bases[i] += amount
+                    upper.append((xs[i], y(bases[i])))
+                    if amount:
+                        dots.append(upper[-1])
+                if not dots:
+                    continue
+                if end - start == 1:
+                    # One isolated month still needs a visible band.
+                    upper, lower = ([(xs[start] + dx, edge[0][1]) for dx in (-13, 13)] for edge in (upper, lower))
+                bands.append({"index": index, "outline": _path(upper), "dots": dots,
+                              "area": _path(upper + lower[::-1]) + "Z"})
+    return {"width": width, "height": height + 58, "ticks": ticks, "zero": y(0), "bands": bands, "xs": xs,
+            "points": [{"x": x, "y": y(v), "spent": v} for x, v in zip(xs, vectors[0], strict=True)] if trend else [],
+            "trend": _path([(x, y(v)) for x, v in zip(xs, vectors[0], strict=True)]) if trend else ""}
+
+
+def _runs(values):
+    start = 0
+    for i, value in enumerate([*values, None]):
+        if value is None:
+            if i > start:
+                yield start, i
+            start = i + 1
+
+
+def _path(points):
+    return "M" + " L".join(f"{x},{y}" for x, y in points)

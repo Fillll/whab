@@ -14,6 +14,7 @@ from whab.plugins.ui_render import MAX_UI_QUERY_FIELDS
 from whab.web.daily_insight import daily_insight_snapshot
 from whab.web.insight_options import spending_filter_choices, visual_insight_snapshot
 from whab.web.plugin_snapshot import build_snapshot
+from whab.web.spending_overview import spending_overview
 
 _BUILTINS = {"overview": "Spending overview", "categories": "By category", "payees": "Top payees"}
 _FILTERS = {"account": "accounts", "group": "category_groups", "category": "categories"}
@@ -45,8 +46,8 @@ def _resolve(rows, text):
     return ids.pop()
 
 
-def _filters(snapshot, query, daily):
-    choices = spending_filter_choices(snapshot)
+def _filters(snapshot, query, daily, *, overview=False):
+    choices = spending_filter_choices(snapshot, include_off_budget=overview)
     selections = {}
     for key, plural in _FILTERS.items():
         include, exclude = query.getlist(key), query.getlist("exclude_" + key)
@@ -58,14 +59,25 @@ def _filters(snapshot, query, daily):
         chosen = {_resolve(rows, text) for text in include or exclude}
         selections[key] = {row["id"] for row in rows} - chosen if exclude else chosen
 
-    # Pace groups select children. Group exclusions retain uncategorized spending.
-    if "group" in selections and (daily or "exclude_group" in query):
+    if overview:
+        if "all_accounts" in query:
+            if query["all_accounts"] != "1" or "account" in query:
+                raise StoreError("Choose all accounts or include specific accounts.")
+            if "exclude_account" not in query:
+                yield "overview_account_all", "1"
+        elif "exclude_account" in query:
+            selections["account"] &= {row.id for row in snapshot.accounts if row.on_budget}
+        yield "overview_group", query.get("group_by", "group")
+    # Pace and overview groups select children. Group exclusions retain uncategorized spending.
+    if "group" in selections and (daily or overview or "exclude_group" in query):
         groups = selections.pop("group")
         members = {row["id"] for row in choices["categories"]
                    if row["group_id"] in groups or (not row["group_id"] and "exclude_group" in query)}
         selections["category"] = members & selections.get("category", members)
     for key, identifiers in selections.items():
         field = "pace_" + key if daily else "insight_" + ("category_group" if key == "group" else key)
+        if overview:
+            field = "overview_" + key
         if not identifiers:
             yield field + "_none", "1"
         for identifier in sorted(identifiers):
@@ -218,6 +230,8 @@ def read_insights(service, registry, preferences, report, query):
             allowed.update({"compare", "reference"})
         if 5 in versions:
             allowed.add("day")
+    elif report == "overview":
+        allowed.update(_REPEATABLE - {"reference"}, {"group_by", "all_accounts"})
     elif report not in _BUILTINS and report != "filters":
         raise StoreError("Unknown report. Check insights list.")
     _check(query, allowed)
@@ -244,6 +258,13 @@ def read_insights(service, registry, preferences, report, query):
         data.update(_plugin(service, registry, plugin, query, view))
     else:
         data.update(_builtin(report, view))
+        if report == "overview":
+            snapshot = build_snapshot("personal", view)
+            fields = QueryParams(list(_filters(snapshot, query, False, overview=True)))
+            options, chart = spending_overview(snapshot, view, fields, service)
+            if "error" in options:
+                raise StoreError(options["error"])
+            data.update(breakdown=chart, accounts=options["accounts"])
     if revision != service.revision:
         raise HTTPException(409, "Budget changed during the report. Run the read again.")
     return {"budgetId": service.budget_id, "revision": revision, "data": data}

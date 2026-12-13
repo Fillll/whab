@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.100.0 — 2026-12-13
+
+PR: [#247](https://github.com/Fillll/whab/pull/247)
+
+- Spending overview now reports six months of filtered expense totals, shares and purchase counts for one currency. On-budget accounts remain the default. Explicitly including off-budget accounts affects only this report.
+
 ## 2.99.0 — 2026-12-12
 
 PR: [#243](https://github.com/Fillll/whab/pull/243)

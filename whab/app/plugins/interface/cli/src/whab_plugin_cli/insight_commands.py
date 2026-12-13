@@ -11,7 +11,8 @@ _REPORTS = {
     "list": ("Discover built-in and enabled plugin reports on this budget", ""),
     "filters": ("List eligible account, group and category labels and IDs", "--currency USD"),
     "summary": ("Read the core monthly budget summary", "--month 2026-02 --currency USD"),
-    "overview": ("Read income, spending, purchase count, change and the six-month trend", "--month 2026-02"),
+    "overview": ("Read the monthly summary and six-month spending amounts and shares",
+                 "--month 2026-02 --group-by category --group Travel"),
     "categories": ("Rank positive net expense totals with uncategorized spending separate", "--month 2026-02"),
     "payees": ("Read the five largest payees after categorized refunds", "--month 2026-02"),
     "monthly-spending": ("Read monthly totals and aligned stacked series",
@@ -26,7 +27,7 @@ _REPORTS = {
 _HELP = """Reports return read-only JSON for graphing. Start with whab BUDGET insights list.
 For subscriptions use data.choices. For other reports use insights filters
 for labels or IDs. Repeat a filter to include several choices. Different filters
-intersect. Omit filters for all. Only subscriptions set-label writes labels.
+intersect. Accounts default to on-budget. Only subscriptions set-label writes labels.
 Check budgetId, revision and data.currency before combining reads. Monetary values
 are integer minor units. Divide by 10 ** data.currencyMinorUnits for display.
 Plugin records are in data.insights. Chart values follow chart.months in order.
@@ -34,7 +35,7 @@ Daily arrays start on day 1 and stop at the last observed day. A calendar day
 shows signed cash flow (outgoing negative), unlike positive spending totals.
 If a report is missing, verify plugin status. Correct filters or retry a changed
 revision. Only enabled plugins can run. Detailed output can contain private data."""
-_FIELDS = ("plugin", "month", "currency", "from", "to", "group_by", "contributors", "compare",
+_FIELDS = ("plugin", "all_accounts", "month", "currency", "from", "to", "group_by", "contributors", "compare",
            "reference", "day", "account", "group", "category", "exclude_account", "exclude_group", "exclude_category")
 
 
@@ -64,12 +65,24 @@ before using insights subscriptions set-label. No model or bank sync runs."""
         if report in {"monthly-spending", "spending-pace", "plugin"}:
             command.add_argument("--from", help="Inclusive first YYYY-MM for monthly bars or a range average (up to 24 months)")
             command.add_argument("--to", help="Inclusive last YYYY-MM. Monthly bars default to six months ending at --month.")
+        if report == "overview":
+            command.add_argument("--all-accounts", action="store_const", const="1",
+                                 help="Include off-budget accounts too. Can combine with --exclude-account.")
+            command.epilog += """
+For overview, data.accounts includes off-budget choices. Use --account for
+an explicit selection from either section. The unfiltered budget summary,
+trend, purchases and changePercent stay intact. Read data.breakdown for the
+filtered totals, purchase count, change and series in months order. amounts
+are signed net expenses. sharesBps uses 10000 for 100% of positive net
+spending and null for a month without any positive balances."""
+        if report in {"overview", "monthly-spending", "spending-pace", "plugin"}:
             for key, label in (("account", "account name"), ("group", "category group"), ("category", "Group / Child or Uncategorized")):
                 selection = command.add_mutually_exclusive_group()
                 selection.add_argument("--" + key, action="append", help=f"Include by {label} or ID. Repeatable.")
                 selection.add_argument("--exclude-" + key, action="append", help=f"Exclude by {label} or ID. Repeatable.")
-        if report in {"monthly-spending", "plugin"}:
+        if report in {"overview", "monthly-spending", "plugin"}:
             command.add_argument("--group-by", choices=("group", "category"), help="Stack by category group (default) or category")
+        if report in {"monthly-spending", "plugin"}:
             command.add_argument("--contributors", action="store_const", const="1",
                                  help="Include up to five contributing payees, accounts, categories and amounts per bucket")
         if report in {"spending-pace", "plugin"}:

@@ -273,6 +273,17 @@ test('bulk picker actions include hidden rows and distinguish all, subsets and e
     ['insight_category_group_none', '1'], ['insight_category_none', '1'],
   ]);
 
+  const overview = facet('overview_account', 'All accounts', 3);
+  overview.dataset.compactSelection = '';
+  const writeOverview = initMonthlyFilter(overview);
+  const all = new URLSearchParams();
+  writeOverview(all);
+  assert.equal(all.get('overview_account_all'), '1');
+  overview.deselect.events.click();
+  const none = new URLSearchParams();
+  writeOverview(none);
+  assert.deepEqual([...none], [['overview_account_none', '1']]);
+
   const pace = facet('pace_category', 'All categories', 150);
   pace.dataset.compactSelection = '';
   const writePace = initMonthlyFilter(pace);

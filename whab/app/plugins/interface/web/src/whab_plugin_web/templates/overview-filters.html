@@ -1,0 +1,25 @@
+{% from 'insight-filter.html' import monthly_multiselect with context %}
+{% set opts = overview_options %}
+<form class="monthly-insight-filters overview-filters" data-overview-form method="get" action="{{ request.url.path }}"
+      data-monthly-filter-max-fields="{{ opts.max_fields }}">
+  <input type="hidden" name="insight_report" value="overview">
+  {{ monthly_multiselect('Spending accounts', 'overview_account', opts.accounts, opts.account_ids,
+                         'All accounts', true, opts.account_none, true, opts.account_groups) }}
+  {{ monthly_multiselect('Categories', 'overview_category', opts.categories, opts.category_ids,
+                         'All categories', true, opts.category_none, true, expense_groups) }}
+  <fieldset class="monthly-insight-mode">
+    <legend>Show by</legend>
+    <div>
+      {% for key, name in [('group','Groups'), ('category','Categories')] %}
+        <label><input class="sr-only" type="radio" name="overview_group" value="{{ key }}"
+                      {% if opts.group_by == key %}checked{% endif %}><span>{{ name }}</span></label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <button class="button secondary" type="submit" data-overview-apply>Apply</button>
+  <a class="text-link" href="{{ url('insights', insight_report='overview') }}">Reset</a>
+  <p class="field-error monthly-insight-filter-limit" data-monthly-filter-limit-error role="alert" hidden>
+    Too many filters. Select fewer accounts or categories.
+  </p>
+</form>
+{% if opts.error %}<p class="field-error" role="alert">{{ opts.error }}</p>{% endif %}

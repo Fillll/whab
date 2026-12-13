@@ -5,9 +5,8 @@ from dataclasses import replace
 
 from whab.domain.dates import shift_month, today
 from whab.plugins.sdk import MAX_INSIGHT_MONTHS, DailySpendingComparison, _insight_month
-from whab.plugins.ui_render import MAX_UI_QUERY_FIELDS
 from whab.services.ledger import InsightRangeTooLarge
-from whab.web.insight_options import spending_filter_choices
+from whab.web.insight_options import compact_filters, spending_filter_choices
 
 
 def _label(month):
@@ -34,42 +33,10 @@ def _references(mode, options):
     raise ValueError("Choose a listed comparison.")
 
 
-def _filters(snapshot, query):
-    choices = spending_filter_choices(snapshot)
-    options = {"max_fields": MAX_UI_QUERY_FIELDS}
-    ledger_filters = {}
-    for key, plural in (("account", "accounts"), ("category", "categories")):
-        name = "pace_" + key
-        available = [row["id"] for row in choices[plural]]
-        include = set(query.getlist(name))
-        exclude = set(query.getlist(name + "_except"))
-        none = query.getlist(name + "_none")
-        native = query.getlist(name + "_set")
-        # A plain HTML form with all checkboxes unchecked sends only its presence marker.
-        if native == ["1"] and not include and not exclude and not none:
-            none = ["1"]
-        options[plural] = choices[plural]
-        options[key + "_ids"] = [value for value in available if value in include or (exclude and value not in exclude)]
-        options[key + "_none"] = bool(none or (exclude and not options[key + "_ids"]))
-        if (sum(map(bool, (include, exclude, none))) > 1 or (none and none != ["1"])
-                or (native and (native != ["1"] or exclude))):
-            options["error"] = f"Choose {plural} to include, exclude, or deselect all."
-        elif (include | exclude).difference(available):
-            options["error"] = f"Choose {plural} available for this budget and currency."
-        elif options[key + "_none"]:
-            ledger_filters["match_none"] = True
-        elif include or exclude:
-            values = options[key + "_ids"]
-            if key == "category":
-                values = [None if value == "uncategorized" else value.removeprefix("category:") for value in values]
-            ledger_filters[key + "_ids"] = tuple(values)
-    return options, ledger_filters
-
-
 def daily_insight_snapshot(snapshot, query, service):
     observed = today()
     focus = query.get("pace_focus", min(snapshot.month, observed[:7]))
-    options, filters = _filters(snapshot, query)
+    options, filters = compact_filters(spending_filter_choices(snapshot), query, "pace")
     options.update(focus=focus, mode=query.get("pace_mode", "previous"), latest=observed[:7])
     try:
         _insight_month(focus)
