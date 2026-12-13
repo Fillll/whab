@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.79.1 — 2026-12-12
+
+PR: [#242](https://github.com/Fillll/whab/pull/242)
+
+- Choose months and years from menus in Spending pace and Monthly spending when a browser such as desktop Safari displays month inputs as plain text. Browsers with native month pickers keep them.
+
 ## 1.79.0 — 2026-12-12
 
 PR: [#241](https://github.com/Fillll/whab/pull/241)
