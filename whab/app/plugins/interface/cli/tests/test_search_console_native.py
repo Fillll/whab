@@ -17,6 +17,7 @@ def test_real_console_search_and_separate_category_edit_preserve_history(tmp_pat
     env = {**os.environ, "HOME": str(tmp_path), "WHAB_HOME": str(home), "WHAB_UI": "",
            "WHAB_PLUGINS": "", "WHAB_STORAGE": "sqlite", "ALLOW_LIVE_PLAID": "false"}
     env.pop("WHAB_BUDGET", None)
+    env.pop("CODEX_THREAD_ID", None)
     executable = Path(sys.executable).parent / "whab"
 
     def cli(*args):
@@ -107,6 +108,21 @@ def test_real_console_search_and_separate_category_edit_preserve_history(tmp_pat
         run(budget, "tags", "delete", key)
         history = run(budget, "tags", "history", ids[0])["data"]
         assert len(history) == 4 and history[-1]["actor"]["name"] == "Codex"
+        # Real independent CLI processes share one fictional session across operations.
+        env.update(WHAB_AGENT="Codex", WHAB_SESSION_ID="session-a", WHAB_SESSION_NAME="Fictional review")
+        run(budget, "trnx", "categorize", ids[0], "--category", "Groceries", "--batch", "b1")
+        run(budget, "trnx", "note", ids[0], "--append", "Checked", "--batch", "b2")
+        run(budget, "tags", "assign", identifiers["before"], "--tag", "Tax", "--reason", "Fictional expense")
+        result = run(budget, "trnx", "history", ids[0], "--field", "category")["data"]
+        event = result["events"][0]
+        assert event["session"]["id"] == "session-a" and event["actor"]["interface"] == "cli"
+        assert run(budget, "history", "show", event["eventId"])["data"]["events"][0] == event
+        assert run(budget, "history", "sessions", "--agent", "Codex")["data"]["total"] == 1
+        events = run(budget, "history", "session", "session-a", "--agent", "Codex")["data"]
+        assert events["summary"]["transactions"] == 2 and events["summary"]["tagsAssigned"] == 1
+        assert run(other, "history", "sessions")["data"]["total"] == 0
+        assert run(budget, "history", "list", "--batch", "b2")["data"]["total"] == 1
+        assert run(budget, "trnx", "history", ids[0], "--original")["data"]["transaction"]["original"]["amount"] == 1200
     endpoint = home / "run/sandbox/host.json"
     deadline = monotonic() + 15
     while endpoint.exists() and monotonic() < deadline:

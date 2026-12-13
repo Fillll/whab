@@ -132,6 +132,9 @@
 {% set plugin_categories = {'interface': 'Interfaces', 'ingestion': 'Ingestion', 'insight': 'Insights', 'storage': 'Storage', 'automation': 'Automation', 'extension': 'Extensions'} %}
 {% set visible_plugins = manager.plugins|rejectattr('installed', 'equalto', false)|rejectattr('category', 'equalto', 'example')|rejectattr('id', 'equalto', 'example')|list %}
 {% macro plugin_status(plugin) %}{% if plugin.selection_control=='management' %}Installed · management tool{% elif plugin.required %}Required{% elif plugin.active and plugin.enabled %}Enabled{% elif plugin.active %}Will disable after restart{% elif plugin.enabled %}Will enable after restart{% else %}Disabled{% endif %}{% endmacro %}
+<dialog class="audit-panel" aria-label="Transaction history" data-audit-panel>
+  <button class="icon-button" type="button" data-close-dialog aria-label="Close history">{{ icon('close', 20) }}</button>
+</dialog>
 <dialog class="modal settings-modal settings-window" id="settings-dialog" aria-label="Settings">
   <button class="icon-button settings-close" type="button" data-close-dialog aria-label="Close Settings">{{ icon('close', 20) }}</button>
   <aside class="settings-sidebar">
@@ -165,8 +168,12 @@
     <p class="settings-notice" data-appearance-status role="status" aria-live="polite">Changes apply immediately and are remembered in this browser.</p>
   </fieldset>
 </article>
-<article data-settings-page data-budget-history hidden id="budget-history-page" aria-label="Budget history">
-  {{ heading('Budget history', 'Inspect financial changes and review a reversal before saving it.', false) }}
+<article data-settings-page hidden id="budget-history-page" aria-label="Budget history">
+  {% include "audit.html" %}
+</article>
+<article data-settings-page data-budget-history hidden data-settings-parent="budget-history-page" id="budget-reversals-page" aria-label="Snapshots and undo">
+  <button type="button" class="settings-back" data-settings-back>{{ icon('chevron-left', 14) }} Budget history</button>
+  {{ heading('Snapshots and undo', 'Inspect financial changes and review a reversal before saving it.', false) }}
   <p class="settings-notice">History starts when this feature is enabled. Agent names are self-declared. Bank credentials, sync cursors and receipt images are not restored or replayed.</p>
   <div class="history-actions"><button type="button" class="button secondary" data-history-refresh>Refresh</button><button type="button" class="button secondary" data-history-snapshot>New snapshot</button><button type="button" class="button secondary" data-history-baseline>Preview baseline restore</button></div>
   <p data-history-status role="status" class="settings-notice"></p>

@@ -180,6 +180,7 @@ class Authority:
                     name, values = values['operation'], values['parameters']
                 if name == 'history_apply':
                     info = {**info, 'operation': 'history', 'action': values['action'], 'target': values.get('target')}
+                info = {**info, **candidate.pop("historySource", {})}
                 restored_workspace = candidate.pop("historyRestore", None)
                 for workspace, old in self._data['workspaces'].items():
                     if workspace != operation.workspace or workspace == restored_workspace:

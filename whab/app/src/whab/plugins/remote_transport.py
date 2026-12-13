@@ -184,8 +184,9 @@ class RemoteStore:
             metadata = getattr(self, "_history_context", None)
             # Ordinary commands retain their original wire shape for older hosts.
             # Category provenance already travels in its explicit payload field.
-            if metadata and (metadata.get('batchId') or metadata.get('actor', 'User') not in {'User', payload.get('categoryAgent')}):
+            if metadata and (metadata.get('origin', {}).keys() - {'interface'} or metadata.get('batchId') or metadata.get('actor', 'User') not in {'User', payload.get('categoryAgent')}):
                 intent["history"] = {k: v for k, v in metadata.items() if k in {"actor", "actorKind", "batchId"}}
+                intent["history"].update({k: v for k, v in metadata.get("origin", {}).items() if k != "interface"})
             if self._pending is not None:
                 if {key: value for key, value in self._pending.items() if key not in {"request_id", "expected_revision"}} != intent:
                     raise StoreError("Confirm the previous remote change by retrying it before making another.")
@@ -546,6 +547,10 @@ class RemoteStore:
                 yield
             finally:
                 self._history_context = previous
+
+    def history_search(self, workspace, parameters, annotations):
+        # The authority owns its ledger and annotation history. No client labels cross this boundary.
+        return self._query('history', workspace, parameters={'audit': parameters})
 
     def budget_history(self, workspace, limit=50, before=None, target=None, snapshot=False):
         return self._query('history', workspace, parameters={'limit': limit, 'before': before, 'target': target, 'snapshot': snapshot})

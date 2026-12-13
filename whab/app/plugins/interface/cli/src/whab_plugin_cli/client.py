@@ -13,6 +13,7 @@ lazy import httpx
 from whab.plugins import validate_category_agent
 from whab.plugins.documentation import core_document, installed_catalog
 
+from . import audit_commands
 from .bank_commands import add_bank_parser, bank_error, bank_request
 from .config import ConfigError, connection_defaults
 from .errors import PluginSelectionError, selection_error
@@ -70,6 +71,9 @@ def parser(argv=(), *, defaults=None):
         feature.add_argument("action", help="Public action name listed by query features; append --help for installed documentation")
     for command_parser in (command, commands.choices["feature-query"], commands.choices["feature-command"]):
         command_parser.add_argument("--parameters", required=True, help="JSON object; use '-' to read standard input")
+    feature_write = commands.choices["feature-command"]
+    feature_write.add_argument("--agent", type=validate_category_agent, help="Declared agent for this plugin decision")
+    command.add_argument("--audit-agent", type=validate_category_agent, help="Declare an audit actor without changing category attribution")
     for command_parser in (command, commands.choices["feature-command"]):
         command_parser.add_argument("--revision", required=True, help="Revision returned by the read used to make this decision")
         command_parser.add_argument("--request-id", required=True, help="Unique intent ID; retain it unchanged for an exact retry")
@@ -129,11 +133,16 @@ def request(args, token=None):
         return token, "POST", path + "/queries", {"json": {
             "operation": "feature" if args.kind == "feature-query" else args.operation, "workspace": args.workspace, "parameters": payload,
         }}
+    history = audit_commands.metadata(args)
+    if getattr(args, "batch", None):
+        history["batchId"] = args.batch
+    if args.kind == "feature-command" and getattr(args, "agent", None):
+        history.update(actor=args.agent, actorKind="agent")
     return token, "POST", path + "/commands", {"json": {
         "operation": "feature" if args.kind == "feature-command" else args.operation,
         "workspace": args.workspace, "payload": payload,
         "request_id": args.request_id, "expected_revision": args.revision,
-        **({"history": {"batchId": args.batch}} if getattr(args, "batch", None) else {}),
+        **({"history": history} if history else {}),
     }}
 
 
@@ -168,6 +177,7 @@ def _local(args):
             local.url, local.budget = str(client.base_url), args.budget or "default"
             _, method, path, kwargs = request(local, "x" * 32)
             path = prefix + path.partition("/budgets/" + quote(local.budget, safe=""))[2]
+        kwargs.setdefault("headers", {})["X-WHAB-Interface"] = "cli"
         with client.stream(method, path, **kwargs) as response:
             raw = bytearray()
             for chunk in response.iter_bytes():

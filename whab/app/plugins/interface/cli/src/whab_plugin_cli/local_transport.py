@@ -36,7 +36,7 @@ class LocalClient:
 
     @contextmanager
     def stream(self, method, path, *, params=None, json=None, content=None, headers=None):
-        request_headers = {**self.headers, **(headers or {})}
+        request_headers = {**self.headers, **(headers or {}), "X-WHAB-Interface": "cli"}
         body = content
         if json is not None:
             from json import dumps

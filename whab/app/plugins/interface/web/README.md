@@ -814,3 +814,27 @@ In **Insights → Spending pace**, hover, tap or focus the chart and use the arr
 ## Transaction tags
 
 The [register and Insights guide](../../../../docs/usage.md#transaction-tags) covers the tag picker. Use Tab to reach a cell, Enter or Space to open its dialog, Tab to reach actions and Escape to close. The tag column has a separate visibility preference. The filter URL repeats `tag` and `exclude_tag` with stable IDs and uses `untagged=1` for empty membership. The local host owns `POST /api/transaction-tags`. See the `transactions.tags.*` schemas in [operations.json](src/whab_plugin_web/operations.json). Editing tags leaves category attribution and review state intact.
+
+## Transaction history
+
+Use the history button next to a payee to see the current payment, the original
+record if known, provider values retained for overrides and the most recent
+editor of each recorded field. Expand an event for identifiers and exact values.
+A missing original means WHAB cannot prove the creation from the available
+journal. The earliest known state may already include edits. A payment that
+changed IDs when posted links to its pending history where the provider supplied
+a recorded replacement.
+
+Click a session name to see all its changes in this budget. **Back** returns to
+the payment. **Open in Transactions** locates the transaction in the register.
+**Settings → Budget history** also searches across transactions. Open **More
+filters** to combine IDs, actor, interface, account, category, payee, operation
+and local timestamps. Bookmark the internal URL to reopen the search. URLs can
+contain your search terms and IDs. Keep them private. Use **Snapshots and undo**
+for the existing guarded actions. Sessions are read-only and have no rollback.
+
+For acceptance use a fictional ledger with two payments in one session.
+Test the register drawer with the keyboard, follow the session, inspect the
+other payment, go back and close. Confirm the selected row retains focus.
+Check privacy mode, light and dark themes, compact WebKit, escaped labels
+and filtered Settings bookmarks. Session links stay within the current budget.

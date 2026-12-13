@@ -99,7 +99,9 @@ class TransactionTags:
             return name, raw, {"version": 1, "tags": [], "members": {}, "history": []}
         try:
             doc = json.loads(raw)
-            if (set(doc) != {"version", "tags", "members", "history"} or doc["version"] != 1
+            if (set(doc) - {"posted"} != {"version", "tags", "members", "history"} or doc["version"] != 1
+                    or type(doc.get("posted", {})) is not dict
+                    or any(not isinstance(k, str) or not isinstance(v, str) for k, v in doc.get("posted", {}).items())
                     or type(doc["history"]) is not list or type(doc["tags"]) is not list):
                 raise ValueError
             known = set()
@@ -138,10 +140,8 @@ class TransactionTags:
         for old, new in pairs:
             if new in posted and old in members:
                 members[new] = list(dict.fromkeys(members.get(new, []) + members.pop(old)))
-                for event in doc["history"]:
-                    if event["transactionId"] == old:
-                        event.setdefault("originalTransactionId", old)
-                        event["transactionId"] = new
+                # Follow a provider replacement for membership without changing a past event.
+                doc.setdefault("posted", {})[old] = new
                 changed = True
         if changed:
             self.context(writable=True).write_file(name, json.dumps(doc, separators=(",", ":")).encode())
@@ -161,6 +161,11 @@ class TransactionTags:
             selection = TagIndex(doc, ids, True).select(query)
             return [key for key in ids if selection.matches({"id": key})]
 
+    def audit_records(self, workspace):
+        _, _, doc = self._load(workspace, readonly=True)
+        provider = self._provider()
+        return [*doc["history"], *(provider(workspace, history=True) if provider else ())]
+
     def index(self, workspace):
         with self.service.operation_lock:
             _, _, doc = self._load(workspace, readonly=True)
@@ -175,13 +180,20 @@ class TransactionTags:
             index = TagIndex(doc, (), bool(provider))
             action = request.action
             ids = list(dict.fromkeys(request.transactionIds))
-            actor = {"kind": "agent", "name": text(request.agent)} if request.agent is not None else {"kind": "user", "name": "User"}
+            from whab.domain.attribution import annotation, attribution, declared
+            with attribution.set(declared(getattr(request, "history", None), request.agent)):
+                details = annotation()
+            actor = details["actor"]
             result = {"budgetId": service.budget_id, "revision": service.revision, "action": action,
                       "dryRun": request.dryRun, "subscriptionAvailable": bool(provider)}
             if action == "list":
                 return {**result, "data": list(index.definitions.values())}
             if action == "history":
-                events = [*doc["history"], *(provider(workspace, history=True) if provider else [])]
+                posted = doc.get("posted", {})
+                events = [dict(row, originalTransactionId=row.get("originalTransactionId", row["transactionId"]),
+                               transactionId=posted[row["transactionId"]]) if row["transactionId"] in posted else row
+                          for row in doc["history"]]
+                events.extend(provider(workspace, history=True) if provider else [])
                 return {**result, "data": sorted((row for row in events if not ids or row["transactionId"] in ids),
                                                  key=lambda row: row["at"], reverse=True)}
             if not self.writable:
@@ -193,7 +205,7 @@ class TransactionTags:
 
             def record(tx, tag, operation):
                 event = {"transactionId": tx, "tagId": tag["id"], "tag": tag["name"],
-                         "action": operation, "actor": actor, "at": now}
+                         "action": operation, **details, "at": now}
                 changes.append(event)
                 doc["history"].append(event)
 
@@ -234,7 +246,7 @@ class TransactionTags:
                     if not provider:
                         raise StoreError("Enable or update Subscriptions on this budget. AI is optional.")
                     keys.remove("subscription")
-                    subscription = dict(ids=ids, adding=adding, actor=actor, cadence=request.cadence)
+                    subscription = dict(ids=ids, adding=adding, actor=actor, cadence=request.cadence, audit=details)
                     changes.extend(provider(workspace, **subscription))
                 elif request.cadence:
                     raise StoreError("Billing frequency requires Subscription.")

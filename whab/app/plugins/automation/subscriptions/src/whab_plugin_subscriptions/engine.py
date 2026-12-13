@@ -7,7 +7,7 @@ import math
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
 
-from whab.plugins import StoreError
+from whab.plugins import StoreError, history_annotation
 
 CADENCES = ("monthly", "annual", "quarterly", "weekly", "unknown")
 DEFAULTS = {
@@ -149,14 +149,18 @@ class Engine:
                 result.setdefault(pattern(row), item)
         return result
 
-    def put(self, row, decision, source, *, actor=None, manual=None):
+    def put(self, row, decision, source, *, actor=None, manual=None, audit=None):
         previous = self.label(row, manual)
-        if positive(previous) != positive({"decision": decision}):
+        prior = previous and previous["decision"]
+        if prior != decision:
+            details = audit or history_annotation(actor)
+            if source != "manual":
+                details.update(actor={"kind": "plugin", "name": source}, origin={"interface": "plugin"})
+            changed = positive(previous) != positive({"decision": decision})
             self.saved.setdefault("tagHistory", []).append({
                 "at": datetime.now(UTC).isoformat(), "tagId": "subscription", "tag": "Subscription",
-                "transactionId": row["id"], "action": "assign" if positive({"decision": decision}) else "remove",
-                "actor": actor or ({"kind": "user", "name": "User"} if source == "manual"
-                                   else {"kind": "automation", "name": source}),
+                "transactionId": row["id"], **details, "beforeDecision": prior, "afterDecision": decision,
+                "action": ("assign" if positive({"decision": decision}) else "remove") if changed else "classify",
             })
         self.saved["labels"][row["id"]] = {
             "fingerprint": fingerprint(row),
@@ -179,9 +183,10 @@ class Engine:
             )
         # Correct the complete matching payment pattern, including older AI guesses.
         manual = self.manual_index(rows)
+        audit = history_annotation()
         for peer in rows:
             if pattern(peer) == pattern(row) and not excluded(peer):
-                self.put(peer, decision, "manual", manual=manual)
+                self.put(peer, decision, "manual", manual=manual, audit=audit)
         self.write()
 
     def insight_candidates(self, rows, currency):

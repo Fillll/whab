@@ -79,3 +79,11 @@ The packaged [operations.json](src/whab_plugin_subscriptions/operations.json) do
 ## Subscription tag
 
 The register reads classifications from this plugin. No separate membership list is maintained for Subscription. The local adapter restricts edits to eligible posted expenses, saves explicit positive or negative decisions, and can retain an existing cadence. Manual labels stay attached by payment ID. Explicit decisions take precedence over inference. Tag edits target the selected payments. The plan editor applies a correction to matching payments and its existing pattern rules govern reuse. Optional `tagHistory` in the version 1 labels file records actual membership changes going forward. Existing files need no rewrite or invented history. Detailed Insights can narrow charges by tag after plan recency is determined. The gallery always uses all plans.
+
+## Transaction history
+
+The plugin records changes to classification and billing cadence with its
+portable labels. Manual corrections can include the editing agent and session.
+Automated decisions identify the plugin. The budget history inspector reads
+these events while Subscriptions is enabled. Legacy membership records remain
+available without inferred dates, billing decisions or session labels.

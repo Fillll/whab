@@ -12,6 +12,7 @@ HASH = 'a' * 64
 
 @pytest.fixture
 def history_cli(monkeypatch, tmp_path):
+    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
     calls, state = [], {'fail':False, 'hash':HASH}
     def respond(request):
         calls.append(request)

@@ -2769,60 +2769,79 @@
       "availability": "WHAB 2.60+, CLI 2.3+, and Plaid 1.7+; provider must declare BankAdapter.supports_investments. Plaid Investments must be separately enabled/consented. Investment history availability varies by institution; default window is two years."
     },
     {
-      "permissions": "Authenticated server access to this selected budget over verified HTTPS.",
-      "scope": "Explicit budget and personal/demo workspace; currencies are never combined.",
-      "name": "history",
-      "kind": "query",
-      "summary": "Read permanent financial history. Legacy empty original-field maps from imported agent annotations are readable without rewriting historical snapshots or hashes; unknown original-field keys remain rejected.",
-      "input": {
+     "permissions": "Authenticated server access to this selected budget over verified HTTPS.",
+     "scope": "Explicit budget and personal/demo workspace; currencies are never combined.",
+     "name": "history",
+     "kind": "query",
+     "summary": "Read permanent financial history. Legacy empty original-field maps from imported agent annotations are readable without rewriting historical snapshots or hashes; unknown original-field keys remain rejected. For an audit view pass only audit. Read data.next until null. Session IDs belong to the named agent and workspace. Unknown origin, identity and session fields remain null.",
+     "input": {
+      "type": "object",
+      "description": "Explicit budget/workspace history parameters.",
+      "properties": {
+       "limit": {"type":"integer","description":"Page size, 1–100.","minimum":1,"maximum":100,"default":50},
+       "before": {"type":"string","description":"Exact data.next cursor from the preceding page; omit to start with newest entries. Stop when next is null."},
+       "target": {"type":"string","description":"Entry/batch ID from history; baseline is accepted only with snapshot:true."},
+       "snapshot": {"type":"boolean","description":"Return a historical financial snapshot instead of entry metadata."},
+       "audit": {
         "type": "object",
-        "description": "Explicit budget/workspace history parameters.",
-        "properties": {
-          "limit": {
-            "type": "integer",
-            "description": "Page size, 1–100.",
-            "minimum": 1,
-            "maximum": 100,
-            "default": 50
-          },
-          "before": {
-            "type": "string",
-            "description": "Exact data.next cursor from the preceding page; omit to start with newest entries. Stop when next is null."
-          },
-          "target": {
-            "type": "string",
-            "description": "Entry/batch ID from history; baseline is accepted only with snapshot:true."
-          },
-          "snapshot": {
-            "type": "boolean",
-            "description": "Return a historical financial snapshot instead of entry metadata."
-          }
-        },
+        "description": "Pass this alone as parameters.audit. Filters intersect. Names are not identifiers.",
+        "properties": {"transaction":{"type":"string","description":"--transaction Exact transaction ID"},"account":{"type":"string","description":"--account Account name or ID"},"payee":{"type":"string","description":"--payee Payee substring"},"category":{"type":"string","description":"--category Category name, parent or ID"},"field":{"type":"string","description":"--field Changed field such as category, memo, amount, date, review, tags or subscription"},"actor":{"type":"string","description":"--actor Exact actor label"},"actorType":{"type":"string","description":"--actor-type user, agent, importer, provider, plugin or system"},"interface":{"type":"string","description":"--interface web, cli, api, import, bank, plugin or background"},"agent":{"type":"string","description":"--agent Exact declared agent label"},"sessionId":{"type":"string","description":"--session-id Stable session ID"},"batchId":{"type":"string","description":"--batch Exact batch ID"},"operation":{"type":"string","description":"--operation Operation or action, including undo, redo and restore"},"since":{"type":"string","description":"--since Inclusive UTC date or ISO timestamp with offset"},"until":{"type":"string","description":"--until Inclusive UTC date or ISO timestamp with offset"},"search":{"type":"string","description":"--search Case-insensitive text across events"},"summary":{"type":"boolean","description":"--summary totals only"},"limit":{"type":"integer","description":"--limit page size","minimum":1,"maximum":100,"default":50},"before":{"type":"string","description":"--before data.next from last result"},"view":{"type":"string","description":"Read-only projection. Request sessionId, transaction or eventId for the corresponding detail view.","enum":["transaction","events","sessions","session","show"]},"eventId":{"type":"string","description":"Event, batch or entry identifier"},"original":{"type":"boolean","description":"Details without events"}},
         "required": [],
         "additionalProperties": false
+       }
       },
-      "output": {
+      "required": [],
+      "additionalProperties": false
+     },
+     "output": {
+      "type": "object",
+      "description": "List returns total, entries (newest first) and next (cursor or null). target returns entries with changes; snapshot:true returns the historical financial state in data.snapshot, not a .whab backup.",
+      "properties": {
+       "total": {"type":"integer","description":"Matching events or sessions"},
+       "next": {"type":["string","null"],"description":"Next cursor"},
+       "summary": {"description":"counts","$ref":"#/$defs/counts"},
+       "events": {"type":"array","description":"Newest first, omitted with --summary or --original","items":{"description":"event","$ref":"#/$defs/event"}},
+       "sessions": {"type":"array","description":"Matching agent sessions","items":{"type":"object","description":"Distinct agent and session","properties":{"id":{"type":"string","description":"Stable session ID scoped to the agent and budget"},"name":{"type":["string","null"],"description":"Non-unique session title"},"parentId":{"type":["string","null"],"description":"Optional parent identifier"},"instanceId":{"type":["string","null"],"description":"Sub-agent or instance label"},"agent":{"type":"string","description":"Declared label"},"last":{"type":"string","description":"Latest matching time"},"sessionKey":{"type":"string","description":"Opaque page key"},"summary":{"description":"counts","$ref":"#/$defs/counts"}},"required":[]}},
+       "transaction": {"type":"object","description":"Current, original and last changed fields","properties":{"id":{"type":"string","description":"Transaction ID"},"current":{"type":["object","null"],"description":"Current exact financial record or null"},"original":{"type":["object","null"],"description":"First recorded creation or null for an unknown origin"},"originalAvailable":{"type":"boolean","description":"Known creation"},"earliestKnown":{"type":["object","null"],"description":"Oldest retained row, possibly a later baseline"},"currentDisplay":{"description":"point","$ref":"#/$defs/point"},"originalDisplay":{"description":"point","$ref":"#/$defs/point"},"providerValues":{"type":["object","null"],"description":"Retained originals of overridden fields"},"latest":{"type":"object","description":"Last editor by field, independent of page and filters","additionalProperties":{"type":"object","description":"Last edit","properties":{"eventId":{"type":"string","description":"Event ID"},"timestamp":{"type":"string","description":"ISO time"},"actor":{"description":"actor","$ref":"#/$defs/actor"},"session":{"description":"session","$ref":"#/$defs/session"}},"required":[]}},"relatedIds":{"type":"array","description":"Pending or posted IDs","items":{"type":"string"}}},"required":[]},
+       "entries": {"type":"array","description":"Unfiltered legacy entries","items":{"type":"object"}}
+      },
+      "$defs": {
+       "counts": {"type":"object","description":"Entire filtered result before pagination","properties":{"events":{"type":"integer","description":"Logical events","minimum":0},"changes":{"type":"integer","description":"Field changes","minimum":0},"transactions":{"type":"integer","description":"Distinct transaction IDs","minimum":0},"categoryChanges":{"type":"integer","description":"Category assignments or clears","minimum":0},"memoChanges":{"type":"integer","description":"Notes edited","minimum":0},"tagsAssigned":{"type":"integer","description":"Tag additions","minimum":0},"reviewed":{"type":"integer","description":"Review flags set","minimum":0},"transfersMatched":{"type":"integer","description":"Unique linked pairs","minimum":0}},"required":["events","changes","transactions","categoryChanges","memoChanges","tagsAssigned","reviewed","transfersMatched"]},
+       "actor": {"type":"object","description":"Actor label independent of channel","properties":{"type":{"type":"string","description":"Actor kind","enum":["user","agent","importer","provider","plugin","system"]},"name":{"type":"string","description":"Display label. User implies no specific person."},"interface":{"type":["string","null"],"description":"web, cli, api, bank, import, plugin, background or unavailable"},"identitySource":{"type":"string","description":"Label provenance","enum":["generic","declared","system"]}},"required":["type","name","interface","identitySource"]},
+       "session": {"type":["object","null"],"description":"Optional agent context","properties":{"id":{"type":"string","description":"Stable session ID scoped to the agent and budget"},"name":{"type":["string","null"],"description":"Non-unique session title"},"parentId":{"type":["string","null"],"description":"Optional parent identifier"},"instanceId":{"type":["string","null"],"description":"Sub-agent or instance label"}},"required":["id","name","parentId","instanceId"]},
+       "point": {"type":["object","null"],"description":"Compact transaction at this change, when known","properties":{"payee":{"type":"string","description":"Merchant"},"date":{"type":"string","description":"Ledger date"},"account":{"type":"object","description":"Account reference"},"category":{"type":["object","null"],"description":"Category reference"},"amount":{"type":"integer","description":"Integer minor units. Positive means expense."},"currency":{"type":["string","null"],"description":"Currency code"}},"required":[]},
+       "event": {
         "type": "object",
-        "description": "List returns total, entries (newest first) and next (cursor or null). target returns entries with changes; snapshot:true returns the historical financial state in data.snapshot, not a .whab backup."
-      },
-      "examples": [
-        {
-          "input": {
-            "limit": 10
-          },
-          "output": {
-            "total": 0,
-            "entries": [],
-            "next": null
-          }
-        }
-      ],
-      "side_effects": "Read only; excludes credentials, provider cursors and attachment bytes.",
-      "errors": [
-        "Unavailable history storage, invalid/stale preview, missing/ambiguous target or conflicting later edits fail explicitly."
-      ],
-      "retry": "Read again as needed. Use the returned revision only for a decision based on this read.",
-      "availability": "WHAB 2.62+ and a BudgetHistoryStorage adapter. History starts with a baseline; earlier edits are not reconstructed."
+        "description": "Logical record change",
+        "properties": {
+         "eventId": {"type":"string","description":"Stable identifier for history show"},
+         "entryId": {"type":"string","description":"Owning journal or annotation operation"},
+         "transactionId": {"type":["string","null"],"description":"Null for budget-level operations"},
+         "timestamp": {"type":"string","description":"ISO 8601 with offset"},
+         "operation": {"type":"string","description":"Operation name. Includes add_account, add_category, add_category_group, add_transaction, append_transaction_note, apply_sync, apply_transfer_match, apply_transfer_matches, assign, assign_next_month, change, change_transactions, classify_accounts, classify_category, delete_category, delete_category_group, delete_receipt, edit_transaction, edit_transaction_details, edit_transactions, history, import_workspace, match_transfer, match_transfers, move_category, rename_category, repair_transfer_matches, repair_transfers, review_transactions, save_receipt, set_rollover_mode, subscription_classification, tag_assign, tag_remove, unvoid_transactions, update_account, void_transactions"},
+         "action": {"type":"string","description":"Journal action","enum":["change","undo","redo","restore","snapshot"]},
+         "actor": {"description":"actor","$ref":"#/$defs/actor"},
+         "session": {"description":"session","$ref":"#/$defs/session"},
+         "batchId": {"type":["string","null"],"description":"Optional batch ID independent of the session"},
+         "reason": {"type":["string","null"],"description":"Declared short reason"},
+         "instanceId": {"type":["string","null"],"description":"Agent instance"},
+         "target": {"type":["string","null"],"description":"Reversal target"},
+         "record": {"type":["array","null"],"description":"Journal record path"},
+         "transaction": {"description":"point","$ref":"#/$defs/point"},
+         "currency": {"type":["string","null"],"description":"Transaction currency when known"},
+         "changes": {"type":"array","description":"One or more changes, empty for checkpoints","items":{"type":"object","description":"Only the changed fields. Amounts are signed integer minor units.","properties":{"field":{"type":"string","description":"Field name, e.g. category, memo, review, tags, subscription, transfer or providerValues"},"before":{"description":"Previous typed value, null for absent"},"after":{"description":"New typed value, null for absent"}},"required":["field","before","after"]}},
+         "created": {"type":"boolean","description":"New transaction"},
+         "removed": {"type":"boolean","description":"Record removed"}
+        },
+        "required": ["eventId","entryId","transactionId","timestamp","operation","action","actor","session","changes"]
+       }
+      }
+     },
+     "examples": [{"input":{"limit":10},"output":{"total":0,"entries":[],"next":null}},{"input":{"audit":{"view":"session","sessionId":"review-1","agent":"Codex"}},"output":{"total":1,"next":null,"summary":{"events":1,"changes":1,"transactions":1,"categoryChanges":1,"memoChanges":0,"tagsAssigned":0,"reviewed":0,"transfersMatched":0},"events":[{"eventId":"edit-1~0","entryId":"edit-1","transactionId":"tx-1","operation":"edit_transaction","action":"change","timestamp":"2026-05-07T10:00:00Z","actor":{"type":"agent","name":"Codex","interface":"cli","identitySource":"declared"},"session":{"id":"review-1","name":"May review","parentId":null,"instanceId":null},"batchId":null,"reason":"Checked the receipt","record":["transactions","tx-1"],"changes":[{"field":"category","before":null,"after":{"id":"food","group":"Food","name":"Groceries"}}]}]}}],
+     "side_effects": "Read only; excludes credentials, provider cursors and attachment bytes.",
+     "errors": ["Unavailable history storage, invalid/stale preview, missing/ambiguous target or conflicting later edits fail explicitly."],
+     "retry": "Read again as needed. Use the returned revision only for a decision based on this read.",
+     "availability": "WHAB 2.62+ and a BudgetHistoryStorage adapter. History starts with a baseline; earlier edits are not reconstructed."
     },
     {
       "permissions": "Authenticated server access to this selected budget over verified HTTPS.",

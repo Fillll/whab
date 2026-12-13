@@ -660,3 +660,10 @@ whab "Fictional budget" trnx void TX1 TX2 --agent Codex
 whab "Fictional budget" trnx unvoid TX1 TX2 --dry-run --agent Codex
 whab "Fictional budget" trnx unvoid TX1 TX2 --agent Codex
 ```
+
+## Transaction history
+
+Read-only history search indexes the loaded journal on first use and discards
+the projection when workspace state changes. Optional event metadata is written
+with the same atomic file replacement as the edit. Empty and older histories
+require no conversion.

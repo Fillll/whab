@@ -28,7 +28,8 @@ def save_history(store, workspace, journal, previous, *, cache_valid):
                     hints[workspace] = (rowid, end + len(addition), capacity, entries[-1]['hash'])
                     store._evidence_stamp = None
                     return
-    raw = json.dumps(journal, ensure_ascii=True, separators=(',', ':'))
+    from whab.domain.history import encode_history
+    raw = encode_history(journal)
     end = len(raw.encode()) - 2
     # The record remains ordinary JSON TEXT for old readers. Whitespace reserves
     # space for SQLite's transactional incremental blob writes, with no schema change.

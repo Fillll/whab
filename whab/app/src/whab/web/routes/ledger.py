@@ -41,6 +41,7 @@ def create_router(store):
         name: str | None = None
         color: str | None = None
         agent: str | None = None
+        history: dict | None = None
         cadence: Literal["monthly", "weekly", "quarterly", "annual", "unknown"] | None = None
         expectedRevision: str | None = None
         dryRun: bool = False
@@ -139,6 +140,15 @@ def create_router(store):
     @router.get('/api/history')
     def budget_history(workspace: Workspace, limit: int = 50, before: str | None = None, target: str | None = None, snapshot: bool = False):
         return store.query('history', workspace, parameters={'limit': limit, 'before': before, 'target': target, 'snapshot': snapshot})
+
+    class AuditBody(BaseModel):
+        model_config = ConfigDict(extra='forbid', strict=True)
+        workspace: Workspace
+        filters: dict
+
+    @router.post('/api/history/search')
+    def audit(body: AuditBody):
+        return store.query('history', body.workspace, parameters={'audit': body.filters})
 
     @router.post('/api/history/preview')
     def history_preview(body: HistoryPreviewBody):

@@ -246,7 +246,7 @@ class Store(Authority):
             self._check_current()
             return copy.deepcopy((self._pending or self._data)["workspaces"][workspace])
 
-    def _mutate(self, workspace, operation, *, write_if=None, record_history=True, history_operation="change"):
+    def _mutate(self, workspace, operation, *, write_if=None, record_history=True, history_operation="change", source=None):
         self._workspace_name(workspace)
         with self._lock:
             self._check_current()
@@ -254,13 +254,20 @@ class Store(Authority):
             if self._pending is not None:
                 if not record_history:
                     self._pending["historyRestore"] = workspace
-                return operation(self._pending["workspaces"][workspace])
+                result = operation(self._pending["workspaces"][workspace])
+                if source:
+                    from whab.domain.attribution import source_context
+                    self._pending["historySource"] = source_context(*source)
+                return result
             candidate = copy.deepcopy(self._data)
             result = operation(candidate["workspaces"][workspace])
             if write_if is None or write_if(result):
                 from whab.domain.history import record_states
                 if record_history:
-                    record_states(self._data['workspaces'][workspace], candidate['workspaces'][workspace], getattr(self, '_history_context', None) or {'actor': 'System', 'actorKind': 'system', 'operation': history_operation})
+                    from whab.domain.attribution import source_context
+                    metadata = source_context(*source) if source else getattr(self, '_history_context', None)
+                    record_states(self._data['workspaces'][workspace], candidate['workspaces'][workspace],
+                                  metadata or {'actor': 'System', 'actorKind': 'system', 'operation': history_operation})
                 candidate["generation"] += 1
                 candidate["operationId"] = str(uuid4())
                 candidate["authority"]["empty"] = False
@@ -538,7 +545,7 @@ class Store(Authority):
         return self._mutate("personal", lambda state: merge_sync(
             state, item_id, changes, cursor, [] if accounts is None else accounts,
             expected_cursor=expected_cursor, synced_at=datetime.now(timezone.utc).isoformat(),
-        ))
+        ), source=("apply_sync", {"changes": changes}))
 
     @staticmethod
     def _receipt_target(state, transaction_id):
@@ -574,14 +581,14 @@ class Store(Authority):
             state["receipts"][transaction_id] = raw
             codec.export_files(state)
 
-        return self._mutate(workspace, operation, history_operation="save_receipt")
+        return self._mutate(workspace, operation, source=("save_receipt", {"transactionId": transaction_id}))
 
     def delete_receipt(self, workspace, transaction_id):
         def operation(state):
             self._receipt_target(state, transaction_id)
             state["receipts"].pop(transaction_id, None)
 
-        return self._mutate(workspace, operation, history_operation="delete_receipt")
+        return self._mutate(workspace, operation, source=("delete_receipt", {"transactionId": transaction_id}))
 
     def export_budget(self, workspace="personal"):
         return portable_snapshot(self._read(workspace))
@@ -672,7 +679,8 @@ class Store(Authority):
             state["importReceipt"] = {"pluginId": plugin_id, "fingerprint": fingerprint, "counts": counts}
             return {"counts": counts.copy(), "alreadyImported": False}
 
-        return self._mutate(workspace, operation, write_if=lambda result: not result["alreadyImported"])
+        return self._mutate(workspace, operation, write_if=lambda result: not result["alreadyImported"],
+                            source=("import_workspace", {"pluginId": plugin_id}))
 
     @contextmanager
     def history_scope(self, metadata):
@@ -684,6 +692,22 @@ class Store(Authority):
                 yield
             finally:
                 self._history_context = previous
+
+    def history_search(self, workspace, parameters, annotations):
+        from whab.domain.audit import AuditIndex
+        from whab.domain.ledger_state import portable_snapshot
+
+        self._workspace_name(workspace)
+        with self._lock:
+            self._check_current()
+            state = self._data["workspaces"][workspace]
+            cache = getattr(self, "_audit_indexes", {})
+            if workspace not in cache or cache[workspace][0] is not state:
+                journal = state.get("history")
+                baseline = None if journal else portable_snapshot(state, validate=False)
+                cache[workspace] = state, AuditIndex(journal, baseline)
+                self._audit_indexes = cache
+            return cache[workspace][1].query(parameters, annotations)
 
     def budget_history(self, workspace, limit=50, before=None, target=None, snapshot=False):
         from whab.domain.history import listing, snapshot_at, validate_history

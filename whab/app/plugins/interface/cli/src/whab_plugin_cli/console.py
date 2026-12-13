@@ -14,6 +14,7 @@ lazy import httpx
 from whab.plugins.documentation import installed_catalog
 lazy from whab.plugins.local import local_connection
 
+from . import audit_commands
 from .bulk_help import BULK_HELP
 from .config import ConfigError, connection_defaults
 from .errors import selection_error
@@ -84,7 +85,7 @@ _ROOT_HELP = {
     "api": "Advanced local operations; use whab api --help",
 }
 _TRANSACTION_ACTIONS = {
-    "non-reviewed", "unreviewed", "uncategorized", "uncategorised", "list",
+    "history", "non-reviewed", "unreviewed", "uncategorized", "uncategorised", "list",
     "categories", "categorize", "categorise", "note", "edit", "create",
     "review", "review-audit", "edit-many", "transfers", "match-transfer", "unmatch-transfer",
     "match-transfers", "transfer-audit", "repair-transfers", "void", "unvoid",
@@ -183,6 +184,8 @@ def parser(options, argv=()):
             unreviewed.add_argument("--month", help="Limit to YYYY-MM; default: all history")
         if action in (None, "uncategorized", "uncategorised"):
             add_uncategorized_parser(reads)
+        if action in (None, "history"):
+            audit_commands.add_read(reads.add_parser("history", help="Original values, last editors and permanent timeline"), "transaction")
         if action in (None, "list"):
             add_search_parser(reads, catalog)
         if action in (None, "categories", "categorize", "categorise"):
@@ -225,6 +228,9 @@ def configuration(args):
 
 
 def exchange(connection, method, path, *, accepted=(200,), import_errors=False, plugin_errors=False, bank_errors=False, ledger_errors=False, **kwargs):
+    if audit_commands.context.get() and path.endswith(("/commands", "/transaction-tags")):
+        body = kwargs["json"]
+        body["history"] = {**body.get("history", {}), **audit_commands.context.get()}
     with connection.stream(method, path, **kwargs) as response:
         raw = bytearray()
         for chunk in response.iter_bytes():
@@ -331,6 +337,8 @@ def execute(args, home, environment, ca):
                 json={"name": args.name, "path": create_path(args.name, args.path)})
         identifier = resolve_budget(connection, args.target)
         prefix = "/budgets/" + quote(identifier, safe="") + PREFIX
+        if getattr(args, "audit_view", None) == "transaction":
+            return execute_history(connection, identifier, prefix, args, exchange, CommandError)
         if args.command == "tags":
             return execute_tags(connection, identifier, prefix, args, exchange, CommandError)
         if args.command == "settings":
@@ -444,8 +452,11 @@ def main(argv=None):
         elif args.scope == "plugin" and args.market_action in {None, "list"}:
             result = describe(installed_catalog())
         else:
-            result = execute(args, *configuration(args))
-        if args.scope == "runtime" and args.format == "table":
+            with audit_commands.context.set(audit_commands.metadata(args)):
+                result = execute(args, *configuration(args))
+        if getattr(args, "audit_view", None) and args.format == "table":
+            print(audit_commands.table(result))
+        elif args.scope == "runtime" and args.format == "table":
             print(runtime_table(result))
         elif getattr(args, "command", None) == "plan" and args.format == "table":
             print(plan_table(result))

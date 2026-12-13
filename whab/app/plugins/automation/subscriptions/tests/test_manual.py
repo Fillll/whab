@@ -200,6 +200,11 @@ def test_tag_edits_preserve_category_and_report_the_same_payments(app, store):
         assert len(preview["data"]) == 4 and tags("history")["data"] == []
         assert len(tags("assign", expectedRevision=preview["revision"], **changes)["data"]) == 4
         assert service.tags.index("personal").subscriptions == {first, second}
+        audit = service.query("history", "personal", parameters={"audit":{"field":"subscription", "transaction":first}})["data"]
+        assert audit["total"] == 1 and audit["summary"]["tagsAssigned"] == 2
+        assert audit["events"][0]["actor"]["name"] == "Codex"
+        assert any(part["field"] == "subscription" and part["after"]["cadence"] == "monthly"
+                   for part in audit["events"][0]["changes"])
         assert all(event["actor"]["name"] == "Codex" for event in tags("history")["data"])
         entry = {"workspace": "personal", "month": "2026-10", "currency": "USD", "action": "status"}
         result = client.post("/api/plugin-settings/subscriptions", json=entry).json()

@@ -160,7 +160,12 @@ def install_middleware(app, port, webhook_paths=(), file_import_paths=(), remote
                 )
                 if personal_only:
                     return JSONResponse({"error": "This operation requires your own budget"}, status_code=403)
-        response = await call_next(request)
+        from whab.domain.attribution import interface
+        path = request.url.path
+        channel = ("api" if remote_request else "cli" if request.headers.get("x-whab-interface") == "cli"
+                   else "api" if "/local/v1/" in path else "web")
+        with interface.set(channel):
+            response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
