@@ -20,7 +20,7 @@
   </td>
 {% endmacro %}
 {% set month_links = transaction_month_links(request, month) %}
-<section data-transaction-register data-private-currency="{{ currency }}" data-workspace="{{ workspace }}" data-transaction-paged="true" data-transaction-page="{{ register.page }}" data-transaction-requested-page="{{ register.requested_page }}" data-stream-next="{{ register.next or '' }}" data-stream-previous="{{ register.previous or '' }}" data-stream-revision="{{ register.revision|default('') }}" data-stream-count="{{ register.count }}">
+<section data-transaction-register data-private-currency="{{ currency }}" data-workspace="{{ workspace }}" data-transaction-paged="true" data-transaction-page="{{ register.page }}" data-transaction-requested-page="{{ register.requested_page }}" data-stream-next="{{ register.next or '' }}" data-stream-previous="{{ register.previous or '' }}" data-stream-revision="{{ register.revision|default('') }}" data-stream-count="{{ register.count }}"{% if register.streamSize %} data-stream-size="{{ register.streamSize }}"{% endif %}>
 <h1 id="transaction-title" class="{{ 'transaction-account-title' if selected_account else 'sr-only' }}" tabindex="-1">{{ selected_account.name if selected_account else 'Transactions' }}</h1>
 <div class="transaction-toolbar">
 <div class="transaction-filters">

@@ -113,13 +113,14 @@ test('exact edited drafts, invalid text and disabled controls survive display ch
 
 test('privacy and rounded display settle together and reveal the precise draft without duplicate masks or save events', () => {
   const h=harness({privacy:true}); let changes=0; h.field.addEventListener('change',()=>changes++);
-  assert.equal(h.display().textContent,'-68,000'); assert.equal(h.mask().textContent,'$X,XXX');
+  assert.equal(h.display().textContent,'-68,000'); assert.equal(h.mask(),null);
   h.edit(); h.field.value='-123.4500'; h.emit('input',h.field); h.settle();
   h.emit('click',h.toggle); h.settle(); assert.equal(h.root.dataset.amounts,'hidden'); assert.equal(h.field.value,'-123.4500');
+  assert.equal(h.mask().textContent,'$X,XXX');
   h.emit('click',h.mask()); h.settle(); assert.equal(h.root.dataset.amounts,'shown'); assert.equal(h.document.activeElement,h.field); assert.equal(h.field.value,'-123.4500'); assert.equal(h.display().hidden,true);
   h.leave(); assert.equal(h.display().textContent,'-123'); assert.equal(changes,0);
   for(let count=0;count<4;count++){h.emit('click',h.toggle);assert.ok(h.settle()<15);}
-  assert.equal(h.body.querySelectorAll('[data-money-display]').length,1); assert.equal(h.body.querySelectorAll('[data-private-mask]').length,1);
+  assert.equal(h.body.querySelectorAll('[data-money-display]').length,1); assert.equal(h.mask(),null);
 });
 
 test('native invalid feedback opens the exact editor without changing the invalid draft', () => {

@@ -88,20 +88,22 @@
       if (!saved.size || !element.isConnected) attributes.delete(element);
     }
     for (const [element, state] of states) {
-      if (!element.isConnected || !element.matches(targets) || element.parentElement?.closest(targets)) {
+      if (!hidden || !element.isConnected || !element.matches(targets) || element.parentElement?.closest(targets)) {
         state.mask.remove(); states.delete(element);
       }
     }
-    for (const element of document.querySelectorAll(targets)) {
-      if (element.parentElement?.closest(targets)) continue;
-      const state = states.get(element) || createMask(element);
-      if (state.mask.previousElementSibling !== element) element.after(state.mask);
-      const text = maskText(element);
-      if (state.mask.textContent !== text) state.mask.textContent = text;
-      writeAttribute(state.mask, 'hidden', !hidden || element.hasAttribute('hidden') || element.style.display === 'none' ? '' : null);
-      if (hidden) maskAttributes(element, privateAttributes);
-    }
+    // A visible ledger needs neither placeholder nodes nor a document-wide
+    // observer. The eye and storage listeners install both before the next paint.
     if (hidden) {
+      for (const element of document.querySelectorAll(targets)) {
+        if (element.parentElement?.closest(targets)) continue;
+        const state = states.get(element) || createMask(element);
+        if (state.mask.previousElementSibling !== element) element.after(state.mask);
+        const text = maskText(element);
+        if (state.mask.textContent !== text) state.mask.textContent = text;
+        writeAttribute(state.mask, 'hidden', element.hasAttribute('hidden') || element.style.display === 'none' ? '' : null);
+        maskAttributes(element, privateAttributes);
+      }
       for (const element of document.querySelectorAll('[data-private-amount-attributes]')) {
         maskAttributes(element, element.dataset.privateAmountAttributes.split(/\s+/));
       }
@@ -112,7 +114,7 @@
       writeAttribute(button, 'aria-label', hidden ? 'Show amounts' : 'Hide amounts');
       writeAttribute(button, 'title', hidden ? 'Show amounts' : 'Hide amounts');
     }
-    observe();
+    if (hidden) observe();
   }
   function apply(value, persist = false) {
     hidden = value;

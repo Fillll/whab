@@ -176,13 +176,23 @@ def create_router(
                 requested_page = max(1, int(request.query_params.get("tx_page", "1")))
             except ValueError:
                 requested_page = 1
+            # A live register can stream smaller batches. Direct links keep
+            # their original page offsets and the UI still sets the upper bound.
+            page_size = ui.transaction_page_size
+            requested_size = request.headers.get("X-WHAB-Transactions-Page-Size", "")
+            if (request.headers.get("X-WHAB-Page-Fragment") == "1"
+                    or request.headers.get("X-WHAB-Transactions-Fragment") == "1"):
+                if len(requested_size) <= 4 and requested_size.isdecimal() and 0 < int(requested_size) < page_size:
+                    page_size = int(requested_size)
             data = service.transaction_page(
                 workspace, transaction_range.query_month, currency, account,
                 account_ids=selected_ids, start_date=transaction_range.start, end_date=transaction_range.end,
                 search=request.query_params.get("q", ""), review=review,
-                page=requested_page, page_size=ui.transaction_page_size,
+                page=requested_page, page_size=page_size,
                 sort=request.query_params.getlist("sort"),
             )
+            if page_size != ui.transaction_page_size:
+                data["transactionPage"]["streamSize"] = page_size
         elif page == "transactions" and ui.lightweight_transactions:
             data = service.transaction_register(
                 workspace, transaction_range.query_month, currency, account,
@@ -387,7 +397,8 @@ def create_router(
             if page == "budget":
                 vary.append("X-WHAB-Budget-Fragment")
             if page == "transactions":
-                vary.extend(("X-WHAB-Transactions-Fragment", "X-WHAB-Transactions-Sidebar"))
+                vary.extend(("X-WHAB-Transactions-Fragment", "X-WHAB-Transactions-Sidebar",
+                             "X-WHAB-Transactions-Page-Size"))
             response.headers["Vary"] = ", ".join(vary)
             if request.headers.get("X-WHAB-Page-Fragment") == "1":
                 response.headers["X-WHAB-Page-Fragment"] = "1"

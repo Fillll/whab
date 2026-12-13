@@ -146,6 +146,29 @@ def test_large_register_searches_unrendered_transactions_and_preserves_page_filt
         next_url = re.search(r'data-stream-next="([^"]*)"', chunk)[1]
     identifiers = [re.search(r'data-transaction-id="([^"]+)"', row)[1] for row in loaded]
     assert len(identifiers) == len(set(identifiers)) == 205
+
+    # A sidebar switch opens a smaller window, then uses that same offset
+    # for every continuation. Deep links retain their original page boundaries.
+    size = "X-WHAB-Transactions-Page-Size"
+    compact = client.get(path, headers={"X-WHAB-Page-Fragment": "1", size: "40"})
+    assert size in compact.headers["Vary"]
+    batches = []
+    while True:
+        assert 'data-stream-size="40"' in compact.text
+        batches.append(re.findall(r'<tr class="transaction-row" data-transaction-id="([^"]+)"', compact.text))
+        next_url = unescape(re.search(r'data-stream-next="([^"]*)"', compact.text)[1])
+        if not next_url:
+            break
+        compact = client.get(next_url, headers={
+            "X-WHAB-Transactions-Fragment": "1", "X-WHAB-Transactions-Sidebar": "omit", size: "40",
+        })
+    assert list(map(len, batches)) == [40, 40, 40, 40, 40, 5]
+    assert [key for batch in batches for key in batch] == identifiers
+    bookmarked = client.get(path + "&tx_page=2", headers={size: "40"})
+    assert identifiers[100] in register_rows(bookmarked.text)[0]
+    for invalid in ("0", "200", "bad"):
+        result = client.get(path, headers={"X-WHAB-Page-Fragment": "1", size: invalid})
+        assert len(register_rows(result.text)) == 100 and 'data-stream-size=' not in result.text
     assert len(set(revisions)) == 1
     assert 'data-transaction-paged="true"' in first
     last = client.get(path + "&tx_page=999").text

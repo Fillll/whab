@@ -81,7 +81,8 @@ def test_generic_fragment_is_explicit_and_keeps_authoritative_context(fragment_c
     if page == "budget":
         expected_vary.add("x-whab-budget-fragment")
     if page == "transactions":
-        expected_vary.update(("x-whab-transactions-fragment", "x-whab-transactions-sidebar"))
+        expected_vary.update(("x-whab-transactions-fragment", "x-whab-transactions-sidebar",
+                              "x-whab-transactions-page-size"))
     assert {value.strip().lower() for value in result.headers["vary"].split(",")} == expected_vary
     assert result.headers["vary"] == full.headers["vary"]
 

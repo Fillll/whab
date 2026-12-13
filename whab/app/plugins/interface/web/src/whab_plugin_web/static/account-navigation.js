@@ -242,6 +242,8 @@ export function initAccountNavigation({beginInsights = () => null, onReplace = (
       const response = await fetch(target.href, {
         headers: {[markerHeader]: marker,
           ...(preview ? {'X-WHAB-Insights-Stream': '1'} : {}),
+          ...(expected.page === 'transactions' && !summary && !target.searchParams.has('tx_page')
+            ? {'X-WHAB-Transactions-Page-Size': '40'} : {}),
           ...(!generic && !refresh && !summary ? {'X-WHAB-Transactions-Sidebar': 'omit'} : {})},
         cache: 'no-store', signal: controller.signal,
       });

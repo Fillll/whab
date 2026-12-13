@@ -63,3 +63,29 @@ test('disposing a view prevents stale appends and stops further requests', async
   h.requests[0].resolve({rows: ['discarded'], next: 'chunk-3', revision: 'snapshot-1'});
   assert.equal(await pending, false); assert.equal(await h.loader.more(), false); assert.equal(h.appended.length, 0);
 });
+
+test('scroll continuations keep the accepted window and reject a changed offset', async () => {
+  const url = 'https://localhost/budgets/home/transactions/current-month';
+  const requested = [], appended = [], queue = [];
+  const label = {addEventListener() {}, removeEventListener() {}};
+  const scroller = {...label, scrollTop: 0, scrollHeight: 100, clientHeight: 100};
+  const status = {dataset: {}, querySelector: () => label};
+  const root = {...label, querySelector: name => name === '.transactions-scroll' ? scroller : status,
+    dataset: {workspace: 'personal', streamNext: url + '?tx_page=2', streamSize: '40'}};
+  const fresh = {dataset: {workspace: 'personal', streamSize: '100'}, querySelectorAll: () => []};
+  Object.assign(context, {URL, location: new URL(url), clearTimeout() {}, setTimeout(fn) {queue.push(fn);},
+    fetch: async (target, options) => {
+      requested.push(options.headers);
+      return {ok: true, headers: {get: () => '1'}, text: async () => ''};
+    },
+    DOMParser: class {parseFromString() {return {querySelector: name => name === '[data-transactions-fragment]'
+      ? {dataset: {pageContext: '{}'}} : fresh};}},
+  });
+  const stream = context.initTransactionStream({root, ready: () => true, append: rows => appended.push(rows)});
+  await queue.shift()();
+  assert.equal(requested[0]['X-WHAB-Transactions-Page-Size'], '40');
+  assert.equal(status.dataset.state, 'error');
+  assert.match(label.textContent, /did not match/);
+  assert.deepEqual(appended, []);
+  stream.dispose();
+});
