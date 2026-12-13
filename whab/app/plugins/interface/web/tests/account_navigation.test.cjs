@@ -152,10 +152,11 @@ test('ordinary account, search and page navigation omits the unused sidebar frag
     const pending = state.navigator.navigate(target, {focus: false});
     await tick();
     const index = state.requests.length - 1;
+    const params = new URL(target).searchParams;
     assert.deepEqual(JSON.parse(JSON.stringify(state.requests[index].options.headers)), {
       'X-WHAB-Transactions-Fragment': '1', 'X-WHAB-Transactions-Sidebar': 'omit',
+      ...(!params.has('tx_page') ? {'X-WHAB-Transactions-Page-Size': '40'} : {}),
     });
-    const params = new URL(target).searchParams;
     state.respond(index, {override: {transactionSearch: params.get('q') || '', transactionRequestedPage: params.get('tx_page') || '1'}});
     await pending;
   }
