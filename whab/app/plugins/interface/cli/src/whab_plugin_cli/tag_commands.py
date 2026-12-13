@@ -50,7 +50,9 @@ def add_tags(commands):
             command.add_argument("name", help="New unique name, up to 100 printable characters")
             command.add_argument("--color", help="Quoted #RRGGBB. Defaults to blue or the current color.")
         if action in {"assign", "remove", "history"}:
-            command.add_argument("transactionIds", nargs="*" if action == "history" else "+", metavar="TX_ID")
+            command.add_argument("transactionIds", nargs="*" if action == "history" else "+", metavar="TX_ID",
+                                 help="Transaction IDs from trnx list. Omit for all history." if action == "history"
+                                 else "One or more transaction IDs from trnx list.")
         if action in {"assign", "remove"}:
             command.add_argument("--tag", dest="tags", action="append", required=True, help="Name or ID. Repeat for multiple tags.")
         if action == "assign":

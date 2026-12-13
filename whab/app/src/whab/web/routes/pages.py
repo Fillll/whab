@@ -292,10 +292,10 @@ def create_router(
         context["api_prefix"] = api_prefix
         canonical_filters = dict(request.query_params)
         if tag_index:
-            context["client_context"].update(transactionTags=list(tag_index.definitions.values()),
-                                             subscriptionTags=tag_index.enabled,
-                                             tagSelections={key: request.query_params.getlist(key)
-                                                            for key in FILTERS if key in request.query_params})
+            context.setdefault("client_context", {}).update(
+                transactionTags=list(tag_index.definitions.values()), subscriptionTags=tag_index.enabled,
+                tagSelections={key: request.query_params.getlist(key) for key in FILTERS if key in request.query_params},
+            )
             for name in FILTERS:
                 if name in request.query_params:
                     canonical_filters[name] = request.query_params.getlist(name)
