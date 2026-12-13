@@ -588,3 +588,32 @@ test('canceling an Insights preview leaves the original content, address and his
   assert.deepEqual(state.fallbacks, []);
   state.controller.dispose();
 });
+
+test('a page switch marks only the pending link and cancellation restores the saved view', async () => {
+  const state = harness();
+  const [budget, transactions, , accounts] = state.navigationLinks;
+  const first = state.controller.navigate(address('accounts'));
+  await tick();
+  assert.equal(accounts.attributes['aria-busy'], 'true');
+  assert.equal(budget.attributes['aria-current'], 'page');
+  assert.equal(state.location.href, address('budget'));
+  const second = state.controller.navigate(address('transactions'));
+  await tick();
+  assert.equal(accounts.attributes['aria-busy'], undefined);
+  assert.equal(transactions.attributes['aria-busy'], 'true');
+  state.respond(0);
+  await first;
+  assert.equal(transactions.attributes['aria-busy'], 'true');
+  state.controller.cancelPending();
+  state.respond(1);
+  await second;
+  assert.equal(transactions.attributes['aria-busy'], undefined);
+  assert.equal(state.content(), state.original);
+  const third = state.controller.navigate(address('accounts'));
+  await tick();
+  state.respond(2);
+  await third;
+  assert.equal(accounts.attributes['aria-current'], 'page');
+  assert.equal(accounts.attributes['aria-busy'], undefined);
+  state.controller.dispose();
+});

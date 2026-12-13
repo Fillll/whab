@@ -59,6 +59,7 @@ export function initAccountNavigation({beginInsights = () => null, onReplace = (
   let request = 0;
   let controller = null;
   let loadingContent = null;
+  let pendingLink = null;
   let gallery = null;
   let pendingTarget = null;
   let pendingCancel = null;
@@ -90,6 +91,8 @@ export function initAccountNavigation({beginInsights = () => null, onReplace = (
       gallery?.dispose();
       gallery = null;
     }
+    pendingLink?.removeAttribute('aria-busy');
+    pendingLink = null;
     loadingContent?.removeAttribute('aria-busy');
     loadingContent = active ? document.querySelector('main > .page-content') : null;
     loadingContent?.setAttribute('aria-busy', 'true');
@@ -227,6 +230,12 @@ export function initAccountNavigation({beginInsights = () => null, onReplace = (
       if (preview) {
         gallery = preview;
         status.hidden = true;
+      } else if (generic && expected.page !== getContext().page && !drillDown) {
+        // Show the destination on the next paint. Keep aria-current, the
+        // address and the editor intact until the matching view arrives.
+        pendingLink = [...document.querySelectorAll('.sidebar .nav-item[href]')].find(link =>
+          link.classList.contains('nav-item') && parsePageRoute(new URL(link.href, target))?.page === expected.page);
+        pendingLink?.setAttribute('aria-busy', 'true');
       }
       const marker = summary ? 'summary' : '1';
       const markerHeader = generic ? 'X-WHAB-Page-Fragment' : 'X-WHAB-Transactions-Fragment';
