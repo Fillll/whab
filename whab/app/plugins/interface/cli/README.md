@@ -1866,6 +1866,35 @@ and actual amount. A null row estimate means there is no active bill with a
 known frequency for that row. Check `data.unknownPlans` before interpreting
 the total. The read uses existing labels and never runs classification.
 
+Use `whab Practice insights subscriptions plans --month 2024-02` for active
+and past plans as of that month. The latest payment supplies the display labels.
+The estimates in the overview reflect active plans. Use `payments` to review
+one month of individual charges, including transactions excluded from labeling.
+Both reads support the same four filters as the overview. Treat the results as
+private. They include payment IDs, accounts, payees and fingerprints.
+
+```sh
+whab Practice insights subscriptions payments --month 2024-02 --status unclassified
+whab Practice insights subscriptions plans --account Checking --cadence monthly
+whab api describe --offline --plugin cli --operation insights.subscriptions.plans --json
+whab api describe --offline --plugin cli --operation insights.subscriptions.payments --json
+whab api describe --offline --plugin cli --operation insights.subscriptions.set-label --json
+```
+
+Only `set-label` saves a decision. Use the `revision` from the payment read
+and the chosen payment's `id` and `fingerprint` in place of the placeholders.
+
+```sh
+whab Practice insights subscriptions set-label --transaction-id ID --fingerprint HASH --revision REV --request-id manual-1 --cadence monthly
+```
+
+Use `--not-subscription` in place of `--cadence monthly` to reject a match.
+The decision also applies to matching payments in that account with the same
+merchant, amount, currency and billing day, including future imports. It leaves
+categories, balances and review flags unchanged. Reuse a request ID only for
+an identical retry. If the revision or fingerprint changed, read payments again
+and verify the row before submitting a new decision.
+
 Both spending charts accept repeated `--account`, `--group` and `--category`
 options. Pass an exact label or ID from `insights filters` for that currency,
 including `Group / Child` or `Uncategorized`. Use `--exclude-account`,

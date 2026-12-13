@@ -394,9 +394,8 @@
 </dialog>
 
 {% if plugins|selectattr('id','equalto','subscriptions')|list %}
-<div id="subscriptions-workspace-cache" hidden><section id="subscriptions-workspace" class="subscriptions-workspace" aria-labelledby="subscriptions-heading">
+<div id="subscriptions-workspace-cache" hidden><section id="subscriptions-workspace" class="subscriptions-workspace" aria-label="Manage subscriptions">
   <div class="subscription-header">
-  <div class="page-title-row"><div><div class="eyebrow">RECURRING SPENDING</div><h1 id="subscriptions-heading">Subscriptions</h1></div></div>
   <section class="subscription-progress" data-subscriptions-progress hidden aria-label="Classification progress">
     <div class="subscription-progress-heading"><strong data-subscriptions-job-label></strong><button class="button secondary" type="button" data-subscriptions-stop>Stop classification</button></div>
     <progress max="1" aria-label="Subscription classification progress"></progress>

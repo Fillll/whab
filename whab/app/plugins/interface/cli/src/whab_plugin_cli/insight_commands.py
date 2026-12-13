@@ -4,6 +4,7 @@ import argparse
 from datetime import date
 
 from .currency import budget_currency
+lazy from .subscription_commands import add_subscription_views, manage_subscriptions
 
 _BUNDLED = ("monthly-spending", "spending-pace", "transaction-calendar")
 _REPORTS = {
@@ -18,14 +19,14 @@ _REPORTS = {
     "spending-pace": ("Read cumulative daily values and comparison lines",
                       "--month 2026-02 --compare average3 --exclude-group Travel"),
     "transaction-calendar": ("Read daily inflows and outflows, optionally expand one day", "--day 2026-02-14"),
-    "subscriptions": ("Read full-month estimates, actual charges and 12 months of history",
+    "subscriptions": ("Read costs, review plans and payments, or explicitly set a subscription label",
                       "--month 2026-02 --category 'Fun / Music' --cadence monthly"),
     "plugin": ("Run any enabled Insights plugin by exact ID", "monthly-spending --group-by group"),
 }
-_HELP = """Read-only JSON for graphing. Start with whab BUDGET insights list.
+_HELP = """Reports return read-only JSON for graphing. Start with whab BUDGET insights list.
 For subscriptions use data.choices. For other reports use insights filters
 for labels or IDs. Repeat a filter to include several choices. Different filters
-intersect. Omit filters for all. No bank sync or edits.
+intersect. Omit filters for all. Only subscriptions set-label writes labels.
 Check budgetId, revision and data.currency before combining reads. Monetary values
 are integer minor units. Divide by 10 ** data.currencyMinorUnits for display.
 Plugin records are in data.insights. Chart values follow chart.months in order.
@@ -54,12 +55,10 @@ def add_insights(commands):
 Requires Subscriptions 1.5+ enabled on this budget. Match exact labels from
 data.choices. Repeated choices combine within a filter. Read data.byCategory,
 data.byPayee and data.months. Active plans with unknown frequency count toward
-actual charges only. No inference runs or payment records are returned."""
-            for key in ("account", "category", "payee"):
-                command.add_argument("--" + key, action="append", help=f"Include exact {key} label. Repeatable.")
-            command.add_argument("--cadence", action="append",
-                                 choices=("weekly", "monthly", "quarterly", "annual", "unknown"),
-                                 help="Include this billing frequency. Repeatable.")
+actual charges only. The default report includes no payment records.
+Use insights subscriptions plans or payments to drill down. Review payments
+before using insights subscriptions set-label. No model or bank sync runs."""
+            add_subscription_views(command)
         if report == "plugin":
             command.add_argument("plugin", help="Enabled ID from insights list. Only use options supported by its report.")
         if report in {"monthly-spending", "spending-pace", "plugin"}:
@@ -87,6 +86,8 @@ actual charges only. No inference runs or payment records are returned."""
 def read_report(connection, identifier, prefix, args, exchange, error):
     params = {key: value for key in _FIELDS if (value := getattr(args, key, None)) is not None}
     report = args.report
+    if report == "subscriptions" and args.subscription_view:
+        return manage_subscriptions(connection, identifier, prefix, args, exchange, error)
     if report in _BUNDLED:
         params["plugin"] = report
         report = "plugin"

@@ -323,7 +323,14 @@ Open the tile to compare 12 months of charges. Choose a bar or use the month
 and year menus to see that month's category and payee totals. Filter by
 category, payee, account or billing frequency and choose **Apply**. **Reset**
 includes all plans. Use **Manage subscriptions** to label payments or correct
-the billing frequency. The report never starts an AI scan.
+the billing frequency. **Overview** returns to the cost report for the same
+month. Both views stay in Insights. Opening either view never starts an AI scan.
+
+In the CLI, run `whab Practice insights subscriptions` for the same estimate
+and posted charges. Add `plans` to inspect recurring costs or `payments`
+to review individual charges. Use `whab Practice insights subscriptions set-label --help`
+for manual corrections. The [CLI guide](../app/plugins/interface/cli/README.md#insights-for-agents)
+describes the filters and offline JSON examples.
 
 ## Monthly spending
 

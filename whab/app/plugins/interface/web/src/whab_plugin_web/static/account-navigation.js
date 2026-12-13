@@ -73,7 +73,10 @@ export function initAccountNavigation({beginInsights = () => null, onReplace = (
     const canonicalRoute = parsePageRoute(canonical);
     if (currentRoute && canonicalRoute && canonical.origin === displayed.origin &&
         sameBudget(currentRoute.budget, canonicalRoute.budget, initialContext) &&
-        currentRoute.page === canonicalRoute.page && (currentRoute.page === 'accounts' ||
+        (currentRoute.page === canonicalRoute.page ||
+          (currentRoute.page === 'subscriptions' && canonicalRoute.page === 'insights' &&
+            canonical.searchParams.get('insight_report') === 'subscriptions' &&
+            canonical.searchParams.get('subscription_view') === 'manage')) && (currentRoute.page === 'accounts' ||
           ['month', 'currency'].every(key => currentRoute[key] === canonicalRoute[key]))) {
       canonical.hash = displayed.hash;
       if (canonical.href !== displayed.href) window.history.replaceState(window.history.state, '', canonical.href);

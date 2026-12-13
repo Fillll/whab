@@ -234,7 +234,7 @@ def test_receipt_picker_offers_only_jpeg_png_and_pdf_in_that_order(client):
     assert 'image/webp' not in text and 'JPEG, PNG or WebP' not in text
 
 
-def test_subscriptions_is_a_workspace_link_and_page_not_a_dialog(store, tmp_path, client_for):
+def test_subscription_overview_and_management_share_insights_navigation(store, tmp_path, client_for):
     from whab_plugin_ai_credentials.plugin import plugin as credentials
     from whab_plugin_subscriptions.plugin import plugin as subscriptions
 
@@ -247,15 +247,29 @@ def test_subscriptions_is_a_workspace_link_and_page_not_a_dialog(store, tmp_path
         assert detail.text.count("data-month-picker") == 1 and "Manage subscriptions" in detail.text
         for key in ("category", "payee", "account", "cadence"):
             assert f'data-monthly-filter="{key}"' in detail.text
-        response = client.get("/budgets/home/subscriptions/2026-10/usd")
-        assert response.status_code == 200
-        assert 'href="/budgets/my-budget/subscriptions/2026-10/usd" aria-label="Subscriptions" title="Subscriptions" aria-current="page"' in response.text
-        assert 'data-subscriptions-mount' in response.text
-        assert '<dialog id="subscriptions-dialog"' not in response.text
-        partial = client.get("/budgets/home/subscriptions/2026-10/usd", headers={"X-WHAB-Page-Fragment": "1"})
-        assert partial.status_code == 200 and 'data-page-fragment' in partial.text
-        assert 'data-subscriptions-mount' in partial.text
+        target = "/budgets/my-budget/insights/2026-10/usd?insight_report=subscriptions&subscription_view=manage"
+        manage = client.get(target)
+        legacy = client.get("/budgets/home/subscriptions/2026-10/usd")
+        for page in (gallery, detail, manage, legacy):
+            assert page.status_code == 200
+            nav = page.text.split('<nav aria-label="Main navigation">')[1].split("</nav>")[0]
+            assert len(nav.split('aria-current="page"')) == 2
+            assert 'title="Insights"' in nav and 'data-subscriptions-job-badge' in nav
+            assert 'aria-label="Subscriptions"' not in nav and '/subscriptions/' not in nav
+            assert '<span>Insights</span>' in page.text.split('class="breadcrumb"')[1].split('</div>')[0]
+        link = target.replace("&", "&amp;")
+        assert f'href="{link}">Manage subscriptions</a>' in detail.text
+        assert 'data-subscriptions-mount' not in detail.text
+        for page in (manage, legacy):
+            assert f'href="{link}" aria-current="page"' in page.text
+            assert 'data-subscriptions-mount' in page.text and 'data-subscription-insight' not in page.text
+            assert page.text.count("data-month-picker") == 1 and page.text.split('</main>')[0].count('<h1') == 1
+            assert '/insights/2026-11/usd?insight_report=subscriptions&amp;subscription_view=manage' in page.text
+            assert 'data-insight-back' in page.text
+        partial = client.get(target, headers={"X-WHAB-Page-Fragment": "1"})
+        assert 'data-subscriptions-mount' in partial.text and 'data-page-fragment' in partial.text
         assert 'subscriptions-workspace-cache' not in partial.text
+        assert 'data-subscriptions-mount' not in client.get(target + "&insight_report=overview").text
 
 
 def test_subscriptions_disabled_page_explains_how_to_enable(client):

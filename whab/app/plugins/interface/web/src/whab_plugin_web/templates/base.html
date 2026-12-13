@@ -1,3 +1,9 @@
+{# Preserve bookmarks from the former standalone subscription workspace. #}
+{% if page=='subscriptions' %}
+  {% set legacy_subscriptions = true %}
+  {% set page = 'insights' %}
+  {% set client_context = dict(client_context, page=page, canonicalUrl=url(page, insight_report='subscriptions', subscription_view='manage')) %}
+{% endif %}
 {% if page=='insights' and request.query_params.getlist('insight_report')|length > 1 %}
 {% set client_context = dict(client_context, canonicalUrl=none) %}
 {% endif %}
@@ -43,13 +49,13 @@
           {% for key,label in nav %}<a class="nav-item {% if page==key %}active {% endif %}"
    href="{{ url(key) }}" aria-label="{{ label }}" title="{{ label }}"
    {% if page==key %}aria-current="page" {% endif %}>{{ icon(key,19) }}<span>{{ label }}</span>
+        {% if key=="insights" and plugins|selectattr('id','equalto','subscriptions')|list %}
+          <span class="subscription-job-badge" data-subscriptions-job-badge hidden title="Subscription classification running">Running</span>
+        {% endif %}
         {% if key=="transactions" and to_review %}<span class="nav-count">{{ to_review }}</span>
       {% endif %}
       </a>
     {% endfor %}
-  {% if plugins|selectattr('id','equalto','subscriptions')|list %}
-  <a class="nav-item {% if page=='subscriptions' %}active{% endif %}" href="{{ url('subscriptions') }}" aria-label="Subscriptions" title="Subscriptions"{% if page=='subscriptions' %} aria-current="page"{% endif %}>{{ icon('subscriptions',19) }}<span>Subscriptions</span><span class="subscription-job-badge" data-subscriptions-job-badge hidden>Running</span></a>
-  {% endif %}
   </nav>
   <div class="sidebar-accounts">
     {% include "sidebar-accounts.html" %}
