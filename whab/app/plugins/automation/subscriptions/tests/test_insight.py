@@ -1,0 +1,68 @@
+"""Active, normalized costs and historical cash payments use different time boundaries."""
+
+from whab_plugin_subscriptions.engine import Engine
+from whab_plugin_subscriptions.insight import project
+
+
+def test_selected_month_recency_same_day_and_history():
+    class Files:
+        def read_file(self, name):
+            return None
+
+    store = Engine(Files())
+    categories = [{"id": key, "name": key, "group": "Home"} for key in ("A", "B")]
+    accounts = [{"id": key, "name": key} for key in ("Checking", "Card")]
+    rows = []
+
+    def add(day, amount, cadence, merchant, category="A", account="Card"):
+        row = {"id": str(len(rows)), "date": day, "amount": amount, "accountId": account, "currency": "USD",
+               "merchant": merchant, "categoryId": category}
+        rows.append(row)
+        store.put(row, {"isSubscription": True, "cadence": cadence, "score": 1}, "manual")
+
+    add("2022-12-01", 900, "monthly", "Long gone")
+    add("2024-01-01", 200, "monthly", "Inactive")
+    add("2024-02-01", 12000, "annual", "Yearly", account="Checking")
+    add("2024-10-02", 5000, "monthly", "Music", "B")
+    add("2024-11-02", 1000, "monthly", "Music")
+    add("2024-11-02", 2000, "monthly", "Music", "B")
+    add("2024-11-03", 923, "unknown", "")
+    add("2024-12-02", 40000, "monthly", "Future")
+    add("2024-11-02", 4444, "monthly", "Pending")
+    rows[-1]["pending"] = True
+    report = store.report(rows, accounts, categories, "2024-11", "USD", insight=True)
+    assert all(row["status"] == "subscription" for row in report["transactions"])
+    assert project(report, "2024-11", "USD", {}) == project(
+        store.report(rows, accounts, categories, "2024-11", "USD"), "2024-11", "USD", {})
+
+
+    def read(**filters):
+        return project(report, "2024-11", "USD", filters)
+
+    all_rows = read()
+    preview = project(report, "2024-11", "USD", {}, preview=True)
+    assert preview == {key: all_rows[key] for key in preview}
+    assert "choices" not in preview and "months" not in preview
+    assert preview["estimatedMonthly"] == report["estimatedMonthly"] == 4000
+    assert all_rows["estimatedAnnual"] == report["estimatedAnnual"] == 48000
+    assert all_rows["activePlans"] == 3 and all_rows["unknownPlans"] == 1
+    assert all_rows["actualMonth"] == report["actualMonth"] == 3923
+    assert all_rows["byPayee"][0] == {"name": "Music", "estimatedMonthly": 3000, "actualMonth": 3000}
+    assert all_rows["byPayee"][-1] == {"name": "(No payee)", "estimatedMonthly": None, "actualMonth": 923}
+    assert all_rows["choices"]["payee"] == ["(No payee)", "Inactive", "Music", "Yearly"]
+    assert len(all_rows["months"]) == 12
+    assert [m["amount"] for m in all_rows["months"]] == [m["amount"] for m in report["months"]]
+    assert "transactions" not in all_rows and "fingerprint" not in str(all_rows)
+    only = read(category=["Home / B"], payee=["Music"], cadence=["monthly"], account=["Card", "Checking"])
+    assert only["activePlans"] == 1 and only["estimatedMonthly"] == 2000
+    assert only["byCategory"] == [{"name": "Home / B", "estimatedMonthly": 2000, "actualMonth": 2000}]
+    assert [m["amount"] for m in only["months"][-2:]] == [5000, 2000]
+    assert read(payee=["Inactive"])["estimatedMonthly"] == 0
+    assert read(payee=["Yearly"])["actualMonth"] == 0
+    assert read(account=["Checking"], cadence=["monthly"])["activePlans"] == 0
+    assert read(account=[])["byPayee"] == []
+
+    # An annual plan can still be active even if its bill predates all 12 chart months.
+    prior = project(store.report(rows, accounts, categories, "2025-02", "USD"), "2025-02", "USD",
+                    {"payee": ["Yearly"]})
+    assert prior["estimatedMonthly"] == 1000 and not any(row["amount"] for row in prior["months"])

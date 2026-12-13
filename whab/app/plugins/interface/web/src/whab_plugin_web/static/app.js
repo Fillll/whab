@@ -17,6 +17,7 @@ import {initInsightMonths} from './insight-months.js';
 import {initPaceControls} from './spending-pace.js';
 import {initMonthlyInsights} from './monthly-insights.js';
 import {initSubscriptions} from './subscriptions.js';
+import {initSubscriptionInsight} from './subscription-insight.js';
 import {initCategorizationSettings} from './categorization-settings.js';
 import {initStorageCopies} from './storage-copies.js';
 import {createUIViews} from './ui-lifecycle.js';
@@ -648,6 +649,7 @@ function initPageControls(root = document) {
   initPaceControls(root);
   initMonthlyInsights({root, navigate: (url, focus = '[data-monthly-insight-filters] button[type="submit"]') =>
     accountNavigation.navigate(url, {focus})});
+  initSubscriptionInsight(root);
   currentAccounts = initAccountList({root, api, updateFields: updateAccountFields, onDraft: () => accountNavigation.cancelPending()});
   monthRange = initMonthRange({root, async navigate(url, cancel, handle) {
     const handled = await accountNavigation.navigate(url, {onCancel: cancel, focus: `[data-range-handle="${handle}"]`});

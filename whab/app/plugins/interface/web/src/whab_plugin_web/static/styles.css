@@ -1906,6 +1906,89 @@ strong {
   padding-bottom: 23px;
   border-bottom: 1px solid var(--line);
 }
+
+/* Subscriptions shares the gallery shell and the monthly report selectors. */
+.subscription-setup { display: grid; align-content: start; gap: 15px; text-align: left; color: var(--muted); }
+.subscription-setup .insight-tile-heading { color: var(--ink); font-size: 16px; }
+@container insight-page (max-width: 540px) {
+  .subscription-filters .monthly-insight-select { flex-basis: calc(50% - 6px); max-width: none; }
+  .subscription-filters .monthly-insight-actions { flex-basis: 100%; }
+}
+.subscription-filters .text-link[data-clear-subscriptions] { min-height: 36px; }
+.subscription-insight-status, .subscription-trend-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 16px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.subscription-insight-status a { display: inline-flex; align-items: center; gap: 6px; }
+.subscription-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(138px, 100%), 1fr));
+  gap: 18px;
+  margin: 0 0 16px;
+  padding: 20px 0;
+  border-block: 1px solid var(--line);
+}
+[data-subscription-preview] .insight-preview-metrics > div:not(:first-child) {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+[data-subscription-preview] .insight-preview-metrics > div:not(:first-child) dd { font-size: 15px; margin: 0; }
+.subscription-metrics dt { color: var(--muted); font-size: 12px; }
+.subscription-metrics dd { font-size: clamp(19px, 2.2vw, 27px); margin: 6px 0 0; font-weight: 700; }
+.subscription-metrics dd, .subscription-rankings { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.subscription-trend-heading h2 { margin: 8px 0 0; font-size: 16px; color: var(--ink); }
+.subscription-readout { color: var(--ink); font-variant-numeric: tabular-nums; font-size: 13px; }
+.subscription-method { margin-top: 22px; color: var(--muted); font-size: 13px; line-height: 1.55; max-width: 70ch; }
+.subscription-method summary { cursor: pointer; }
+.subscription-bars {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: stretch;
+  gap: clamp(2px, 1.2vw, 15px);
+  padding: 16px 10px 30px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.subscription-bars a {
+  display: flex;
+  position: relative;
+  justify-content: center;
+  align-items: flex-end;
+  height: 145px;
+  font-size: clamp(10px, 1vw, 12px);
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.subscription-bars i { width: min(36px, 85%); background: var(--chart-line); opacity: .48; border-radius: 4px 4px 0 0; }
+.subscription-bars span { position: absolute; top: calc(100% + 6px); }
+.subscription-bars a:is(:hover, :focus-visible, [aria-current]) i { opacity: 1; }
+.subscription-bars a:is(:hover, :focus-visible, [aria-current]) { color: var(--ink); font-weight: 700; }
+.subscription-splits {
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr));
+  gap: 24px;
+  align-items: start;
+}
+.subscription-rankings { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; }
+.subscription-rankings :is(th,td) { text-align: right; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+.subscription-rankings th:first-child { text-align: left; width: 44%; }
+.subscription-rankings thead th { color: var(--muted); font-size: 12px; }
+.subscription-rankings tbody th { font-weight: 500; }
+@media (max-width: 500px) {
+  .subscription-bars { padding-inline: 3px; }
+  .subscription-bars a:nth-child(odd) span { display: none; }
+}
+
 .monthly-insight h3 { font-size: 14px; margin: 0 0 10px; }
 .monthly-insight-filters {
   display: flex;

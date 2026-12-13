@@ -78,6 +78,24 @@
       <div><dt>Posted purchases</dt><dd>{{ purchases }}</dd></div>
     </dl>
   {% endcall %}
+  {% set subscriptions = plugins|selectattr('id', 'equalto', 'subscriptions')|first %}
+  {% if subscriptions and subscriptions.capabilities|selectattr('name', 'equalto', 'subscriptions.insight')|list %}
+    {% call tile('subscriptions', 'Subscriptions', month_label(month)) %}
+      <div data-subscription-preview data-private-currency="{{ currency }}" aria-live="polite">Loading estimate…</div>
+    {% endcall %}
+  {% elif plugin_management and plugin_management.plugins|selectattr('id', 'equalto', 'subscriptions')|selectattr('installed')|list %}
+    <button type="button" class="insight-tile subscription-setup" data-dialog="plugins-dialog">
+      <span class="insight-tile-heading"><strong>Subscriptions</strong>{{ icon('subscriptions', 18) }}</span>
+      {% if subscriptions %}
+        <span>Update Subscriptions to 1.5 or later.</span>
+      {% elif 'subscriptions' in plugin_management.configured %}
+        <span>Restart WHAB to load Subscriptions.</span>
+      {% else %}
+        <span>Enable Subscriptions in Plugins and restart WHAB to track costs.</span>
+      {% endif %}
+      <span class="text-link">Open Plugins</span>
+    </button>
+  {% endif %}
   {% call tile('categories', builtins.categories, month_label(month)) %}
     {% if spending or uncategorized %}
       <ul class="insight-preview-rows insight-preview" data-private-content="Amounts hidden">

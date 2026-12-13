@@ -181,7 +181,7 @@ function initCategoryGroup(group) {
   };
 }
 
-function initMonthlyFilter(picker) {
+export function initMonthlyFilter(picker) {
   const summary = picker.querySelector('summary');
   const label = picker.querySelector('[data-monthly-filter-label]');
   const panel = picker.querySelector('[data-monthly-filter-panel]');

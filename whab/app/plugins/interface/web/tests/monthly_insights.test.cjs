@@ -5,7 +5,7 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '../src/whab_plugin_web/static/monthly-insights.js'), 'utf8')
-  .replace('export function ', 'function ');
+  .replaceAll('export function ', 'function ');
 
 function harness() {
   const context = {URL, URLSearchParams, FormData: class {constructor(form) {return form.fields;}}};

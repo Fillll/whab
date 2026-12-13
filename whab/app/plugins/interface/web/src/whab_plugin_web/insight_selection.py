@@ -26,6 +26,12 @@ def insight_selection(query, plugins, results):
     if len(requested) > 1:
         return {**selection, "report": "unavailable"}
     report = requested[0] if requested else None
+    if report == "subscriptions" and any(
+        _field(capability, "name") == "subscriptions.insight"
+        for plugin in plugins if _field(plugin, "id") == report
+        for capability in _field(plugin, "capabilities")
+    ):
+        return {**selection, "report": report}
     if report in _BUILTIN_REPORTS:
         return {**selection, "report": report}
     if report is None and not _MONTHLY_FILTERS.intersection(query):

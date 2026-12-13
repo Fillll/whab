@@ -113,7 +113,7 @@
       "state_version": 1,
       "support": "maintained",
       "verifications": [],
-      "version": "2.30.0"
+      "version": "2.31.0"
     },
     {
       "api_version": 1,
@@ -969,6 +969,11 @@
         },
         {
           "composition": "additive",
+          "name": "subscriptions.insight",
+          "version": 1
+        },
+        {
+          "composition": "additive",
           "name": "subscriptions.labels",
           "version": 1
         }
@@ -997,7 +1002,7 @@
       "state_version": 1,
       "support": "maintained",
       "verifications": [],
-      "version": "1.4.0"
+      "version": "1.5.0"
     },
     {
       "api_version": 1,
@@ -1114,7 +1119,7 @@
       "state_version": 1,
       "support": "maintained",
       "verifications": [],
-      "version": "1.80.0"
+      "version": "1.81.0"
     },
     {
       "api_version": 1,

@@ -239,6 +239,14 @@ def test_subscriptions_is_a_workspace_link_and_page_not_a_dialog(store, tmp_path
     from whab_plugin_subscriptions.plugin import plugin as subscriptions
 
     with client_for(store, tmp_path, credentials, subscriptions) as client:
+        gallery = client.get("/budgets/home/insights/2026-10/usd")
+        assert 'data-insight-tile="subscriptions"' in gallery.text and 'data-subscription-preview' in gallery.text
+        assert 'data-month-picker' not in gallery.text
+        detail = client.get("/budgets/home/insights/2026-10/usd?insight_report=subscriptions")
+        assert 'data-subscription-insight' in detail.text and 'data-insight-back' in detail.text
+        assert detail.text.count("data-month-picker") == 1 and "Manage subscriptions" in detail.text
+        for key in ("category", "payee", "account", "cadence"):
+            assert f'data-monthly-filter="{key}"' in detail.text
         response = client.get("/budgets/home/subscriptions/2026-10/usd")
         assert response.status_code == 200
         assert 'href="/budgets/my-budget/subscriptions/2026-10/usd" aria-label="Subscriptions" title="Subscriptions" aria-current="page"' in response.text
@@ -251,6 +259,8 @@ def test_subscriptions_is_a_workspace_link_and_page_not_a_dialog(store, tmp_path
 
 
 def test_subscriptions_disabled_page_explains_how_to_enable(client):
+    unavailable = client.get("/budgets/home/insights/2026-10/usd?insight_report=subscriptions")
+    assert "data-subscription-insight" not in unavailable.text and "unavailable" in unavailable.text
     response = client.get("/budgets/home/subscriptions/2026-10/usd")
     assert response.status_code == 200
     assert 'Enable the Subscriptions plugin' in response.text

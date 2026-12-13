@@ -312,6 +312,19 @@ For JSON data, start with `whab Practice insights list` and
 your budget name. See [Insights for agents](../app/plugins/interface/cli/README.md#insights-for-agents)
 for monthly stacks, spending comparisons, calendar details and filters.
 
+### Subscriptions
+
+Enable **Subscriptions** in **Settings → Plugins**, then restart WHAB.
+In **Insights**, the tile shows the full monthly cost of active plans and
+what has already posted. A $120 yearly plan adds $10 to the monthly estimate
+and $120 to the actual charges for its billing month.
+
+Open the tile to compare 12 months of charges. Choose a bar or use the month
+and year menus to see that month's category and payee totals. Filter by
+category, payee, account or billing frequency and choose **Apply**. **Reset**
+includes all plans. Use **Manage subscriptions** to label payments or correct
+the billing frequency. The report never starts an AI scan.
+
 ## Monthly spending
 
 Enable **Monthly spending** in **Settings → Plugins**, then open its tile in
