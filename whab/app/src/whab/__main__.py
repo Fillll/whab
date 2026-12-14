@@ -14,9 +14,15 @@ from .tls import validate_tls
 
 
 def main():
+    import sys
+
+    if sys.argv[1:2] == ["offline"]:
+        from whab.offline.cli import main as offline
+        return offline(sys.argv[2:])
     parser = argparse.ArgumentParser(description="Run WHAB on this computer.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="Offline journal identity recovery (macOS, stopped runtime only):\n"
+        epilog="For stopped full-home transfers see python -m whab offline --help.\n"
+        "Offline journal identity recovery (macOS, stopped runtime only):\n"
         "  python -m whab --home /private/fictional-runtime --environment sandbox --recover-journal-locks\n"
         "Review the returned fingerprint and journal paths, then repeat with --apply FINGERPRINT.\n"
         "Ordinary CLI equivalent: whab runtime recover-journal-locks --home PATH --environment sandbox.\n"
