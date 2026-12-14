@@ -347,6 +347,9 @@ def populate_checkout(home):
         ".venv/bin/python",
         "app/.venv/bin/python",
         "app/src/whab/main.py",
+        "app/src/whab/budgets/__init__.py",
+        "app/tests/budgets/test_session.py",
+        "app/.venv/lib/example.db",
         "app/pyproject.toml",
         "docs/guide.md",
         "launchers/macos/tool",
@@ -515,6 +518,9 @@ def test_mixed_mode_guards(stopped):
         "possible-backup.json",
         "app/.env",
         "app/budgets/old.whab",
+        "app/older/archives/rehearsal.whab",
+        "docs/old/previous.whab.bak",
+        "app/older/visual-ui/visual-selection.json",
         "run/sandbox/budget.whab",
         "settings/unknown.bin",
         "cache/old.whab",
@@ -532,6 +538,17 @@ def test_mixed_mode_guards(stopped):
         if path.parent.name in {"budgets", "custom"}:
             path.parent.rmdir()
     assert action(home, runtime_only=True)["status"] == "preview"
+    pointer = home / "budgets" / "00000000-0000-4000-8000-000000000001" / "sandbox" / "copies.json"
+    pointer.parent.mkdir(parents=True)
+    save(
+        pointer,
+        json.dumps(
+            [{"name": "Pending", "path": str(home / "app/ignored.whab"), "content": None}]
+        ).encode(),
+    )
+    with pytest.raises(Refused, match="missing_reference"):
+        action(home, runtime_only=True)
+    pointer.unlink()
     (home / "data/redirect").symlink_to(home / "docs/guide.md")
     with pytest.raises(Refused, match="unsafe_path"):
         action(home, runtime_only=True)
