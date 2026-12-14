@@ -75,6 +75,7 @@ def inventory(home):
     def visit(directory):
         for path in sorted(directory.iterdir()):
             if directory == home and path.name in ("run", RECEIPT):
+                private(path, directory=path.name == "run")
                 continue
             relative = path.relative_to(home).as_posix()
             require(len(result) < 100000 and len(relative) <= 4096 and "\\" not in relative)

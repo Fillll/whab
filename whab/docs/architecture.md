@@ -157,6 +157,10 @@ The SQLite factory owns ledger selection and additive schema migrations. It reop
 
 The launcher uses native TLS even for localhost. `WHAB_TLS_CERT_FILE` and `WHAB_TLS_KEY_FILE` are paired overrides, with relative paths resolved against the runtime home; defaults are `tls/server.crt` and `tls/server.key`. Setup provisions a private local CA and localhost certificate but never changes OS trust. Missing, invalid, expired or mismatched material fails launch. All incoming requests require HTTPS, and proxy headers are not trusted to bypass that requirement. See [local HTTPS and manual trust](usage.md#local-https).
 
+### Offline host transfer
+
+The host owns [offline transfer](offline-transfer.md). It requires a stopped home and operates before settings, app and worker startup. Only an authenticated transfer into an unpublished directory can mint filesystem bindings. Storage plugins retain authority over native validation. Live lock and replacement checks are unchanged. A receipt authenticates a destination before its first boot and is deliberately invalid after writes.
+
 ## Portable budgets and copies
 
 `whab.budgets` owns a versioned `.whab` container with a required `manifest.json`. Version 2 stores plugin-owned payloads under `plugins/<id>/`, preserving files belonging to disabled or unavailable plugins. Local SQLite storage contributes a database image; the remote client contributes connection JSON and does not automatically fetch the remote ledger. A mandatory `ledger.json` is not part of version 2. Version 1 manifest/ledger JSON bundles remain readable, using `domain.portable` to validate their exact records, references, dates, money and currencies before restoration.

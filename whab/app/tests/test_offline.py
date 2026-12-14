@@ -54,6 +54,7 @@ def stopped(tmp_path, monkeypatch, request):
     key = secrets.token_hex(32)
     save(home / ".env", f"TOKEN_ENCRYPTION_KEY={key}\nWHAB_ENV=sandbox\nWHAB_UI=web\n".encode())
     save(tmp_path / "transfer-key", os.urandom(32))
+    save(home / "plugins.json", b'{"version":1,"plugins":[]}')
     UISelectionStore(home, "default", "sandbox", "web").close()
     with (
         _writer_owner(StorageContext(home, "sandbox", {}), "sqlite"),
@@ -112,6 +113,7 @@ def test_roundtrip(stopped, monkeypatch):
     queue = continuations(home)
     pending = queue.begin(scope, "link", secret=b"fictional only")
     queue.close()
+    save(home / "plugin-workers/bank-sync-policy-sandbox.json", b'{"plaid":10800}')
     saved = []
     index = []
     for idx in range(2):
@@ -158,6 +160,12 @@ def test_roundtrip(stopped, monkeypatch):
     result = action(target, "restore", preview["fingerprint"])
     assert result == action(target, "verify") == action(target, "restore", preview["fingerprint"])
     assert inventory(home) == before
+    for name in (
+        "plugins.json",
+        "plugin-workers/bank-sync-policy-sandbox.json",
+        "plugin-workers/bank-connections/sandbox/connections.json",
+    ):
+        assert (home / name).read_bytes() == (target / name).read_bytes()
     for name in (
         "visual-ui/visual-selection.json",
         "plugin-workers/native-storage/sqlite/sandbox/storage-writer.json",
@@ -266,3 +274,55 @@ def test_cli_is_offline_and_private(stopped):
         and "do-not-output" not in result.stderr
         and "Traceback" not in result.stderr
     )
+
+
+def test_budget_outside_home_requires_specific_opt_in(stopped):
+    path = stopped.parent / "travel.whab"
+    session = BudgetSession.create(stopped, "sandbox", "Travel", path=path)
+    with closing(ledger(session.storage_home, session.id)) as store:
+        session.bind(store)
+        session.checkpoint()
+        session.add_copy("Other", str(session.storage_home / "another.whab"))
+        session.checkpoint()
+    save(
+        stopped / "budgets/index-sandbox.json",
+        json.dumps([{"id": session.id, "name": "Travel", "path": str(path)}]).encode(),
+    )
+    with pytest.raises(Refused, match="external_budget_needs_consent"):
+        action(stopped)
+    apply(stopped, include=(path,))
+    target = stopped.parent / "restored"
+    apply(target, "restore")
+    row = json.loads((target / "budgets/index-sandbox.json").read_bytes())[0]
+    assert (
+        Path(row["path"]).is_relative_to(target)
+        and Path(row["path"]).read_bytes() == path.read_bytes()
+    )
+    opened = BudgetSession.open(target, "sandbox", row["path"])
+    assert Path(opened.destinations[0]["path"]).is_relative_to(target)
+
+
+def test_unchanged_receipt_required_and_no_destination_overwrite(stopped):
+    apply(stopped)
+    dest = stopped.parent / "existing"
+    dest.mkdir(mode=0o700)
+    with pytest.raises(Refused, match="destination_exists"):
+        action(dest, "restore")
+    with pytest.raises(Refused, match="stale_preview"):
+        action(stopped.parent / "other", "restore", "0" * 64)
+    archive = stopped.parent / "bundle"
+    with pytest.raises(Refused, match="archive_exists"):
+        action(stopped)
+    assert archive.exists()
+
+
+def test_cross_scope_and_duplicate_file_ownership_refused(stopped):
+    record = stopped / "visual-ui/visual-selection.json"
+    data = json.loads(record.read_bytes())
+    data["scope"]["budget_id"] = "some-other-id"
+    save(record, json.dumps(data).encode())
+    with pytest.raises(Refused, match="scope"):
+        action(stopped)
+    os.link(record, stopped / "duplicated")
+    with pytest.raises(Refused, match="unsafe_path"):
+        action(stopped)

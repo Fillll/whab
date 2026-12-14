@@ -12,6 +12,7 @@ from dotenv.parser import parse_stream
 from whab.budgets.container import decode_container
 from whab.budgets.document import validate_manifest
 from whab.budgets.session import _read_source, container_digest
+from whab.tls import validate_tls
 
 from .archive import canonical, fingerprint, require, save
 from .identities import ENVS, budget_scope
@@ -186,4 +187,19 @@ def remap(root, files, origin, destination, external):
             else:
                 text += row.original.string
         save(root / ".env", text.encode())
+    tls = []
+    for key, default in (
+        ("WHAB_TLS_CERT_FILE", "tls/server.crt"),
+        ("WHAB_TLS_KEY_FILE", "tls/server.key"),
+    ):
+        value = Path(config.get(key) or default)
+        tls.append(root / (value.relative_to(origin) if value.is_absolute() else value))
+    if (
+        any(path.exists() for path in tls)
+        or config.get("WHAB_TLS_CERT_FILE")
+        or config.get("WHAB_TLS_KEY_FILE")
+    ):
+        validate_tls(*tls)
+    if (root / "tls/ca.key").exists():
+        validate_tls(root / "tls/ca.crt", root / "tls/ca.key", authority=True)
     return len(primaries)

@@ -32,7 +32,15 @@ def exclusive(home):
     locks = {}
     with ExitStack() as owners:
         for env in ENVS:
+            path = home / "run" / env / "host.lock"
+            if path.exists():
+                private(path)
             owners.enter_context(_host_lock(home, env))
+        root_info = private(home, directory=True)
+        host_info = {
+            home / "run" / env / "host.lock": private(home / "run" / env / "host.lock")
+            for env in ENVS
+        }
         for path in sorted(home.rglob("*.lock")):
             require(path.resolve() == path, "unsafe_path")
             if path in {home / "run" / env / "host.lock" for env in ENVS}:
@@ -44,6 +52,11 @@ def exclusive(home):
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             locks[path] = fd
         yield locks
+        require(
+            os.path.samestat(root_info, private(home, directory=True))
+            and all(os.path.samestat(info, private(path)) for path, info in host_info.items()),
+            "changed",
+        )
         for path, fd in locks.items():
             require(os.path.samestat(private(path), os.fstat(fd)), "changed")
 

@@ -16,6 +16,7 @@ from whab.plugins.sdk import valid_plugin_name
 from whab.plugins.storage import open_storage
 from whab.plugins.storage_transfer import read_evidence
 from whab.services.bank_connections import REFERENCE, BankConnections
+from whab.services.bank_jobs import BankJobs
 from whab.storage.bank import BankStore
 
 from .archive import require
@@ -88,7 +89,9 @@ def inspect(home, files, locks, *, rebind=False):
     authorities = {}
     attachments = defaultdict(set)
     instances = {}
+    descriptors = {}
     for env in ENVS:
+        BankJobs(home, env, None, None)
         RouteAliases(home / "budgets" / f"routes-{env}.json")
     for name in files:
         path = Path(name)
@@ -118,7 +121,9 @@ def inspect(home, files, locks, *, rebind=False):
         budget, expected_env, _ = budget_scope(path)
         require(expected_env in (None, env), "scope")
         directory = home / path.parent.parent
-        descriptor = load_plugins((plugin,)).storage_plugin(plugin)
+        if plugin not in descriptors:
+            descriptors[plugin] = load_plugins((plugin,)).storage_plugin(plugin)
+        descriptor = descriptors[plugin]
         context = StorageContext(
             directory, env, {}, BudgetContext(budget, {}, {}, None), read_only=True
         )
@@ -134,8 +139,19 @@ def inspect(home, files, locks, *, rebind=False):
             if evidence.role == "primary":
                 require((budget, env) not in scopes, "multiple_primaries")
                 scopes.add((budget, env))
+                if budget != "default":
+                    BankJobs(home / "budgets" / budget / env, env, None, None)
                 validate_items(backend, budget, *banks[env], attachments[env])
     require(scopes, "no_native_budgets")
+    for env in ENVS:
+        index = home / "budgets" / f"index-{env}.json"
+        if index.exists():
+            for row in json.loads(index.read_bytes()):
+                require((row["id"], env) in scopes, "missing_native")
+    for name in files:
+        if name.startswith("budgets/") and name.endswith("/source.json"):
+            budget, env, _ = budget_scope(Path(name))
+            require((budget, env) in scopes, "missing_native")
     for instance, location in authorities.items():
         require(instance in instances and instances[instance][:2] == location, "instance_binding")
     for name, journal in journals.items():

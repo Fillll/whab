@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.103.0 — 2026-12-13
+
+PR: [#251](https://github.com/Fillll/whab/pull/251)
+
+- Preview, encrypt, restore and verify a stopped macOS or Linux runtime on a new filesystem. Preserve saved budget identities and pending work while rebinding private journals offline.
+
 ## 2.102.0 — 2026-12-13
 
 PR: [#249](https://github.com/Fillll/whab/pull/249)
