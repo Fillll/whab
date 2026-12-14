@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.86.0 — 2026-12-13
+
+PR: [#252](https://github.com/Fillll/whab/pull/252)
+
+- Show household budget settings and ledger downloads without the local budget catalog, provider controls or plugin management.
+
 ## 1.85.0 — 2026-12-13
 
 PR: [#249](https://github.com/Fillll/whab/pull/249)

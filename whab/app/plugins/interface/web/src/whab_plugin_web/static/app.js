@@ -740,7 +740,7 @@ if (budgetDialog) initVisualSettings({
   onOptionalComplete() {location.hash = 'plugins'; location.reload();},
 });
 
-if (budgetDialog) initStorageCopies({beforeChange: async () => {
+initStorageCopies({beforeChange: async () => {
   if (!document.dispatchEvent(new CustomEvent('whab:before-navigate', {cancelable: true, detail: {source: 'storage-copies'}}))) return false;
   await requireSavedEdits();
 }});

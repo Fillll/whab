@@ -220,7 +220,7 @@ def test_shared_registry_and_other_budgets_inaccessible(fixture, tmp_path, monke
     assert registry.get("plaid", "sample") == before
 
 
-def test_tls_and_single_host_config(tmp_path):
+def certificate_fixture(tmp_path):
     now = datetime.now(UTC)
     key = ec.generate_private_key(ec.SECP256R1())
     name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, POLICY.hostname)])
@@ -249,6 +249,11 @@ def test_tls_and_single_host_config(tmp_path):
     policy = replace(
         POLICY, private_key=str(private), certificate=str(public), budget_id=str(uuid4())
     )
+    return policy
+
+
+def test_tls_and_single_host_config(tmp_path):
+    policy = certificate_fixture(tmp_path)
     path = tmp_path / "private.json"
     path.write_text(json.dumps(vars(policy)))
     path.chmod(0o600)
@@ -278,3 +283,70 @@ def test_tls_and_single_host_config(tmp_path):
     path.write_text(json.dumps(vars(policy)).replace("{", '{"port":1443,', 1))
     with pytest.raises(ValueError):
         Household.load(path)
+
+
+def test_loopback_tls_lifecycle(tmp_path):
+    """Exercise both TLS stacks, one lifespan, strict SNI and shutdown on ephemeral loopback."""
+    import asyncio
+    import socket
+
+    import uvicorn
+
+    from whab.household import HouseholdServer
+
+    policy = replace(certificate_fixture(tmp_path), budget_id="default")
+
+    async def get(port, name, authority):
+        trust = ssl.create_default_context(cafile=policy.certificate)
+        reader, writer = await asyncio.open_connection(
+            "127.0.0.1", port, ssl=trust, server_hostname=name
+        )
+        try:
+            writer.write(
+                f"GET /budgets/home/api/workspace HTTP/1.1\r\nHost: {authority}\r\nConnection: close\r\n\r\n".encode()
+            )
+            await writer.drain()
+            return (await reader.readline()).split()[1]
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    async def run():
+        with socket.socket() as local, socket.socket() as household:
+            for listener in (local, household):
+                listener.bind(("127.0.0.1", 0))
+            current = replace(policy, port=household.getsockname()[1])
+            app = create_app(settings=settings(tmp_path / "home"))
+            config = uvicorn.Config(
+                app,
+                ssl_certfile=current.certificate,
+                ssl_keyfile=current.private_key,
+                access_log=False,
+                log_level="error",
+                proxy_headers=False,
+            )
+            server = HouseholdServer(config, current, app, household)
+            task = asyncio.create_task(server.serve(sockets=[local]))
+            try:
+                async with asyncio.timeout(30):
+                    while not server.secondary.started:
+                        assert not task.done()
+                        await asyncio.sleep(0.02)
+                    assert await get(current.port, current.hostname, current.authority) == b"200"
+                    assert await get(current.port, current.hostname, "localhost:5173") == b"403"
+                    assert (
+                        await get(local.getsockname()[1], current.hostname, current.authority)
+                        == b"403"
+                    )
+                    assert (
+                        await get(local.getsockname()[1], current.hostname, "localhost:5173")
+                        == b"200"
+                    )
+                    with pytest.raises((OSError, ssl.SSLError)):
+                        await get(current.port, "not-allowed.example.test", current.authority)
+            finally:
+                server.should_exit = True
+                await asyncio.wait_for(task, timeout=30)
+            assert server.secondary.should_exit
+
+    asyncio.run(run())

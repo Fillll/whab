@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.104.0 — 2026-12-13
+
+PR: [#252](https://github.com/Fillll/whab/pull/252)
+
+- Serve one local budget over an optional private HTTPS listener with an exact hostname, separate TLS identity, fixed budget scope and the existing owner lifecycle.
+
 ## 2.103.0 — 2026-12-13
 
 PR: [#251](https://github.com/Fillll/whab/pull/251)

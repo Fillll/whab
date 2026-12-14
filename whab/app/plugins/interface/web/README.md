@@ -1,5 +1,7 @@
 # Web interface plugin
 
+[Private household HTTPS](../../../../docs/household-https.md) is opt-in with `python -m whab --serve --household-config FILE` and explicit home and environment. Anyone who can reach that socket can administer the chosen budget without a login. Restrict network access first. Local administration stays on loopback.
+
 Distributed independently as `whab_plugin_web`; this version requires WHAB 2.98+. Bounded register and account metadata reads require WHAB 2.14 or newer. Its version and dependency compatibility range are defined in [pyproject.toml](pyproject.toml); its dated history belongs in [CHANGELOG.md](CHANGELOG.md). Material changes confined to this plugin update its version and changelog, without an app version or app changelog change.
 
 `src/whab_plugin_web/` owns the bundled visual descriptor, view models, icons, Jinja templates and browser assets. Keep rendering and presentation tests alongside them in this folder. The host owns HTTPS routes and access guards through the public UI contract. Every request requires TLS; ordinary visual/private routes remain loopback-only, with only bearer-authorized remote protocol and verified bank-webhook routes exempt from local Host/origin checks.
