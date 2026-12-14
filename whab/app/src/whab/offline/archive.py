@@ -66,39 +66,6 @@ def fingerprint(path):
         return hashlib.file_digest(source, "sha256").hexdigest()
 
 
-def inventory(home):
-    """Reject links, special files, mounted subtrees and unresolved SQLite writers."""
-    root = private(home, directory=True)
-    require(not root.st_mode & 0o077, "private_home_required")
-    result = {}
-
-    def visit(directory):
-        for path in sorted(directory.iterdir()):
-            if directory == home and path.name in ("run", RECEIPT):
-                private(path, directory=path.name == "run")
-                continue
-            relative = path.relative_to(home).as_posix()
-            require(len(result) < 100000 and len(relative) <= 4096 and "\\" not in relative)
-            info = path.lstat()
-            require(info.st_dev == root.st_dev and info.st_uid == root.st_uid, "unsafe_path")
-            if stat.S_ISDIR(info.st_mode):
-                require(path.name not in {".git", ".venv", "venv"}, "executable_tree")
-                if path.name == "environments" and path.parent.name == "plugin-workers":
-                    require(not any(path.iterdir()), "machine_worker_environment")
-                result[relative] = None
-                visit(path)
-            else:
-                require(not path.name.endswith(("-wal", "-shm", "-journal")), "unclean_database")
-                require(not (info.st_mode & 0o111), "executable_tree")
-                result[relative] = [info.st_size, fingerprint(path)]
-
-    visit(home)
-    require(
-        ".env" in result and not private(home / ".env").st_mode & 0o077, "private_config_required"
-    )
-    return result
-
-
 def encrypt(output, key, manifest, files):
     raw = canonical(manifest)
     require(len(raw) <= LIMIT)

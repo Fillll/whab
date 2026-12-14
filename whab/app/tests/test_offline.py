@@ -16,7 +16,8 @@ from tests.receipt_images import png
 from whab.budgets.session import BudgetSession
 from whab.hosting import process_lock
 from whab.offline import identities, runtime
-from whab.offline.archive import Refused, inventory, save
+from whab.offline.archive import Refused, save
+from whab.offline.selection import configuration, inventory
 from whab.plugins import StorageContext, effect_store
 from whab.plugins.bank_continuations import BankContinuations, ContinuationScope
 from whab.plugins.bank_crypto import BankCipher
@@ -24,6 +25,7 @@ from whab.plugins.storage_worker import _writer_owner
 from whab.plugins.ui_selection import UISelectionStore
 from whab.services.bank_connections import BankConnections
 from whab.services.bank_profiles import BankProfiles
+from whab.tls import prepare_local_tls
 
 VOLUME = "darwin-volume-uuid:" + "3" * 32
 
@@ -64,7 +66,7 @@ def stopped(tmp_path, monkeypatch, request):
     return home
 
 
-def action(home, op="export", token=None, include=()):
+def action(home, op="export", token=None, include=(), *, runtime_only=False):
     return runtime.transfer(
         op,
         home,
@@ -72,6 +74,7 @@ def action(home, op="export", token=None, include=()):
         home.parent / "transfer-key",
         home.parent / "bundle" if op != "verify" else None,
         apply=token,
+        runtime_only=runtime_only,
         include=include,
     )
 
@@ -267,6 +270,17 @@ def test_cli_is_offline_and_private(stopped):
     result = subprocess.run(command, capture_output=True, text=True, check=True)
     assert json.loads(result.stdout)["status"] == "preview"
     assert not (stopped / "run/sandbox/host.json").exists()
+    populate_checkout(stopped)
+    command.append("--runtime-only")
+    result = subprocess.run(command, capture_output=True, text=True, check=True)
+    plan = json.loads(result.stdout)
+    assert plan["selection"] == "runtime-only" and plan["status"] == "preview"
+    assert str(stopped) not in result.stdout and "fixture omitted" not in result.stdout
+    result = subprocess.run(
+        [*command, "--apply", plan["fingerprint"]], capture_output=True, text=True, check=True
+    )
+    assert json.loads(result.stdout)["status"] == "exported"
+    (stopped.parent / "bundle").rename(stopped.parent / "exported")
     save(stopped / ".env", b"TOKEN_ENCRYPTION_KEY=do-not-output\n")
     result = subprocess.run(command, capture_output=True, text=True)
     assert (
@@ -326,3 +340,221 @@ def test_cross_scope_and_duplicate_file_ownership_refused(stopped):
     os.link(record, stopped / "duplicated")
     with pytest.raises(Refused, match="unsafe_path"):
         action(stopped)
+
+
+def populate_checkout(home):
+    for name in (
+        ".venv/bin/python",
+        "app/.venv/bin/python",
+        "app/src/whab/main.py",
+        "app/pyproject.toml",
+        "docs/guide.md",
+        "launchers/macos/tool",
+        "build/installer.pkg",
+        ".build/launcher",
+        "dist/output.whl",
+        "README.md",
+        "cache/plugins/fake/icon.png",
+        ".git/index.lock",
+        ".DS_Store",
+        "run/sandbox/host.json",
+        "run/sandbox/schedule.json",
+        "run/sandbox/whab.pid",
+        "run/production/host.sock",
+        "whab.pid",
+    ):
+        path = home / name
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        save(path, b"fixture omitted")
+    for name in (".venv", "app/.venv"):
+        (home / name / "bin/python").chmod(0o755)
+        (home / name / "bin/unused.lock").symlink_to(home.parent / "nonexistent")
+    (home / "launchers/macos/tool").chmod(0o755)
+
+
+def test_mixed_checkout_exact_export_and_restore(stopped, monkeypatch):
+    home = stopped
+    home.chmod(0o755)
+    populate_checkout(home)
+    session = BudgetSession.create(
+        home, "sandbox", "Dormant", ("extra",), path=home / "personal.whab"
+    )
+    archive = home / "budgets/archives/previous/review.whab"
+    archive.parent.mkdir(mode=0o700, parents=True)
+    copy = home / "copies/fixture.whab"
+    copy.parent.mkdir(mode=0o700)
+    with closing(ledger(session.storage_home, session.id)) as db:
+        session.bind(db)
+        session.save_plugin_data("extra", settings={"mode": "fictional"})
+        session.write_file("extra", "README.md", b"private payload")
+        session.checkpoint()
+        save(archive, session.path.read_bytes())
+        session.save_selection(())
+        session.add_copy("Mirror", str(copy))
+        session.checkpoint()
+    save(
+        home / "budgets/index-sandbox.json",
+        json.dumps([{"id": session.id, "name": session.name, "path": str(session.path)}]).encode(),
+    )
+    cert, key = prepare_local_tls(home)
+    (home / "custom").mkdir(mode=0o700)
+    cert.rename(home / "custom/public.pem")
+    key.rename(home / "custom/private.pem")
+    with (home / ".env").open("a") as config:
+        config.write(
+            f"WHAB_HOME={home}\nWHAB_BUDGET=personal.whab\nWHAB_BUDGET_COPIES={copy}\n"
+            f"WHAB_TLS_CERT_FILE=custom/public.pem\nWHAB_TLS_KEY_FILE={home}/custom/private.pem\n"
+        )
+    preserved = (
+        ".whab-recovery",
+        ".plugins-recovery",
+        "plugin-recovery-archive/selection.json",
+        "settings/fictional.json",
+        "data/plugin-state/sandbox/plugin-data/disabled/README.md",
+        "plugin-workers/journal-recovery/older/plan.json",
+    )
+    for name in preserved:
+        path = home / name
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        save(path, b"{}")
+    with pytest.raises(Refused):
+        action(home)
+    with process_lock(home / ".git/index.lock"):
+        before = inventory(home, runtime_only=True)
+        preview = action(home, runtime_only=True)
+        assert preview["selection"] == "runtime-only"
+        assert set(preserved) <= before.keys()
+        assert preview["portable_files"] == sum(name.endswith(".whab") for name in before)
+        assert preview["file_count"] == sum(v is not None for v in before.values())
+        assert preview["saved"] == 1 and preview["ledgers"] == 2
+        # A checkout rebuild has no bearing on data approval.
+        save(home / "dist/output.whl", b"build changed")
+        assert action(home, token=preview["fingerprint"], runtime_only=True)["status"] == "exported"
+    assert inventory(home, runtime_only=True) == before
+    assert (home / "app/.venv/bin/unused.lock").is_symlink()
+    assert (home / "app/src/whab/main.py").read_bytes() == b"fixture omitted"
+    assert (home / "run/sandbox/host.json").read_bytes() == b"fixture omitted"
+    assert not any(
+        name.split("/")[0]
+        in {
+            ".venv",
+            "app",
+            "docs",
+            "launchers",
+            "build",
+            ".build",
+            "dist",
+            "cache",
+            ".git",
+            "run",
+            "README.md",
+            "whab.pid",
+            ".DS_Store",
+        }
+        for name in before
+    )
+    filesystem(monkeypatch, None)
+    target = home.parent / "new"
+    restored = apply(target, "restore")
+    assert restored["selection"] == "runtime-only"
+    assert restored["file_count"] == preview["file_count"]
+    assert restored == action(target, "verify") == action(target, "restore")
+    assert not (target / "run/sandbox/host.json").exists()
+    assert not (target / "run/sandbox/schedule.json").exists()
+    assert target.stat().st_mode & 0o077 == 0
+    after = inventory(target)
+    assert before.keys() == after.keys()
+    rebound = {
+        ".env",
+        "budgets/index-sandbox.json",
+        "visual-ui/visual-selection.json",
+        "plugin-workers/native-storage/sqlite/sandbox/storage-writer.json",
+        str(session.storage_home.relative_to(home) / "copies.json"),
+    }
+    assert {name for name in before if before[name] != after[name]} == rebound
+    assert (target / archive.relative_to(home)).read_bytes() == archive.read_bytes()
+    config, _ = configuration(target)
+    assert config["WHAB_HOME"] == str(target)
+    assert config["WHAB_BUDGET"] == str(target / "personal.whab")
+    assert config["WHAB_BUDGET_COPIES"] == str(target / "copies/fixture.whab")
+    assert config["WHAB_TLS_KEY_FILE"] == str(target / "custom/private.pem")
+    reopened = BudgetSession.open(target, "sandbox", config["WHAB_BUDGET"])
+    assert reopened.destinations[0]["path"] == config["WHAB_BUDGET_COPIES"]
+    record = reopened.plugin_record("extra")
+    assert not record["enabled"] and record["settings"] == {"mode": "fictional"}
+    assert reopened.read_file("extra", "README.md") == b"private payload"
+    save(target / "README.md", b"unexpected")
+    with pytest.raises(Refused, match="changed"):
+        action(target, "verify")
+
+
+def test_mixed_mode_guards(stopped):
+    home = stopped
+    whole = action(home)["fingerprint"]
+    with pytest.raises(Refused, match="stale_preview"):
+        action(home, token=whole, runtime_only=True)
+    for op in ("verify", "restore"):
+        with pytest.raises(Refused, match="unexpected_options"):
+            action(home, op, runtime_only=True)
+    populate_checkout(home)
+    preview = action(home, runtime_only=True)
+    for name in (
+        "run/sandbox/start.lock",
+        "run/production/host.lock",
+        "visual-ui/visual-selection.json.lock",
+        "plugin-workers/native-storage/sqlite/sandbox/storage-writer.json.lock",
+    ):
+        with process_lock(home / name), pytest.raises((Refused, BlockingIOError, ValueError)):
+            action(home, runtime_only=True)
+    save(home / "settings.json", b"{}")
+    with pytest.raises(Refused, match="stale_preview"):
+        action(home, token=preview["fingerprint"], runtime_only=True)
+    assert not (home.parent / "bundle").exists()
+    for name in (
+        "unknown.sqlite",
+        "possible-backup.json",
+        "app/.env",
+        "app/budgets/old.whab",
+        "run/sandbox/budget.whab",
+        "settings/unknown.bin",
+        "cache/old.whab",
+        "dist/unknown.sqlite",
+        ".whab-utility.py",
+        "custom/private.dat",
+        "data/whab-sandbox.sqlite-wal",
+    ):
+        path = home / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        save(path, b"unclassified")
+        with pytest.raises(Refused):
+            action(home, runtime_only=True)
+        path.unlink()
+        if path.parent.name in {"budgets", "custom"}:
+            path.parent.rmdir()
+    assert action(home, runtime_only=True)["status"] == "preview"
+    (home / "data/redirect").symlink_to(home / "docs/guide.md")
+    with pytest.raises(Refused, match="unsafe_path"):
+        action(home, runtime_only=True)
+    (home / "data/redirect").unlink()
+    home.chmod(0o775)
+    with pytest.raises(Refused, match="private_home_required"):
+        action(home, runtime_only=True)
+    home.chmod(0o700)
+    (home / "plugin-workers/environments/prepared").mkdir(parents=True)
+    with pytest.raises(Refused, match="machine_worker_environment"):
+        action(home, runtime_only=True)
+
+
+def test_mixed_rechecks_inventory_before_publication(stopped, monkeypatch):
+    populate_checkout(stopped)
+    token = action(stopped, runtime_only=True)["fingerprint"]
+    encrypt = runtime.encrypt
+
+    def drift(*args):
+        encrypt(*args)
+        save(stopped / "added.whab", b"new file")
+
+    monkeypatch.setattr(runtime, "encrypt", drift)
+    with pytest.raises(Refused, match="changed"):
+        action(stopped, token=token, runtime_only=True)
+    assert not (stopped.parent / "bundle").exists()

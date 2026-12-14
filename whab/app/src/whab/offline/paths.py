@@ -1,13 +1,9 @@
 """Map only recognized host paths. Never follow an arbitrary path from an archive."""
 
-import io
 import json
 import os
 from pathlib import Path
 from uuid import UUID
-
-from dotenv import dotenv_values
-from dotenv.parser import parse_stream
 
 from whab.budgets.container import decode_container
 from whab.budgets.document import validate_manifest
@@ -15,24 +11,11 @@ from whab.budgets.session import _read_source, container_digest
 from whab.tls import validate_tls
 
 from .archive import canonical, fingerprint, require, save
-from .identities import ENVS, budget_scope
+from .identities import budget_scope
+from .selection import ENVS, check_copy_location, configuration
 
 
-def configuration(home):
-    text = (home / ".env").read_text()
-    rows = list(parse_stream(io.StringIO(text)))
-    keys = [item.key for item in rows if item.key]
-    require(
-        not any(item.error for item in rows)
-        and len(keys) == len(set(keys))
-        and "\x00" not in text
-        and "${" not in text,
-        "configuration",
-    )
-    return dotenv_values(stream=io.StringIO(text), interpolate=False), rows
-
-
-def remap(root, files, origin, destination, external):
+def remap(root, files, origin, destination, external, *, runtime_only=False):
     """Validate before export and rebase only inside authenticated private staging."""
     found = set()
     primaries = {}
@@ -46,6 +29,8 @@ def remap(root, files, origin, destination, external):
         )
         if path.is_relative_to(origin):
             relative = str(path.relative_to(origin))
+            if runtime_only and optional and relative not in files:
+                check_copy_location(path.relative_to(origin))
             require(
                 (optional and relative not in files) or files.get(relative) is not None,
                 "missing_reference",
@@ -122,7 +107,11 @@ def remap(root, files, origin, destination, external):
                 saved["path"] = relocate(saved["path"])
                 if root != origin:
                     save(path, canonical(state))
-        if name.startswith("budgets/") and len(Path(name).parts) == 4:
+        if (
+            name.startswith("budgets/")
+            and len(Path(name).parts) == 4
+            and path.name in {"manifest.json", "source.json", "plugin-data.whab", "copies.json"}
+        ):
             identifier, env, _ = budget_scope(Path(name))
             if path.name == "manifest.json":
                 require(
@@ -171,7 +160,11 @@ def remap(root, files, origin, destination, external):
             require(value == str(origin), "configuration")
             updates[key] = str(destination)
         elif key == "WHAB_BUDGET_COPIES":
-            updates[key] = os.pathsep.join(relocate(v) for v in value.split(os.pathsep))
+            updates[key] = os.pathsep.join(
+                relocate(str(origin / v)) for v in value.split(os.pathsep) if v
+            )
+        elif key == "WHAB_BUDGET":
+            updates[key] = relocate(str(origin / value))
         elif key.startswith("WHAB_TLS_") and not Path(value).is_absolute():
             require(".." not in Path(value).parts and value in files, "tls_reference")
         else:

@@ -1,7 +1,7 @@
 # Move a stopped WHAB installation
 
 Use the same WHAB host build, storage plugins and plugin versions on both sides.
-This is a whole-home transfer between local macOS and Linux filesystems, including a replacement disk. It is separate from importing an individual budget. Run commands as the single service account. The examples use only a fictional Sandbox. Run from the app environment, outside the home. See `python -m whab offline --help`.
+This transfers the complete runtime between local macOS and Linux filesystems, including a replacement disk. For a mixed source and runtime directory, read [Legacy checkout](#legacy-checkout-with-a-runtime-inside-it) before exporting. It is separate from importing an individual budget. Run commands as the single service account. The examples use only a fictional Sandbox. Run from the app environment, outside the home. See `python -m whab offline --help`.
 
 ## Before export
 
@@ -31,6 +31,24 @@ python -m whab offline verify --environment sandbox --home /srv/whab-lab/fresh -
 ```
 
 Require `verified` before first boot. Verification authenticates the entire published inventory on this path, then validates it again without serving, contacting providers, activating plugins, replaying writes or processing jobs. Journal tokens, revision and payload survive the move. Only the destination's private lock identity is rebound, using volume and inode where supported and device and inode elsewhere. Registry paths and applicable home settings follow the new home. Update external service arguments accordingly. Normal host replacement checks remain in force.
+
+## Legacy checkout with a runtime inside it
+
+When a stopped Mac home also contains the WHAB checkout, use `--runtime-only` **on both export commands**. Run the matching installed WHAB from outside the checkout. Keep source files in place. This mode accepts a user-owned checkout directory searchable by others if only the owner can write it. Keep the runtime and its secrets private. The target must still be a fresh, private data directory.
+
+After the fictional key setup above, the mixed-home rehearsal uses this pair in place of the ordinary export commands. Use an unused archive name. Substitute the first command's fingerprint in the second command.
+
+```sh
+python -m whab offline export --runtime-only --environment sandbox --home /private/tmp/whab-lab/source --archive /private/tmp/whab-lab/save --key-file /private/tmp/whab-lab/transfer.key
+python -m whab offline export --runtime-only --environment sandbox --home /private/tmp/whab-lab/source --archive /private/tmp/whab-lab/save --key-file /private/tmp/whab-lab/transfer.key --apply EXPORT_FINGERPRINT
+```
+
+Check `selection` is `runtime-only`. Compare `file_count`, `portable_files` (all `.whab` files, including recovery copies), `saved`, `ledgers` and `journals` at preview, export, restore and verification. The fingerprint covers the selection mode, exact relative paths, directories and file contents, including the approved external copies. Names and contents stay private. A rebuild of excluded code does not alter the approval. Changing selected state requires a new preview. Use the normal restore and verify commands above. Neither accepts a selection flag. Verification checks the **entire** restored data directory, including unexpected additions.
+
+- The exporter includes both environments under `data`, `budgets`, `jobs`, `tls`, `plugin-workers`, `plugin-recovery-archive`, `visual-ui`, `remote-client`, `storage-authority`, `storage-instances` and `relocated-budgets`. It includes dormant budgets, disabled plugin payloads, recovery archives and private journal locks. A machine-specific worker environment still blocks transfer.
+- It keeps `.env`, `plugins.json`, the recovery lock, WHAB and plugin recovery files, `settings.json`, `custom-settings.json`, JSON, TOML and INI files under `settings/`, and the exact internal TLS files named in the configuration. Launcher-relative budget paths resolve against the source home. Portable `.whab` files outside the excluded trees travel too. Unregistered older copies remain inert and byte-identical. They do not become active budgets.
+- Virtual environments, including `.venv` and `app/.venv`, source trees including `app`, `docs` and `launchers`, Git metadata, build output, dependency trees and disposable caches stay on the source. Reserve those locations for code and caches only. Do not store budgets there. Process records such as stale endpoint, schedule and PID files stay behind. Live host, start and runtime locks still block export. Preview may initialize the two normal host locks.
+- On an unclassified entry or signs of a second home, stop and inventory the layout privately with the operator. Keep the original intact. Request a supported mapping with fictional filenames and a description of the file's purpose. Never upload a listing or use whole-home mode to bypass a refusal. No catch-all include, ignore or automatic cleanup is provided.
 
 ## Interruptions, refusal and rollback
 
