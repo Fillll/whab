@@ -1,5 +1,7 @@
 # WHAB
 
+[Private household HTTPS](../docs/household-https.md) is opt-in with `python -m whab --serve --household-config FILE` and explicit home and environment. Anyone who can reach that socket can administer the chosen budget without a login. Restrict network access first. Local administration stays on loopback.
+
 **We Have A Budget**
 
 A Python budgeting app with monthly envelopes and rollover, transaction review, spending analytics and manual accounts. Independently packaged plugins supply interfaces, storage, imports, reports and automation. See the [product overview](../../README.md), [architecture](../docs/architecture.md) and [changelog](CHANGELOG.md). The host version comes from [`src/whab/__init__.py`](src/whab/__init__.py); installed plugin versions come from their distribution metadata.

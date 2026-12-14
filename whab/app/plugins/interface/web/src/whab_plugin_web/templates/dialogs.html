@@ -140,9 +140,10 @@
   <aside class="settings-sidebar">
     <h2 class="settings-title">Settings</h2>
     <nav class="settings-section-nav" aria-label="Settings sections">
-      <button type="button" data-dialog="budgets-dialog" data-settings-section>{{ icon('budget', 18) }}<span>Budgets</span></button>
+      {% if not household %}<button type="button" data-dialog="budgets-dialog" data-settings-section>{{ icon('budget', 18) }}<span>Budgets</span></button>{% endif %}
       <button type="button" data-dialog="appearance-settings-page" data-settings-section>{{ icon('image', 18) }}<span>Appearance</span></button>
-      <button type="button" data-dialog="plugins-dialog" data-settings-section aria-current="page">{{ icon('settings', 18) }}<span>Plugins</span></button>
+      {% if not household %}<button type="button" data-dialog="plugins-dialog" data-settings-section aria-current="page">{{ icon('settings', 18) }}<span>Plugins</span></button>{% endif %}
+      {% if household %}<button type="button" data-dialog="plugins-dialog" data-settings-section aria-current="page">{{ icon('budget', 18) }}<span>Budget</span></button>{% endif %}
       <button type="button" data-dialog="budget-history-page" data-settings-section>{{ icon('clock', 18) }}<span>Budget history</span></button>
       <button type="button" data-dialog="about-dialog" data-settings-section>{{ icon('help', 18) }}<span>About</span></button>
     </nav>
@@ -183,9 +184,7 @@
   <section data-history-rows aria-label="Recorded changes"></section>
   <button type="button" class="button secondary" data-history-older hidden>Older changes</button>
 </article>
-<article data-settings-page hidden id="budgets-dialog" aria-label="Budgets" data-workspace="{{ workspace }}">
-  {{ heading('Budgets', 'Open, create or add a budget.', false) }}
-  <p class="field-error" data-budget-load-error role="alert" hidden></p>
+{% macro budget_currency() %}
   <section class="budget-section" aria-labelledby="budget-currency-title">
     <h3 id="budget-currency-title">Default currency</h3>
     <form class="modal-form" data-budget-currency>
@@ -195,6 +194,19 @@
       <button class="button secondary" type="submit">Save default currency</button>
     </form>
   </section>
+{% endmacro %}
+{% if household %}
+<article data-settings-page hidden id="plugins-dialog" aria-label="Budget">
+  {{ heading('Budget', 'Manage this budget on your household network.', false) }}
+  {{ budget_currency() }}
+  <a download class="button secondary" href="{{ api_prefix }}/export">Download transactions</a>
+  <a class="button secondary" download href="{{ api_prefix }}/budget/export">Download ledger</a>
+</article>
+{% else %}
+<article data-settings-page hidden id="budgets-dialog" aria-label="Budgets" data-workspace="{{ workspace }}">
+  {{ heading('Budgets', 'Open, create or add a budget.', false) }}
+  <p class="field-error" data-budget-load-error role="alert" hidden></p>
+  {{ budget_currency() }}
   <section class="budget-section" aria-labelledby="open-budget-title">
     <h3 id="open-budget-title">Open budget</h3>
     <form class="modal-form" data-budget-switch data-personal-url="{{ url(workspace='personal', category=none) }}" data-demo-url="{{ url(workspace='demo', category=none) }}">
@@ -389,6 +401,7 @@
   {% if has_bank_panel %}</div>{% endif %}
 </article>
 {% endfor %}
+{% endif %}
 <article data-settings-page hidden id="about-dialog" aria-label="About WHAB">{{ heading('About WHAB', 'We Have A Budget · ' ~ version, false) }}
   <div class="about-copy">
     <p>An agent-first, extensible budgeting app built with Python.</p>

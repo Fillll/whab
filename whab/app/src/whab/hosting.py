@@ -9,7 +9,7 @@ import os
 import socket
 import ssl
 import sys
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from time import monotonic
 from urllib.parse import urlsplit
@@ -150,7 +150,7 @@ class HostOwner:
                     self.server.should_exit = True
 
 
-def run_host(settings, *, transient=False, persistent=False, wrapper=None):
+def run_host(settings, *, transient=False, persistent=False, wrapper=None, household=None):
     """Own the runtime before constructing plugins or opening any budget."""
     import uvicorn
 
@@ -159,7 +159,11 @@ def run_host(settings, *, transient=False, persistent=False, wrapper=None):
     global _OWNER
     directory = runtime_directory(settings.home, settings.plaid_env)
     with process_lock(directory / "host.lock", blocking=False):
-        with socket.socket() as listener:
+        with socket.socket() as listener, ExitStack() as stack:
+            if household is not None:
+                if transient or not persistent or wrapper is not None:
+                    raise ValueError("Household HTTPS requires the persistent owner.")
+                private_listener = stack.enter_context(household.listen())
             listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             listener.bind(("127.0.0.1", 0 if transient else settings.port))
             settings = replace(settings, port=listener.getsockname()[1])
@@ -168,10 +172,15 @@ def run_host(settings, *, transient=False, persistent=False, wrapper=None):
             try:
                 owner.app = create_app(settings=settings)
                 application = wrapper(owner.app) if wrapper is not None else owner.app
-                owner.server = uvicorn.Server(uvicorn.Config(application, access_log=False, log_level="warning",
+                config = uvicorn.Config(application, access_log=False, log_level="warning",
                     ssl_certfile=str(settings.tls_cert_file), ssl_keyfile=str(settings.tls_key_file),
                     ssl_version=ssl.PROTOCOL_TLS_SERVER,
-                    proxy_headers=False, forwarded_allow_ips="", timeout_graceful_shutdown=60))
+                    proxy_headers=False, forwarded_allow_ips="", timeout_graceful_shutdown=60)
+                if household is None:
+                    owner.server = uvicorn.Server(config)
+                else:
+                    from whab.household import HouseholdServer
+                    owner.server = HouseholdServer(config, household, owner.app, private_listener)
 
                 async def serve():
                     owner.publish()

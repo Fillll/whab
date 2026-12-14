@@ -48,7 +48,22 @@ def main():
     parser.add_argument(
         "--reload", action="store_true", help="Reload Python files during development"
     )
+    parser.add_argument("--household-config", metavar="FILE", action="append",
+                        help="Also serve one startup budget over private HTTPS. Use once with --serve, --home and --environment. "
+                        "Owner-only JSON with hostname, address, port, budget_id, certificate and private_key. "
+                        "No login. Restrict network access before enabling.")
     args = parser.parse_args()
+    household = None
+    if args.household_config:
+        if (len(args.household_config) != 1 or not args.home or not args.environment or not args.serve
+                or args.reload or args.recover_plugins or args.run_jobs or args.recover_journal_locks
+                or args.transient or args.apply or args.create is not None or args.copy):
+            parser.error("Use one --household-config with --serve, --home and --environment only for an existing installation.")
+        from whab.household import Household
+        try:
+            household = Household.load(args.household_config[0])
+        except ValueError as error:
+            parser.error(str(error))
     if args.recover_journal_locks or args.apply is not None:
         if (not args.recover_journal_locks or not args.home or not args.environment
                 or args.transient or args.serve or args.run_jobs or args.port is not None
@@ -124,7 +139,8 @@ def main():
         from whab.hosting import run_host
         from whab.plugins.effect_store import EffectError
         try:
-            run_host(settings, transient=args.transient, persistent=args.serve or not args.transient)
+            run_host(settings, transient=args.transient, persistent=args.serve or not args.transient,
+                     **({"household": household} if household else {}))
         except EffectError as error:
             hint = " Stop WHAB, then inspect --recover-journal-locks --help." if error.code == "effect_identity_recovery_required" else ""
             parser.error(f"{error.code}: {error}{hint}")

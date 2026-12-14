@@ -1,0 +1,352 @@
+"""Isolated Sandbox only. No real network or provider calls."""
+
+import json
+import ssl
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from fastapi.testclient import TestClient
+
+from tests.budgets.helpers import decode_budget
+from tests.web.test_budget_urls import BASE, settings
+from whab.app import create_app
+from whab.budgets.session import BudgetSession
+from whab.household import Household
+from whab.plugins.bank_crypto import BankCipher
+from whab.services.bank_connections import BankConnections
+from whab.web.household import HouseholdAccess
+
+ORIGIN = "https://house.example.test:9443"
+POLICY = Household("house.example.test", "192.168.10.15", 9443, "default", "unused", "unused")
+
+
+@pytest.fixture
+def fixture(tmp_path):
+    session = BudgetSession.create(tmp_path, "sandbox", "Practice household")
+    app = create_app(
+        settings=replace(settings(tmp_path), encryption_key="15" * 32), budget_session=session
+    )
+    with TestClient(app, base_url=BASE) as local:
+        chosen = f"/budgets/{session.id}"
+        other = local.post(chosen + "/api/budget/new", json={"name": "Separate practice"}).json()[
+            "id"
+        ]
+        result = local.post(
+            f"/budgets/{other}/api/accounts",
+            json={
+                "workspace": "personal",
+                "name": "Other practice wallet",
+                "type": "depository",
+                "balance": 100,
+            },
+        )
+        assert result.status_code == 200
+        policy = replace(POLICY, budget_id=session.id)
+        external = HouseholdAccess(app, policy)
+        client = TestClient(external, base_url=ORIGIN)
+        client.cookies.set("whab-budget", other)
+        try:
+            yield app, local, client, chosen, other
+        finally:
+            client.close()
+
+
+def test_budget_admin_and_downloads(fixture):
+    app, local, client, path, other = fixture
+    assert (
+        client.get("/", follow_redirects=False).headers["location"]
+        == path + "/budget/current-month/usd"
+    )
+    response = client.post(
+        path + "/api/accounts",
+        json={
+            "workspace": "personal",
+            "name": "Practice wallet",
+            "type": "depository",
+            "balance": 10000,
+        },
+        headers={"origin": ORIGIN},
+    )
+    assert response.status_code == 200, response.text
+    assert "Practice wallet" in local.get(path + "/api/workspace").text
+    assert "Other practice wallet" not in client.get(path + "/api/workspace").text
+    for page in (
+        "accounts",
+        "transactions/current-month",
+        "insights/current-month/usd",
+        "budget/current-month/usd",
+    ):
+        doc = client.get(path + "/" + page)
+        assert doc.status_code == 200, doc.text[:200]
+        assert "Practice household" in doc.text
+        for value in (
+            "Other practice wallet",
+            "Separate practice",
+            other,
+            'id="budgets-dialog"',
+            "Plugin Marketplace",
+            "Connect bank",
+        ):
+            assert value not in doc.text
+        generation = doc.headers["x-whab-ui-generation"]
+        assert client.get(f"{path}/ui/{generation}/static/logo.svg").status_code == 200
+    assert client.get(path + "/api/export").status_code == 200
+    raw = client.get(path + "/api/budget/export")
+    assert raw.status_code == 200
+    manifest, data = decode_budget(raw.content)
+    assert manifest["id"] != other
+    assert "Practice wallet" in str(data) and "Other practice wallet" not in str(data)
+    assert local.get("/api/budgets").status_code == 200
+    with pytest.raises(ValueError):
+        HouseholdAccess(app, replace(POLICY, budget_id=other))
+
+
+def test_private_origin_and_local_guards(fixture):
+    _, local, client, path, _ = fixture
+    endpoint = path + "/api/accounts"
+    for headers in (
+        {"host": "127.0.0.1:5173"},
+        {"host": "house.example.test"},
+        {"host": "alt.example.test:9443"},
+        {"origin": "https://other.example.test:9443"},
+        {"origin": "null"},
+        {"sec-fetch-site": "same-site"},
+        {"sec-fetch-site": "cross-site"},
+        {"forwarded": "host=localhost"},
+        {"x-forwarded-host": "localhost"},
+        {"authorization": "Bearer fake"},
+        {"x-whab-interface": "cli"},
+        [("Host", "house.example.test:9443"), ("Host", "localhost:5173")],
+        [("Origin", ORIGIN), ("Origin", ORIGIN)],
+    ):
+        assert client.get(path + "/api/workspace", headers=headers).status_code == 403
+    assert client.get("http://house.example.test:9443" + path + "/api/workspace").status_code == 403
+    assert client.post(endpoint, json={}).status_code == 403
+    assert client.post(endpoint, headers={"origin": ORIGIN}, content="{}").status_code == 415
+    assert (
+        client.post(endpoint, headers={"origin": ORIGIN}, json={"workspace": "demo"}).status_code
+        == 400
+    )
+    assert local.get(ORIGIN + path + "/api/workspace").status_code == 403
+    assert local.get(path + "/api/workspace", headers={"origin": ORIGIN}).status_code == 403
+    assert local.get("/api/local/v1/status").status_code == 401
+
+
+def test_shared_registry_and_other_budgets_inaccessible(fixture, tmp_path, monkeypatch):
+    app, local, client, path, other = fixture
+    cipher = BankCipher("15" * 32)
+    registry = BankConnections(tmp_path, "sandbox", cipher)
+    item = {
+        "id": "sample",
+        "storedIdentity": "sample",
+        "institutionName": "Test provider",
+        "token": cipher.encrypt_token("test-only", "sample"),
+        "status": "connected",
+    }
+    registry.register("plaid", item, other)
+    registry.attachment("plaid", "sample", path.split("/")[-1], "attached")
+    before = registry.get("plaid", "sample")
+
+    def blocked(*args, **kwargs):
+        pytest.fail("Household must not discover or activate budgets")
+
+    for name in ("activate", "resolve_key", "list", "discover_connections"):
+        monkeypatch.setattr(app.state.host, name, blocked)
+    for url in (
+        "/api/budgets",
+        "/api/workspace",
+        "/remote/v1/budgets/" + other,
+        "/api/local/v1/status",
+        "/budgets/home/budget/current-month/usd",
+        "/budgets/demo/accounts",
+        "/budgets/separate-practice/accounts",
+        "/budgets/" + other + "/api/workspace",
+        "/budgets/" + other + "/api/budget/export",
+        path + "/api/budgets/" + other + "/export",
+        path + "/api/budget/export?include_credentials=true",
+        path + "/api/workspace?workspace=personal&workspace=demo",
+        path + "/api/export?workspace=demo",
+        path + "/api/budget/plugins/web",
+        path + "/api/plugins/management",
+        path + "/api/budgets",
+        path + "/api/banks/plaid/connections",
+        path + "/api/plaid/items",
+        path + "/api/status",
+        path + "/api/plugins/plaid/settings",
+        path + "/api/ui/views/other",
+        path + "/ui/old/static/logo.svg",
+        path + "/api%2fbudgets",
+        path + "/api/local/v1/status",
+        path + "/api/budget",
+        path + "/api/health",
+    ):
+        result = client.get(url, follow_redirects=False)
+        assert result.status_code in (403, 404), (url, result.status_code)
+        assert (
+            other not in result.text
+            and "Separate practice" not in result.text
+            and "Other practice wallet" not in result.text
+        )
+    for suffix in (
+        "banks/plaid/sync",
+        "banks/plaid/connections",
+        "banks/plaid/profiles",
+        "plaid/webhook",
+        "banks/plaid/items/sample/disconnect",
+        "banks/plaid/background",
+        "plugins/management",
+        "budget/new",
+        "budget/open",
+        "budget/copies",
+        "budget/save",
+        "budgets/" + other + "/activate",
+        "ui/visual/commit",
+        "plugins/example/settings/actions/run",
+        "local/v1/jobs/run",
+    ):
+        for method in ("POST", "DELETE"):
+            result = client.request(
+                method,
+                path + "/api/" + suffix,
+                headers={"origin": ORIGIN},
+                json={"workspace": "personal"},
+            )
+            assert result.status_code in (403, 404, 405)
+    assert registry.get("plaid", "sample") == before
+
+
+def certificate_fixture(tmp_path):
+    now = datetime.now(UTC)
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, POLICY.hostname)])
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(1)
+        .not_valid_before(now - timedelta(hours=1))
+        .not_valid_after(now + timedelta(days=1))
+        .add_extension(x509.SubjectAlternativeName([x509.DNSName(POLICY.hostname)]), False)
+        .sign(key, hashes.SHA256())
+    )
+    private = tmp_path / "key"
+    private.write_bytes(
+        key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+    )
+    private.chmod(0o600)
+    public = tmp_path / "cert"
+    public.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    policy = replace(
+        POLICY, private_key=str(private), certificate=str(public), budget_id=str(uuid4())
+    )
+    return policy
+
+
+def test_tls_and_single_host_config(tmp_path):
+    policy = certificate_fixture(tmp_path)
+    path = tmp_path / "private.json"
+    path.write_text(json.dumps(vars(policy)))
+    path.chmod(0o600)
+    assert Household.load(path) == policy
+    assert policy.check_name(None, POLICY.hostname, None) is None
+    assert policy.check_name(None, None, None) == ssl.ALERT_DESCRIPTION_UNRECOGNIZED_NAME
+    assert (
+        policy.check_name(None, "other.example.test", None)
+        == ssl.ALERT_DESCRIPTION_UNRECOGNIZED_NAME
+    )
+    for field, bad in (
+        ("hostname", "*.example.test"),
+        ("hostname", "other.example.test"),
+        ("hostname", "localhost"),
+        ("hostname", "house.example.test:9443"),
+        ("port", True),
+        ("port", 65536),
+        ("budget_id", "demo"),
+        ("address", "0.0.0.0"),
+        ("address", "127.0.0.1"),
+        ("address", "203.0.113.5"),
+        ("extra", []),
+    ):
+        path.write_text(json.dumps({**vars(policy), field: bad}))
+        with pytest.raises(ValueError):
+            Household.load(path)
+    path.write_text(json.dumps(vars(policy)).replace("{", '{"port":1443,', 1))
+    with pytest.raises(ValueError):
+        Household.load(path)
+
+
+def test_loopback_tls_lifecycle(tmp_path):
+    """Exercise both TLS stacks, one lifespan, strict SNI and shutdown on ephemeral loopback."""
+    import asyncio
+    import socket
+
+    import uvicorn
+
+    from whab.household import HouseholdServer
+
+    policy = replace(certificate_fixture(tmp_path), budget_id="default")
+
+    async def get(port, name, authority):
+        trust = ssl.create_default_context(cafile=policy.certificate)
+        reader, writer = await asyncio.open_connection(
+            "127.0.0.1", port, ssl=trust, server_hostname=name
+        )
+        try:
+            writer.write(
+                f"GET /budgets/home/api/workspace HTTP/1.1\r\nHost: {authority}\r\nConnection: close\r\n\r\n".encode()
+            )
+            await writer.drain()
+            return (await reader.readline()).split()[1]
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    async def run():
+        with socket.socket() as local, socket.socket() as household:
+            for listener in (local, household):
+                listener.bind(("127.0.0.1", 0))
+            current = replace(policy, port=household.getsockname()[1])
+            app = create_app(settings=settings(tmp_path / "home"))
+            config = uvicorn.Config(
+                app,
+                ssl_certfile=current.certificate,
+                ssl_keyfile=current.private_key,
+                access_log=False,
+                log_level="error",
+                proxy_headers=False,
+            )
+            server = HouseholdServer(config, current, app, household)
+            task = asyncio.create_task(server.serve(sockets=[local]))
+            try:
+                async with asyncio.timeout(30):
+                    while not server.secondary.started:
+                        assert not task.done()
+                        await asyncio.sleep(0.02)
+                    assert await get(current.port, current.hostname, current.authority) == b"200"
+                    assert await get(current.port, current.hostname, "localhost:5173") == b"403"
+                    assert (
+                        await get(local.getsockname()[1], current.hostname, current.authority)
+                        == b"403"
+                    )
+                    assert (
+                        await get(local.getsockname()[1], current.hostname, "localhost:5173")
+                        == b"200"
+                    )
+                    with pytest.raises((OSError, ssl.SSLError)):
+                        await get(current.port, "not-allowed.example.test", current.authority)
+            finally:
+                server.should_exit = True
+                await asyncio.wait_for(task, timeout=30)
+            assert server.secondary.should_exit
+
+    asyncio.run(run())

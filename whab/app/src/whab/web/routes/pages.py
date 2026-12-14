@@ -28,7 +28,7 @@ from whab.web.transaction_filters import transaction_period
 
 def create_router(
     store, banks, bank_stores, plugins, templates, environment, ui, plugin_manager=None,
-    budget_name="My budget", service=None, preferences=None,
+    budget_name="My budget", service=None, preferences=None, household=False,
 ):
     router = APIRouter()
 
@@ -250,7 +250,7 @@ def create_router(
             tag_index.annotate(data["transactions"])
         category_suggestions = service.category_suggestions(workspace, data.get("transactions")) if page == "transactions" else {}
         request_bank_items = {}
-        status = public_status(request_bank_items)
+        status = public_status({}) if household else public_status(request_bank_items)
         try:
             context = ui.build_context(
                 data,
@@ -346,6 +346,45 @@ def create_router(
             transaction_count_period=transaction_range.count_label if transaction_range else None,
             transaction_review_filter=review,
         )
+        if household:
+            context.update(
+                household=True, bank_panels=[], bank_source_ids=(), plugin_scripts=[], import_panels=[],
+                plugins=[{"id": p.id} for p in plugins.descriptors() if p.id == "subscriptions"],
+                account_logos={}, merchant_logos={}, account_logo_provider=None,
+                plugin_management={"plugins": [], "restart_required": False, "error": None},
+            )
+        else:
+            populate_settings(context, plugins, workspace, request_bank_items, asset_prefix, api_prefix, all_accounts, data)
+
+        if page == "insights":
+            populate_insights(context, request, workspace, data, plugins, insight_reader)
+        context.setdefault("plugin_insights", ())
+        try:
+            response = templates.TemplateResponse(request=request, name="base.html", context=context)
+            if ui_generation:
+                response.headers["X-WHAB-UI-Generation"] = ui_generation
+            vary = ["X-WHAB-Page-Fragment"]
+            if page == "insights":
+                vary.append("X-WHAB-Insights-Stream")
+            if page == "budget":
+                vary.append("X-WHAB-Budget-Fragment")
+            if page == "transactions":
+                vary.extend(("X-WHAB-Transactions-Fragment", "X-WHAB-Transactions-Sidebar",
+                             "X-WHAB-Transactions-Page-Size"))
+            response.headers["Vary"] = ", ".join(vary)
+            if request.headers.get("X-WHAB-Page-Fragment") == "1":
+                response.headers["X-WHAB-Page-Fragment"] = "1"
+                response.headers["Cache-Control"] = "no-store"
+            elif page == "transactions" and request.headers.get("X-WHAB-Transactions-Fragment") in ("1", "summary"):
+                response.headers["X-WHAB-Transactions-Fragment"] = request.headers["X-WHAB-Transactions-Fragment"]
+                response.headers["Cache-Control"] = "no-store"
+            return response
+        except Exception:
+            raise PluginError(
+                "The selected user interface could not render this page.", code="ui_render_failed"
+            ) from None
+
+    def populate_settings(context, plugins, workspace, request_bank_items, asset_prefix, api_prefix, all_accounts, data):
         from whab.web.bank_status import public_bank_status
 
         context["bank_panels"] = [
@@ -408,34 +447,6 @@ def create_router(
         context["plugin_management"] = (
             plugin_manager.projection() if plugin_manager is not None else None
         )
-
-        if page == "insights":
-            populate_insights(context, request, workspace, data, plugins, insight_reader)
-        context.setdefault("plugin_insights", ())
-        try:
-            response = templates.TemplateResponse(request=request, name="base.html", context=context)
-            if ui_generation:
-                response.headers["X-WHAB-UI-Generation"] = ui_generation
-            vary = ["X-WHAB-Page-Fragment"]
-            if page == "insights":
-                vary.append("X-WHAB-Insights-Stream")
-            if page == "budget":
-                vary.append("X-WHAB-Budget-Fragment")
-            if page == "transactions":
-                vary.extend(("X-WHAB-Transactions-Fragment", "X-WHAB-Transactions-Sidebar",
-                             "X-WHAB-Transactions-Page-Size"))
-            response.headers["Vary"] = ", ".join(vary)
-            if request.headers.get("X-WHAB-Page-Fragment") == "1":
-                response.headers["X-WHAB-Page-Fragment"] = "1"
-                response.headers["Cache-Control"] = "no-store"
-            elif page == "transactions" and request.headers.get("X-WHAB-Transactions-Fragment") in ("1", "summary"):
-                response.headers["X-WHAB-Transactions-Fragment"] = request.headers["X-WHAB-Transactions-Fragment"]
-                response.headers["Cache-Control"] = "no-store"
-            return response
-        except Exception:
-            raise PluginError(
-                "The selected user interface could not render this page.", code="ui_render_failed"
-            ) from None
 
     return router
 
