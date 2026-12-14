@@ -43,28 +43,33 @@ class BankConnections:
     def _aad(self, provider, item_id):
         return 'whab-shared-bank-v1:' + self.identity(provider, item_id)
 
+    def read_locked_records(self):
+        """Validate under the registry lock or the stopped runtime's exclusive locks."""
+        try:
+            if self.path.stat().st_size > 8 * 1024 * 1024:
+                raise ValueError
+            records = json.loads(self.path.read_bytes())
+            if type(records) is not dict or len(records) > 1000:
+                raise ValueError
+            for key, row in records.items():
+                if (type(row) is not dict or row.keys() != {'provider', 'itemId', 'ownerBudgetId', 'institutionName',
+                        'token', 'status', 'error', 'accounts', 'attachments', 'profileId', 'profilePrincipal', 'providerItemId'}
+                        or key != self.identity(row['provider'], row['itemId'])
+                        or row['status'] not in {'connected', 'reconnect', 'error', 'revoking', 'disconnected'}
+                        or type(row['attachments']) is not dict
+                        or any(value not in {'pending', 'attached', 'detached'} for value in row['attachments'].values())
+                        or type(row['accounts']) is not list):
+                    raise ValueError
+        except FileNotFoundError:
+            records = {}
+        except (OSError, ValueError, TypeError, KeyError):
+            raise BankError('The shared bank registry is unreadable. Preserve it and repair it before continuing.') from None
+        return records
+
     @contextmanager
     def records(self):
         with self.lock, process_lock(self.directory / 'registry.lock'):
-            try:
-                if self.path.stat().st_size > 8 * 1024 * 1024:
-                    raise ValueError
-                records = json.loads(self.path.read_bytes())
-                if type(records) is not dict or len(records) > 1000:
-                    raise ValueError
-                for key, row in records.items():
-                    if (type(row) is not dict or row.keys() != {'provider', 'itemId', 'ownerBudgetId', 'institutionName',
-                            'token', 'status', 'error', 'accounts', 'attachments', 'profileId', 'profilePrincipal', 'providerItemId'}
-                            or key != self.identity(row['provider'], row['itemId'])
-                            or row['status'] not in {'connected', 'reconnect', 'error', 'revoking', 'disconnected'}
-                            or type(row['attachments']) is not dict
-                            or any(value not in {'pending', 'attached', 'detached'} for value in row['attachments'].values())
-                            or type(row['accounts']) is not list):
-                        raise ValueError
-            except FileNotFoundError:
-                records = {}
-            except (OSError, ValueError, TypeError, KeyError):
-                raise BankError('The shared bank registry is unreadable. Preserve it and repair it before continuing.') from None
+            records = self.read_locked_records()
             before = deepcopy(records)
             yield records
             if records != before:
