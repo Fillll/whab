@@ -90,7 +90,7 @@ class RequireHTTPS:
         await self.app(scope, receive, send)
 
 
-def install_middleware(app, port, webhook_paths=(), file_import_paths=(), remote=False):
+def install_middleware(app, port, webhook_paths=(), file_import_paths=(), remote=False, *, household_authority=None):
     webhook_paths = webhook_paths if callable(webhook_paths) else frozenset(webhook_paths)
     file_import_paths = frozenset(file_import_paths)
     new_budget_import_paths = frozenset(
@@ -105,7 +105,11 @@ def install_middleware(app, port, webhook_paths=(), file_import_paths=(), remote
             return JSONResponse({"error": "HTTPS is required"}, status_code=400, headers={"Cache-Control": "no-store"})
         webhook = _webhook(request.url.path, webhook_paths)
         remote_request = (request.url.path == "/remote/v1" or request.url.path.startswith("/remote/v1/")) and (remote() if callable(remote) else remote)
-        if not webhook and not remote_request:
+        if household_authority is not None:
+            from whab.web.household import permitted
+            if not permitted(request.scope, household_authority) or request.scope.get("whab.workspace") != "personal":
+                return JSONResponse({"error": "Unavailable"}, status_code=403)
+        elif not webhook and not remote_request:
             try:
                 host = urlsplit("http://" + request.headers.get("host", "")).hostname
             except ValueError:

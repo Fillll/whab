@@ -269,7 +269,8 @@ document.addEventListener('whab:plugin-settings', event => {
 });
 
 const budgetDialog = document.getElementById('budgets-dialog');
-initSettingsCurrencyChoices(budgetDialog);
+const budgetPage = budgetDialog || document.getElementById('plugins-dialog');
+initSettingsCurrencyChoices(budgetPage);
 const budgetTheme = document.querySelector('[data-budget-theme-choice]');
 budgetTheme.addEventListener('change', async () => {
   const error = document.querySelector('[data-budget-theme-error]');
@@ -290,7 +291,7 @@ budgetTheme.addEventListener('change', async () => {
   }
 });
 
-const budgetCurrency = budgetDialog.querySelector('[data-budget-currency]');
+const budgetCurrency = budgetPage.querySelector('[data-budget-currency]');
 budgetCurrency.addEventListener('submit', async event => {
   event.preventDefault();
   const error = budgetCurrency.querySelector('.field-error');
@@ -301,7 +302,7 @@ budgetCurrency.addEventListener('submit', async event => {
     await requireSavedEdits();
     const result = await api('/ui/preferences', {workspace: getContext().workspace, defaultCurrency: budgetCurrency.elements.defaultCurrency.value}, 'PUT');
     const target = pageUrl({page: 'budget', currency: result.defaultCurrency});
-    target.hash = 'budgets';
+    target.hash = budgetDialog ? 'budgets' : 'settings';
     location.assign(target);
   } catch (failure) {
     error.textContent = failure.message; error.hidden = false; button.disabled = false;
@@ -369,9 +370,9 @@ async function loadBudgetControls() {
     error.hidden = false;
   }
 }
-budgetDialog.addEventListener('whab:settings-enter', loadBudgetControls);
-if (location.hash === '#budgets') loadBudgetControls();
-budgetDialog.querySelector('[data-budget-save]').addEventListener('click', async event => {
+budgetDialog?.addEventListener('whab:settings-enter', loadBudgetControls);
+if (budgetDialog && location.hash === '#budgets') loadBudgetControls();
+budgetDialog?.querySelector('[data-budget-save]').addEventListener('click', async event => {
   const button = event.currentTarget;
   const error = budgetDialog.querySelector('[data-budget-load-error]');
   button.disabled = true;
@@ -411,7 +412,7 @@ async function downloadBudget(path, password, name) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-budgetDialog.addEventListener('click', async event => {
+budgetDialog?.addEventListener('click', async event => {
   const button = event.target.closest('[data-budget-download]');
   if (!button || button.disabled || budgetDialog.dataset.navigating) return;
   const form = budgetDialog.querySelector('[data-budget-switch]');
@@ -434,12 +435,12 @@ budgetDialog.addEventListener('click', async event => {
 });
 
 const exportForm = document.querySelector('[data-budget-export]');
-exportForm.elements.include_credentials.addEventListener('change', () => {
+exportForm?.elements.include_credentials.addEventListener('change', () => {
   const included = exportForm.elements.include_credentials.checked;
   exportForm.elements.password.disabled = !included;
   exportForm.elements.password.required = included;
 });
-exportForm.addEventListener('submit', async event => {
+exportForm?.addEventListener('submit', async event => {
   event.preventDefault();
   if (exportForm.dataset.busy) return;
   const error = exportForm.querySelector('.field-error');
@@ -467,6 +468,7 @@ exportForm.addEventListener('submit', async event => {
 
 function budgetForm(selector, action) {
   const form = document.querySelector(selector);
+  if (!form) return;
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (form.dataset.busy || budgetDialog.dataset.navigating) return;
@@ -498,7 +500,7 @@ function budgetForm(selector, action) {
   });
 }
 const copyForm = document.querySelector('[data-budget-copy]');
-copyForm.addEventListener('submit', async event => {
+copyForm?.addEventListener('submit', async event => {
   event.preventDefault();
   if (copyForm.dataset.busy) return;
   const error = copyForm.querySelector('.field-error');
@@ -718,9 +720,9 @@ document.addEventListener('click', async event => {
   if (await currentRegister.flush()) location.assign(target.href);
   else notify('Save the transaction edit before continuing.');
 });
-initMarketplace({api, beforeChange: requireSavedEdits, onInstalled() {location.hash = 'plugins'; location.reload();}});
+if (budgetDialog) initMarketplace({api, beforeChange: requireSavedEdits, onInstalled() {location.hash = 'plugins'; location.reload();}});
 
-initVisualSettings({
+if (budgetDialog) initVisualSettings({
   closeSettings: () => settingsNavigation.close({restoreOrigin: false}),
   async beforeChange() {
     if (!document.dispatchEvent(new CustomEvent('whab:before-navigate', {cancelable: true, detail: {source: 'plugin-settings'}}))) return false;
@@ -738,13 +740,13 @@ initVisualSettings({
   onOptionalComplete() {location.hash = 'plugins'; location.reload();},
 });
 
-initStorageCopies({beforeChange: async () => {
+if (budgetDialog) initStorageCopies({beforeChange: async () => {
   if (!document.dispatchEvent(new CustomEvent('whab:before-navigate', {cancelable: true, detail: {source: 'storage-copies'}}))) return false;
   await requireSavedEdits();
 }});
 
 
-const uiViews = createUIViews({
+const uiViews = budgetDialog && createUIViews({
   generation: getContext().uiGeneration,
   async request(suffix, body, method) {
     const response = await fetch(apiUrl('/ui/views' + suffix), {
