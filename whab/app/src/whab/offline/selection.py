@@ -1,10 +1,14 @@
 """Select stopped runtime state before opening files or acquiring operation locks."""
 
 import io
+import os
 import stat
+from pathlib import Path
 
 from dotenv import dotenv_values
 from dotenv.parser import parse_stream
+
+from whab.journal_recovery import _NAMES
 
 from .archive import RECEIPT, fingerprint, private, reader, require
 
@@ -44,12 +48,14 @@ _SOURCE = {
     "scripts",
     "tests",
     ".github",
-    ".git",
-    ".venv",
-    "venv",
     ".build",
     "build",
     "dist",
+}
+_OPAQUE = {
+    ".venv",
+    "venv",
+    ".git",
     "WHAB.app",
     "node_modules",
     "__pycache__",
@@ -59,6 +65,7 @@ _SOURCE = {
     "htmlcov",
     "cache",
 }
+_SOURCE |= _OPAQUE
 _METADATA = {
     ".env.example",
     ".gitignore",
@@ -129,6 +136,54 @@ def check_copy_location(relative):
     )
 
 
+def _check_checkout(tree):
+    """Check names only. Never open, import or lock source or follow aliases."""
+    device = tree.lstat().st_dev
+    pending = [tree]
+    visited = 0
+    while pending:
+        directory = pending.pop()
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                visited += 1
+                require(visited <= 100000, "ambiguous_entry")
+                name = entry.name
+                if name in _OPAQUE or name.endswith(".egg-info"):
+                    continue
+                # Source packages can themselves be named budgets or data.
+                # A second home at the old launch location is ambiguous.
+                if directory == tree and tree.name in {
+                    "app",
+                    "docs",
+                    "launchers",
+                    "cache",
+                    "build",
+                    "dist",
+                    ".build",
+                }:
+                    require(name not in _RUNTIME | _FILES, "nested_runtime")
+                require(
+                    name
+                    not in _NAMES
+                    | {
+                        ".env",
+                        "plugins.json",
+                        ".plugin-recovery.lock",
+                        "index-sandbox.json",
+                        "index-production.json",
+                    }
+                    and not name.startswith((".whab-", ".plugins-"))
+                    and not name.lower().endswith(
+                        (".whab", ".sqlite", ".sqlite3", ".db", ".bak", ".key")
+                    )
+                    and ".whab." not in name.lower(),
+                    "nested_runtime",
+                )
+                if tree.name != "cache" and entry.is_dir(follow_symlinks=False):
+                    require(entry.stat(follow_symlinks=False).st_dev == device, "unsafe_path")
+                    pending.append(Path(entry.path))
+
+
 def _excluded(home, path):
     if path.name == ".DS_Store" and path.relative_to(home).parts[0] not in _RUNTIME:
         private(path)
@@ -149,16 +204,8 @@ def _excluded(home, path):
     ):
         return True
     require(path.is_dir() and not path.is_symlink(), "ambiguous_entry")
-    if path.name in {"app", "docs", "launchers", "cache", "build", "dist", ".build"}:
-        # Older hosts could run directly from the application directory too.
-        # Do not silently omit a second runtime or a portable budget there.
-        for child in path.iterdir():
-            require(
-                child.name not in _RUNTIME | _FILES
-                and not child.name.startswith((".whab-", ".plugins-"))
-                and child.suffix.lower() not in {".whab", ".sqlite", ".sqlite3", ".db", ".bak"},
-                "nested_runtime",
-            )
+    if path.name not in _OPAQUE or path.name == "cache":
+        _check_checkout(path)
     return True
 
 
