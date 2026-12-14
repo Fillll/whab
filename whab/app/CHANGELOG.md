@@ -4,7 +4,7 @@
 
 PR: [#251](https://github.com/Fillll/whab/pull/251)
 
-- Preview, encrypt, restore and verify a stopped macOS or Linux runtime on a new filesystem. Preserve saved budget identities and pending work while rebinding private journals offline.
+- Preview, encrypt, restore and verify a stopped macOS or Linux runtime on a new filesystem. Preserve saved budget identities and pending work while rebinding private journals offline. Use `offline export --runtime-only` to separate a legacy checkout from its runtime without editing source files.
 
 ## 2.102.0 — 2026-12-13
 

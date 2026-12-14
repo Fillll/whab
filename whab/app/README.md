@@ -4,7 +4,7 @@
 
 A Python budgeting app with monthly envelopes and rollover, transaction review, spending analytics and manual accounts. Independently packaged plugins supply interfaces, storage, imports, reports and automation. See the [product overview](../../README.md), [architecture](../docs/architecture.md) and [changelog](CHANGELOG.md). The host version comes from [`src/whab/__init__.py`](src/whab/__init__.py); installed plugin versions come from their distribution metadata.
 
-Moving a stopped installation or replacing a disk? Use the [offline transfer guide](../docs/offline-transfer.md) and `python -m whab offline --help`.
+Moving a stopped installation or replacing a disk? Use the [offline transfer guide](../docs/offline-transfer.md) and `python -m whab offline --help`. For a legacy checkout that also holds runtime data, preview `python -m whab offline export --runtime-only` with the documented paths and key.
 
 ## Command line
 

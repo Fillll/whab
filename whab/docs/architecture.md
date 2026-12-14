@@ -159,7 +159,7 @@ The launcher uses native TLS even for localhost. `WHAB_TLS_CERT_FILE` and `WHAB_
 
 ### Offline host transfer
 
-The host owns [offline transfer](offline-transfer.md). It requires a stopped home and operates before settings, app and worker startup. Only an authenticated transfer into an unpublished directory can mint filesystem bindings. Storage plugins retain authority over native validation. Live lock and replacement checks are unchanged. A receipt authenticates a destination before its first boot and is deliberately invalid after writes.
+The host owns [offline transfer](offline-transfer.md). It requires a stopped home and operates before settings, app and worker startup. The optional runtime-only source selection uses one host policy for file inventory and lock discovery in legacy checkouts. Selection is bound into the authenticated export. Destination verification always checks the complete home. Only an authenticated transfer into an unpublished directory can mint filesystem bindings. Storage plugins retain authority over native validation. Live lock and replacement checks are unchanged. A receipt authenticates a destination before its first boot and is deliberately invalid after writes.
 
 ## Portable budgets and copies
 

@@ -20,8 +20,8 @@ from whab.services.bank_jobs import BankJobs
 from whab.storage.bank import BankStore
 
 from .archive import require
-from .identities import ENVS, budget_scope, validate_journals
-from .paths import configuration
+from .identities import budget_scope, validate_journals
+from .selection import ENVS, configuration
 
 
 def bank_registry(home, env, cipher):

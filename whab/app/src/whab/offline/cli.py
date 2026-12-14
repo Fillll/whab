@@ -10,6 +10,9 @@ GUIDE = """Stop the service, launcher and scheduled jobs. Use a separate private
 random key file, for example (umask 077 && openssl rand -out /private/lab/key 32).
 Use absolute paths. The archive includes both environments, credentials and keys.
 Transfer the key separately. Use the same WHAB version at each end.
+For a legacy source checkout containing a runtime, add --runtime-only to both
+export commands. Inspect the selection, file count and ledger counts. Unclassified
+files require review. Never delete them or skip a failed check to force export.
 
   python -m whab offline export --environment sandbox --home /private/lab/source --archive /private/lab/save --key-file /private/lab/key
   python -m whab offline restore --environment sandbox --home /srv/lab/fresh --archive /srv/lab/save --key-file /srv/lab/key
@@ -26,6 +29,7 @@ resolved on the source. Never edit lock files or discard recovery state."""
 def main(argv):
     parser = argparse.ArgumentParser(
         prog="python -m whab offline",
+        allow_abbrev=False,
         description="Transfer a complete stopped local runtime.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=GUIDE,
@@ -52,6 +56,11 @@ def main(argv):
         action="append",
         default=[],
         help="Approve one referenced external .whab file for relocation into the new home. Repeat per file.",
+    )
+    parser.add_argument(
+        "--runtime-only",
+        action="store_true",
+        help="Export only WHAB state from a stopped mixed checkout. Exclude code, build trees and caches. Refuse unknown data.",
     )
     parser.add_argument("--apply", metavar="FINGERPRINT", help="Apply this exact preview only")
     args = parser.parse_args(argv)

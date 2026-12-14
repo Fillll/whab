@@ -13,8 +13,7 @@ from whab.plugins.effect_store import decode, encode
 from whab.plugins.filesystem_identity import filesystem_identity
 
 from .archive import private, require, save
-
-ENVS = ("sandbox", "production")
+from .selection import ENVS, members, root_info
 
 
 def budget_scope(relative):
@@ -25,26 +24,59 @@ def budget_scope(relative):
     return parts[1], parts[2], Path(*parts[3:])
 
 
+def operation_locks(home, runtime_only):
+    # Even transient locks fence simultaneous startups. Never traverse a
+    # checkout's git lock files or import its virtual environments.
+    paths = {
+        p
+        for p, size in members(home, runtime_only=runtime_only)
+        if size is not None and p.name.endswith(".lock")
+    }
+    run = home / "run"
+    for path in run.rglob("*"):
+        if path.name == "host.lock" and path.parent.parent == run and path.parent.name in ENVS:
+            continue
+        if path.name.endswith(".lock"):
+            paths.add(path)
+        elif runtime_only:
+            require(
+                not path.is_symlink()
+                and (
+                    (path.is_dir() and path.parent == run and path.name in ENVS)
+                    or (
+                        not path.is_dir()
+                        and (
+                            path.name in {"host.json", "schedule.json", ".DS_Store"}
+                            or path.suffix in {".sock", ".pid"}
+                        )
+                    )
+                ),
+                "unclassified_process_state",
+            )
+    return paths
+
+
 @contextmanager
-def exclusive(home):
+def exclusive(home, *, runtime_only=False):
     """Cover every environment, outstanding native child and private operation lock."""
-    require(not private(home, directory=True).st_mode & 0o077, "private_home_required")
+    root = root_info(home, runtime_only)
+    if runtime_only:
+        require(not private(home / ".env").st_mode & 0o077, "private_config_required")
     locks = {}
     with ExitStack() as owners:
+        host_info = {}
         for env in ENVS:
             path = home / "run" / env / "host.lock"
+            for directory in (home / "run", path.parent):
+                if directory.exists() or directory.is_symlink():
+                    info = private(directory, directory=True)
+                    require(info.st_dev == root.st_dev and not info.st_mode & 0o022, "unsafe_path")
             if path.exists():
                 private(path)
             owners.enter_context(_host_lock(home, env))
-        root_info = private(home, directory=True)
-        host_info = {
-            home / "run" / env / "host.lock": private(home / "run" / env / "host.lock")
-            for env in ENVS
-        }
-        for path in sorted(home.rglob("*.lock")):
+            host_info[path] = private(path)
+        for path in sorted(operation_locks(home, runtime_only)):
             require(path.resolve() == path, "unsafe_path")
-            if path in {home / "run" / env / "host.lock" for env in ENVS}:
-                continue
             info = private(path)
             fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
             owners.callback(os.close, fd)
@@ -53,8 +85,9 @@ def exclusive(home):
             locks[path] = fd
         yield locks
         require(
-            os.path.samestat(root_info, private(home, directory=True))
-            and all(os.path.samestat(info, private(path)) for path, info in host_info.items()),
+            os.path.samestat(root, root_info(home, runtime_only))
+            and all(os.path.samestat(info, private(path)) for path, info in host_info.items())
+            and locks.keys() == operation_locks(home, runtime_only),
             "changed",
         )
         for path, fd in locks.items():
