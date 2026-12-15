@@ -53,6 +53,7 @@ from whab.plugins.remote_client_adapter import (
 )
 from whab.plugins.remote_transport import RemoteStore
 from whab.plugins.storage import close_storage, open_storage
+from whab.plugins.storage_worker import supports_storage_worker
 from whab.plugins.ui_resources import UIResourceArchive
 from whab.plugins.ui_runtime import (
     VisualController,
@@ -249,8 +250,10 @@ def storage_config(settings, session, plugin):
 
 
 @managed_plugin_startup
-def create_app(store=None, settings=None, plugins=None, bank_services=None, *, budget_session=None, budget_host=None, _child=False, _bank_maintenance=False):
+def create_app(store=None, settings=None, plugins=None, bank_services=None, *, budget_session=None, budget_host=None,
+               _child=False, _bank_maintenance=False, _existing_default=None):
     settings = settings or Settings.load()
+    original_settings = settings
     if plugins is not None:
         validate_interface_owners(plugins.descriptors())
     if budget_session is None and settings.budget_path:
@@ -259,6 +262,8 @@ def create_app(store=None, settings=None, plugins=None, bank_services=None, *, b
         authority = saved_storage_selection(settings.home, "default", settings.plaid_env)
         if authority:
             authority[0].check_key(settings.encryption_key)
+            if _existing_default and authority[1]["authority_instance_id"] != _existing_default:
+                raise PluginError("The original budget's storage authority changed.", code="storage_recovery_required")
             settings = replace(settings, storage=authority[2]["plugin_id"],
                                plugins=tuple(name for name in settings.plugins if name != settings.storage))
     if budget_session:
@@ -275,9 +280,11 @@ def create_app(store=None, settings=None, plugins=None, bank_services=None, *, b
     visual_choice = read_visual_choice(worker_home, budget_session.id if budget_session else "default",
                                        settings.plaid_env, settings.ui)
     settings = apply_visual_choice(settings, visual_choice)
-    budget_host = budget_host or BudgetHost(settings)
+    budget_host = budget_host or BudgetHost(settings, original_settings=original_settings)
     remote_home = budget_session.storage_home if budget_session else settings.home
     remote_saved = saved_remote_record(remote_home, budget_session.id if budget_session else "default", settings.plaid_env)
+    if _existing_default and remote_saved is not None:
+        raise PluginError("The original budget is no longer local.", code="remote_recovery_required")
     if remote_saved is not None:
         if budget_session is None and saved_storage_selection(settings.home, "default", settings.plaid_env):
             raise PluginError("This budget has conflicting retained local and remote authority decisions. Preserve both and validate its authority before reopening.",
@@ -369,6 +376,8 @@ def create_app(store=None, settings=None, plugins=None, bank_services=None, *, b
             storage_descriptor if storage_descriptor and supports_remote_client(storage_descriptor) else None)
         if owned_store:
             selected_storage = descriptor_for(selected_storage)
+            if _existing_default and not supports_storage_worker(selected_storage):
+                raise PluginError("The original budget requires a local storage worker.", code="storage_recovery_required")
             plugins = PluginRegistry(tuple(selected_storage if plugin.id == selected_storage.id else plugin
                                            for plugin in plugins.descriptors()))
         resolved_config = storage_config(settings, budget_session, selected_storage) if selected_storage else {}
@@ -386,7 +395,8 @@ def create_app(store=None, settings=None, plugins=None, bank_services=None, *, b
                 lambda plugin: storage_config(replace(settings, storage=plugin.id), budget_session, plugin), descriptor_for)
             store = store or open_storage(selected_storage, StorageContext(
                 home=budget_session.backend_home if budget_session else settings.home, environment=settings.plaid_env,
-                config=resolved_config, budget=budget_session.context(settings.storage) if budget_session else None))
+                config=resolved_config, budget=budget_session.context(settings.storage) if budget_session else None,
+                expected_instance_id=_existing_default))
             startup.own(store)
     except BaseException as error:
         startup.close(error)

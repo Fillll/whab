@@ -18,6 +18,13 @@ from whab.web.ui_preferences import CurrencyBody
 PREFIX = "/api/local/v1"
 
 
+def authenticated(scope):
+    owner = current_owner()
+    headers = dict(scope.get("headers", ()))
+    return (owner is not None and scope.get("scheme") == "https"
+            and compare_digest(headers.get(b"authorization", b""), ("Bearer " + owner.token).encode()))
+
+
 class LocalAccess:
     """Authenticate before budget dispatch can open a saved runtime."""
 
@@ -27,11 +34,7 @@ class LocalAccess:
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http" and (scope["path"].startswith(PREFIX + "/")
                 or PREFIX + "/" in scope["path"]):
-            owner = current_owner()
-            headers = dict(scope.get("headers", ()))
-            if (owner is None or scope.get("scheme") != "https"
-                    or not compare_digest(headers.get(b"authorization", b""),
-                                          ("Bearer " + owner.token).encode())):
+            if not authenticated(scope):
                 await JSONResponse({"error": "Local host authentication required."}, status_code=401)(scope, receive, send)
                 return
         await self.app(scope, receive, send)
@@ -81,9 +84,9 @@ def create_router(app, preferences):
                 "host_url": f"https://localhost:{owner.settings.port}"}
 
     @router.get("/budgets")
-    def budgets(request: Request):
+    async def budgets(request: Request):
         personal(request)
-        return app.state.host.list(app.state.host.default_id)
+        return await app.state.host.local_catalog()
 
     @router.post("/budgets")
     async def create_budget(request: Request, body: CreateBudgetBody):

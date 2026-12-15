@@ -361,23 +361,62 @@ def replace_saved_storage_worker(home, plugin_id, approvals, context, *, expecte
         raise _repair_error(plugin_id) from None
 
 
+def _approved_code(home, budget_id, environment, plugin_id):
+    path = Path(home) / "plugin-workers" / "storage" / plugin_id / "storage-upgrade.json"
+    if not path.exists() and not path.is_symlink():
+        return None
+    journal = _journal(home, budget_id, environment, plugin_id)
+    try:
+        record = journal.snapshot()
+        if record["active"] is None:
+            return None
+        return _prepared(home, plugin_id, record["active"]), record
+    finally:
+        journal.close()
+
+
+def existing_builtin_instance(settings):
+    """Probe the configured local primary without running a writable factory or jobs."""
+    from .remote_runtime import saved_remote_record
+    from .storage_runtime import saved_storage_selection
+
+    home, env = settings.home, settings.plaid_env
+    if saved_remote_record(home, "default", env) is not None:
+        return None
+    selected = saved_storage_selection(home, "default", env)
+    directory, plugin_id, expected = home, settings.storage, None
+    if selected:
+        locations, authority, entry = selected
+        locations.check_key(settings.encryption_key)
+        directory, plugin_id = locations.home(entry), entry["plugin_id"]
+        expected = authority["authority_instance_id"]
+    if not (directory / "data").is_dir():
+        return None
+    context = StorageContext(directory, env, settings.plugin_configuration(plugin_id),
+                             read_only=True, expected_instance_id=expected)
+    approved = _approved_code(home, "default", env, plugin_id)
+    reader = _worker(approved[0]) if approved else StorageWorker(plugin_id)
+    try:
+        current = reader.open(context)
+        if approved:
+            _retained_or_authority(home, plugin_id, context, current, read_evidence(approved[1]["native"]))
+        if current.role != "primary":
+            raise storage_error(plugin_id)
+        return current.instance_id
+    finally:
+        reader.close()
+
+
 def storage_worker_descriptor(home, budget_id, environment, template, *, worker_owner=None, storage_owner=None):
     """Startup descriptor lookup BEFORE any legacy native factory may run."""
     if template._process is not None:
         template._process.home = Path(home)
         template._process.worker_owner = worker_owner
         template._process.storage_owner = storage_owner
-    path = Path(home) / "plugin-workers" / "storage" / template.id / "storage-upgrade.json"
-    if not path.exists() and not path.is_symlink():
+    approved = _approved_code(home, budget_id, environment, template.id)
+    if not approved:
         return template
-    journal = _journal(home, budget_id, environment, template.id)
-    try:
-        record = journal.snapshot()
-        if record["active"] is None:
-            return template
-        prepared = _prepared(home, template.id, record["active"])
-    finally:
-        journal.close()
+    prepared, record = approved
     probe = _worker(prepared, on_create=worker_owner)
     try:
         descriptor = replace(template, contract=probe.contract, storage_payload_paths=probe.info["payload_paths"])

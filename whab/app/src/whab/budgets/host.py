@@ -21,6 +21,7 @@ from starlette.concurrency import run_in_threadpool
 from whab.domain.errors import StoreError
 from whab.domain.money import currency_code
 from whab.plugins import PluginError
+from whab.plugins.configuration import read_selection
 from whab.web.navigation import budget_key, page_url, valid_route_key
 from whab.web.schemas import valid_month
 
@@ -80,8 +81,11 @@ class PluginDataBody(BaseModel):
 
 
 class BudgetHost:
-    def __init__(self, settings):
+    def __init__(self, settings, *, original_settings=None):
         self.settings = settings
+        # A portable startup overrides storage, UI and plugins for its own budget only.
+        self._original = replace(original_settings or settings, budget_path=None, copy_paths=(), budget_password=None)
+        self._original_instance = None
         self.applications = {}
         self.contexts = []
         self.default_id = "default"
@@ -186,10 +190,35 @@ class BudgetHost:
             if session:
                 await run_in_threadpool(self._remember, session)
 
+    async def _probe_original(self):
+        """Called under _open_lock. Pin the first proved identity for this owner."""
+        from .storage_upgrade import existing_builtin_instance
+
+        if self._original_instance is None:
+            self._original_instance = await run_in_threadpool(existing_builtin_instance, self._original)
+        return self._original_instance
+
+    async def local_catalog(self):
+        if "default" in self.applications:
+            return self.list(self.default_id)
+        async with self._open_lock:
+            result = self.list(self.default_id)
+            if "default" not in self.applications:
+                try:
+                    if await self._probe_original():
+                        result["budgets"].append({"id": "default", "name": "My budget", "active": False})
+                except (ValueError, OSError):
+                    # An unavailable original must not block access to a named budget.
+                    pass
+            return result
+
+    async def activate_original(self):
+        async with self._open_lock:
+            if "default" not in self.applications:
+                await self._start(None)
+
     async def discover_connections(self, provider):
         """Migrate dormant/disabled budgets using public storage, without bank HTTP."""
-        from whab.app import create_app
-
         unavailable = []
         identity_keys = next((app.state.bank_lifecycle.profile_keys[provider]
             for app, _ in self.applications.values() if app.state.bank_lifecycle.profile_keys.get(provider)), ())
@@ -206,9 +235,9 @@ class BudgetHost:
                             self.settings.plaid_env, self.recent[identifier]['path'])
                         if session.id != identifier:
                             raise StoreError('Budget identity changed.')
-                    settings = replace(self.settings, budget_path=session.path if session else None, copy_paths=())
-                    app = await run_in_threadpool(create_app, settings=settings, budget_session=session,
-                        budget_host=self, _child=True, _bank_maintenance=True)
+                    app = await self._child_app(session, maintenance=True)
+                    if app is None:
+                        continue
                     async with app.router.lifespan_context(app):
                         if app.state.bank_lifecycle.allow_banks:
                             await run_in_threadpool(app.state.bank_lifecycle.migrate_connections, provider, identity_keys)
@@ -428,22 +457,37 @@ class BudgetHost:
                 "opened": True,
             }
 
-    async def _start(self, session, prepare=None):
+    async def _child_app(self, session, *, maintenance=False):
         from whab.app import create_app
 
-        settings = replace(self.settings, budget_path=session.path, storage=session.manifest["storage"], plugins=session.selection, copy_paths=())
-        app = await run_in_threadpool(create_app, settings=settings, budget_session=session, budget_host=self, _child=True)
+        instance = None
+        if session is None:
+            instance = await self._probe_original()
+            if instance is None:
+                return None
+            selected = await run_in_threadpool(read_selection, self._original.home)
+            settings = self._original if selected is None else replace(self._original, plugins=selected)
+        else:
+            settings = replace(self.settings, budget_path=session.path, storage=session.manifest["storage"], plugins=session.selection, copy_paths=())
+        return await run_in_threadpool(create_app, settings=settings, budget_session=session, budget_host=self,
+                                       _child=True, _bank_maintenance=maintenance, _existing_default=instance)
+
+    async def _start(self, session, prepare=None):
+        app = await self._child_app(session)
+        if app is None:
+            raise HTTPException(404, "Budget not found")
         context = app.router.lifespan_context(app)
         await context.__aenter__()
         try:
             if prepare is not None:
                 await prepare(app)
-            await run_in_threadpool(self._remember, session)
+            if session is not None:
+                await run_in_threadpool(self._remember, session)
         except Exception:
             await context.__aexit__(None, None, None)
             raise
         self.contexts.append(context)
-        self.applications[session.id] = (app, session)
+        self.applications[session.id if session else "default"] = (app, session)
 
     def list(self, current_id):
         entries = {key: {"id": key, "name": entry["name"], "active": key == current_id} for key, entry in self.recent.items()}
@@ -707,6 +751,17 @@ class BudgetDispatch:
         except (ValueError, StoreError):
             await JSONResponse({"error": "Budget address not found"}, status_code=404)(scope, receive, send)
             return
+        from whab.web.routes.local import authenticated
+
+        if key == "default" and key not in self.host.applications and tail.startswith("/api/") and authenticated(scope):
+            try:
+                await self.host.activate_original()
+            except HTTPException:
+                await JSONResponse({"error": "Budget not found"}, status_code=404)(scope, receive, send)
+                return
+            except (ValueError, OSError):
+                await self._unavailable(scope, receive, send)
+                return
         try:
             identifier = self.host.resolve_key(key)
         except StoreError:
