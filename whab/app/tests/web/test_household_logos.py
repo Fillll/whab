@@ -190,3 +190,21 @@ def test_disabled_household_artwork_keeps_text_and_marks(tmp_path):
         assert "Practice Shop" in page.text and "Practice wallet" in page.text
         assert "data-transaction-account-mark" in page.text
         assert "data-logo-src" not in page.text and fetched == []
+
+
+def test_shared_merchant_artwork_rechecks_the_month_that_issued_each_link(tmp_path):
+    with practice(tmp_path, "north") as (local, client, path, fetched):
+        store = local.app.state.tracked_store
+        purchase = dict(id="later", accountId="wallet", date="2026-11-03", merchant="Practice Shop",
+                        merchantLogo="shop-north", amount=300, pending=False, source="plaid",
+                        inferredTransfer=False, suggestedCategoryId=None, pendingTransactionId=None)
+        store.apply_sync("fixture", {"added": [purchase], "modified": [], "removed": []}, "next")
+        october = images(client.get(path + REGISTER).text, "merchant")[0]
+        november = images(client.get(path + "/transactions/2026-11/usd").text, "merchant")[0]
+        assert client.patch(path + "/api/transactions/later", headers=WRITE, json={
+            "workspace": "personal", "date": "2026-12-03",
+        }).status_code == 200
+        assert fetched == []
+        assert client.get(october).content == PNG
+        assert client.get(november).status_code == 404
+        assert fetched == ["shop-north"]

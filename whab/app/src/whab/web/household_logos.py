@@ -32,8 +32,8 @@ class HouseholdLogos:
         self._current_logos = current_logos
 
     def register(self, revision, kind, provider, key, month):
-        # Repeated placements and page fragments share one bounded entry per image.
-        identity = f"{kind}/{provider}/{key}".encode()
+        # Keep deferred links independent when the same merchant appears in several months.
+        identity = f"{kind}/{provider}/{key}/{month or ''}".encode()
         token = blake2s(identity, key=self._salt, digest_size=16).hexdigest()
         with self._lock:
             self._references[token] = revision, kind, provider, key, month
