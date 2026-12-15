@@ -1,7 +1,7 @@
 {% from 'spending-plot.html' import treemap, pie, legend with context %}
 {% set opts = overview_options %}
 {% if not opts.error %}
-  {% set plot = spending_plot(category_rows) %}
+  {% set plot = spending_plot(category_rows, expense_groups) %}
   <section class="spending-breakdown" data-spending-chart="{{ opts.view }}" data-breakdown="{{ opts.group_by }}"
            data-private-content="Chart and amounts hidden" aria-labelledby="breakdown-heading">
     <div class="spending-caption">

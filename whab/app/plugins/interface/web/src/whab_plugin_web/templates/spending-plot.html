@@ -1,7 +1,7 @@
 {% macro treemap(plot, preview=false) -%}
   <div class="spending-map{% if preview %} spending-map-preview{% endif %}" data-treemap aria-hidden="true">
     {% for row in plot.positive %}
-      <div class="spending-rectangle" style="--series-color:{{ series_color(row.id) }};left:{{ row.x }}%;top:{{ row.y }}%;width:{{ row.width }}%;height:{{ row.height }}%">
+      <div class="spending-rectangle" style="--series-color:{{ row.color }};left:{{ row.x }}%;top:{{ row.y }}%;width:{{ row.width }}%;height:{{ row.height }}%">
         <div><span>{{ row.label }}</span><strong>{{ exact_money(row.amount, currency) }}</strong></div>
       </div>
     {% endfor %}
@@ -9,7 +9,7 @@
 {%- endmacro %}
 
 {% macro pie(plot) -%}
-  <div class="spending-pie" aria-hidden="true" style="background:conic-gradient({% for row in plot.positive %}{{ series_color(row.id) }} {{ row.start }}% {{ row.end }}%{{ ',' if not loop.last }}{% endfor %})">
+  <div class="spending-pie" aria-hidden="true" style="background:conic-gradient({% for row in plot.positive %}{{ row.color }} {{ row.start }}% {{ row.end }}%{{ ',' if not loop.last }}{% endfor %})">
     {% for row in plot.positive %}
       <span style="--edge:{{ row.start * 3.6 }}deg;--angle:{{ (row.start + row.end) * 1.8 }}deg">
         {% if row.tenths >= 55 %}<b>{{ loop.index }}</b>{% endif %}
@@ -21,7 +21,7 @@
 {% macro legend(plot, linear=false) -%}
   <ol class="spending-key{% if linear %} spending-linear{% endif %}">
     {% for row in plot.rows %}
-      <li style="--series-color:{{ series_color(row.id) }}">
+      <li style="--series-color:{{ row.color }}">
         <span class="spending-label"><i aria-hidden="true">{{ loop.index }}</i>{{ row.label }}</span>
         <strong>{{ exact_money(row.amount, currency) }}</strong>
         <span class="spending-share">{{ ('%.1f'|format(row.tenths / 10) ~ '%' if row.tenths else '<0.1%') if row.amount > 0 else 'Credit' }}</span>

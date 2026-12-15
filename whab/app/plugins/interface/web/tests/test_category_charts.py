@@ -26,6 +26,16 @@ def test_proportional_geometry_credits_ties_and_empty():
     assert spending_plot([])["rows"] == []
 
 
+def test_colors_stay_distinct_and_do_not_change_when_filtered():
+    groups = [{"id": str(i), "rows": [{"category": {"id": str(i)}}]} for i in range(8)]
+    for prefix in ("", "category:"):
+        rows = [{"id": prefix + str(i), "label": "Same", "amount": 100 - i} for i in range(8)]
+        full = spending_plot(rows, groups)["rows"]
+        assert len({row["color"] for row in full}) == len(full)
+        subset = spending_plot(rows[2:], list(reversed(groups)))["rows"]
+        assert [r["color"] for r in full[2:]] == [r["color"] for r in subset]
+
+
 def test_gallery_and_report_keep_filter_choices_and_private_charts(store, tmp_path, client_for):
     ledger = LedgerService(store)
     wallet = ledger.add_account("personal", {"name": "Cash", "type": "depository", "balance": 0})
