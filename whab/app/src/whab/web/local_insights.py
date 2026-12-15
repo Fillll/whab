@@ -12,6 +12,7 @@ from whab.domain.validation import validate_date, validate_month
 from whab.plugins.insight_wire import insight_data
 from whab.plugins.ui_render import MAX_UI_QUERY_FIELDS
 from whab.services.transaction_tags import FILTERS, filtered_insights
+from whab.web.cash_flow import cash_flow_snapshot
 from whab.web.daily_insight import daily_insight_snapshot
 from whab.web.insight_options import spending_filter_choices, visual_insight_snapshot
 from whab.web.plugin_snapshot import build_snapshot
@@ -168,7 +169,13 @@ def _calendar(calendar, day, snapshot):
 
 
 def _plugin(service, registry, plugin, query, view):
-    snapshot = _project(service, build_snapshot("personal", view), query, _versions(plugin))
+    snapshot = build_snapshot("personal", view)
+    if 6 in _versions(plugin):
+        snapshot, options = cash_flow_snapshot(snapshot, view, QueryParams(), service)
+        if "error" in options:
+            raise StoreError(options["error"])
+    else:
+        snapshot = _project(service, snapshot, query, _versions(plugin))
     results = registry.insights(snapshot, plugin_ids={plugin.id})
     if len(results) != 1 or results[0].plugin_id != plugin.id:
         raise StoreError("Insights changed. Check insights list and retry.")

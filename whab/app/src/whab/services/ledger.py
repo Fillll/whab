@@ -1099,12 +1099,12 @@ class LedgerService:
 
     def insight_spending(self, workspace, start_month, end_month, currency, *,
                          account_ids=(), category_ids=(), group_ids=(), include_contributors=False,
-                         include_off_budget=False, tag_selection=None, date_bounds=None, on_expense=None):
-        """Aggregate posted expenses, optionally counting matched activity in the same read."""
+                         include_off_budget=False, tag_selection=None, date_bounds=None, on_expense=None, on_activity=None):
+        """Stream scoped activity before category filtering and net expenses after it in the same read."""
         rows, _ = self._insight_spending(workspace, start_month, end_month, currency, account_ids=account_ids,
                                          category_ids=category_ids, group_ids=group_ids, include_contributors=include_contributors,
                                          include_off_budget=include_off_budget, tag_selection=tag_selection,
-                                         date_bounds=date_bounds, on_expense=on_expense)
+                                         date_bounds=date_bounds, on_expense=on_expense, on_activity=on_activity)
         return rows
 
     def insight_daily_spending(self, workspace, months, currency, through_date, *, account_ids=(), category_ids=(),
@@ -1138,7 +1138,7 @@ class LedgerService:
 
     def _insight_spending(self, workspace, start_month, end_month, currency, *, account_ids=(), category_ids=(),
                           group_ids=(), include_contributors=False, through_date=None, remaining=30_000,
-                          match_none=False, include_off_budget=False, tag_selection=None, date_bounds=None, on_expense=None):
+                          match_none=False, include_off_budget=False, tag_selection=None, date_bounds=None, on_expense=None, on_activity=None):
         from whab.domain.accounts import is_on_budget
         from whab.domain.budget import posted_expense_amount
         from whab.domain.categories import category_group_id
@@ -1233,6 +1233,8 @@ class LedgerService:
                     continue
                 if row["accountId"] not in eligible:
                     continue
+                if on_activity is not None:
+                    on_activity(row)
                 identifier = row["categoryId"]
                 if (category_ids and identifier not in category_ids) or (group_ids and group_by_category.get(identifier) not in group_ids):
                     continue

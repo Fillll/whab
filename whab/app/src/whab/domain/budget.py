@@ -25,6 +25,16 @@ def posted_expense_amount(transaction: dict, kind: str) -> int:
     return amount if transaction.get("categoryId") is not None else max(0, amount)
 
 
+def posted_income_amount(transaction: dict, kind: str, account_type: str) -> int:
+    """Income and reversals follow the ledger convention, including unclassified deposits."""
+    if (account_type == "credit" or transaction.get("pending") or transaction.get("deleted")
+            or transaction.get("isTransfer") or kind in {"opening_balance", "transfer"}):
+        return 0
+    if kind == "income" or (transaction.get("categoryId") is None and transaction["amount"] < 0):
+        return -transaction["amount"]
+    return 0
+
+
 def rollover_mode(state: dict, month: str, currency: str) -> str:
     """A source month's rule controls the boundary into its following month."""
     return state.get("rolloverModes", {}).get(month, {}).get(currency, "category")
@@ -163,15 +173,14 @@ def _currency_history(state: dict) -> dict:
                 elif account['type'] == 'depository' and not account.get('stale') and not account.get('balanceUnknown'):
                     transfer_funding[source] -= amount
             continue
-        if kind == 'income':
-            if account.get('type') != 'credit':
-                income[source] -= amount
-                classified_income[source] -= amount
+        received = posted_income_amount(row, kind, account.get("type"))
+        if received:
+            income[source] += received
+            breakdown = classified_income if kind == "income" else unclassified_income
+            breakdown[source] += received
+        if kind == "income":
             continue
         spending[source][category] += amount
-        if amount < 0 and category is None and state["accounts"][row["accountId"]].get("type") != "credit":
-            income[source] -= amount
-            unclassified_income[source] -= amount
         spent[source] += posted_expense_amount(row, kind)
     return {"transactions": transactions, "posted": posted, "spending": spending,
             "income": income, "spent": spent, "classifiedIncome": classified_income,

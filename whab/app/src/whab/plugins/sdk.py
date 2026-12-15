@@ -417,6 +417,53 @@ class TransactionCalendar:
 
 
 @dataclass(frozen=True, slots=True)
+class CashFlowLine:
+    """Signed activity on input. Directed, positive flows on chart output."""
+
+    kind: str
+    key: str | None
+    amount_cents: int
+
+    def __post_init__(self):
+        _insight_amount(self.amount_cents)
+        _text(self.kind, "Flow kind", limit=20)
+        if self.kind in {"income", "reversal"}:
+            _text(self.key, "Income source")
+        elif self.kind in {"expense", "refund"}:
+            if self.key is not None:
+                _identifier(self.key, "Expense category")
+        elif self.kind not in {"excluded", "excluded_refund", "surplus", "shortfall"} or self.key is not None:
+            raise ValueError("Invalid cash flow kind or key.")
+
+
+@dataclass(frozen=True, slots=True)
+class CashFlowChart:
+    currency: str
+    lines: tuple[CashFlowLine, ...]
+
+    def __post_init__(self):
+        currency_code(self.currency)
+        if type(self.lines) is not tuple or len(self.lines) > 30001:
+            raise ValueError("Supply a bounded tuple of cash flows.")
+        seen = set()
+        incoming = outgoing = 0
+        for row in self.lines:
+            if type(row) is not CashFlowLine:
+                raise ValueError("Supply documented cash flow lines.")
+            row.__post_init__()
+            if row.amount_cents <= 0 or (row.kind, row.key) in seen:
+                raise ValueError("Cash flows must be positive and distinct.")
+            seen.add((row.kind, row.key))
+            if row.kind in {"income", "refund", "excluded_refund", "shortfall"}:
+                incoming += row.amount_cents
+            else:
+                outgoing += row.amount_cents
+        _insight_amount(incoming)
+        if incoming != outgoing:
+            raise ValueError("Cash flows must balance.")
+
+
+@dataclass(frozen=True, slots=True)
 class BudgetSnapshot:
     workspace: str
     month: str
@@ -427,6 +474,7 @@ class BudgetSnapshot:
     spending: tuple[SpendingMonth, ...] = ()
     spending_by: str = "group"
     daily_spending: DailySpendingComparison | None = None
+    cash_activity: tuple[CashFlowLine, ...] = ()
 
     def __post_init__(self) -> None:
         if type(self.workspace) is not str or self.workspace not in {"demo", "personal"}:
@@ -451,6 +499,16 @@ class BudgetSnapshot:
                 raise ValueError("Snapshot transaction account must belong to its workspace.")
             if transaction.category_id is not None and transaction.category_id not in category_ids:
                 raise ValueError("Snapshot transaction category must belong to its workspace.")
+        if type(self.cash_activity) is not tuple or len(self.cash_activity) > 30000:
+            raise ValueError("Supply a bounded tuple of cash activity.")
+        if self.cash_activity:
+            expenses = {row.id for row in self.categories if row.kind == "expense"}
+            for line in self.cash_activity:
+                if type(line) is not CashFlowLine or line.kind not in {"income", "expense", "excluded"}:
+                    raise ValueError("Use the documented cash activity lines.")
+                line.__post_init__()
+                if line.kind == "expense" and line.key is not None and line.key not in expenses:
+                    raise ValueError("Cash activity must reference this budget's expense categories.")
         if self.daily_spending is not None and type(self.daily_spending) is not DailySpendingComparison:
             raise ValueError("Use the documented daily spending comparison record.")
         if type(self.spending_by) is not str or self.spending_by not in {"category", "group"}:
@@ -478,11 +536,16 @@ class Insight:
     chart: StackedMonthlyChart | None = None
     daily_chart: DailyComparisonChart | None = None
     calendar: TransactionCalendar | None = None
+    cash_flow: CashFlowChart | None = None
 
     def __post_init__(self) -> None:
         _text(self.title, "Insight title", limit=120, empty=False)
         _text(self.value, "Insight value", limit=160)
         _text(self.detail, "Insight detail", limit=2000)
+        if self.cash_flow is not None:
+            if type(self.cash_flow) is not CashFlowChart or any(item is not None for item in (self.chart, self.daily_chart, self.calendar)):
+                raise ValueError("Supply one documented cash flow chart per insight.")
+            self.cash_flow.__post_init__()
         if self.calendar is not None:
             if type(self.calendar) is not TransactionCalendar or self.chart is not None or self.daily_chart is not None:
                 raise ValueError("Supply one documented chart per insight.")

@@ -40,7 +40,9 @@ def payee_spending(snapshot, view, query, service, *, gallery=False):
     def record(row, amount):
         amounts[row["merchant"]] += amount
 
-    if start[:7] == end[:7] == snapshot.month:
+    if view.get("range_error"):
+        options["error"] = view["range_error"]
+    elif start[:7] == end[:7] == view.get("month", snapshot.month):
         accounts = set(filters.get("account_ids", ()))
         categories = set(filters.get("category_ids", ()))
         kinds = {item.id: item.kind for item in snapshot.categories}

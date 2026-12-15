@@ -1880,6 +1880,29 @@ Return an `Insight` with a `DailyComparisonChart(currency, month, focus, compari
 
 The local host exposes an active plugin’s SDK insights, actions and settings-operation contracts at `GET /api/plugins/{id}/settings/operations` under the addressed budget. The CLI uses these contracts for `plugin settings` and `plugin run`. A typed local operation declares its action as a constant in its input schema and documents `POST /api/plugin-settings/ID` in its availability field. The owning plugin or one of its declared active dependencies supplies that local settings interface. Categorizer actions use the host’s categorization service. Provider secrets enter through a private file or stdin. [CLI workflow](../app/plugins/interface/cli/README.md#manage-plugins-and-settings-from-the-cli)
 
+### Cash flow reports
+
+WHAB 2.113 adds the opt-in `reporting.insights` version 6 contract. It
+supplies a bounded `BudgetSnapshot.cash_activity` tuple of `CashFlowLine(kind,
+key, amount_cents)` records for the selected budget and currency. Each line
+is an aggregate in integer minor units. Positive and negative activity are
+grouped separately. `income` uses the payer as its key, `expense` uses a
+child category ID or null for uncategorized, and `excluded` uses null for
+spending outside the category selection. Negative inputs are corrections or
+refunds. Individual register rows are omitted from this callback. A lifecycle
+probe may pass an empty tuple. Other reporting versions receive no cash
+activity.
+
+Return at most one `Insight(cash_flow=CashFlowChart(currency, lines), ...)`.
+Net amounts for each kind and key. Positive output amounts use the input
+kind. Negative net income, expense or excluded activity becomes a positive
+`reversal`, `refund` or `excluded_refund`, respectively. Use a single
+`surplus` outflow or `shortfall` inflow with a null key if required to balance.
+Omit zero lines. The host checks the currency, category scope, signed source
+totals, distinct lines, integer limits and conservation of flows. At most
+30,000 input lines and 30,001 output lines can cross the bounded worker
+transport. See [Cash flow](../app/plugins/insight/cash-flow/README.md).
+
 ### Transaction calendar reports
 
 A report may provide `reporting.insights` version 5 and return one `Insight(calendar=TransactionCalendar(currency, month, days), ...)`. Each `CalendarDay(inflow, outflow, transactions)` contains nonnegative gross minor-unit amounts and an ordered tuple of transaction IDs from that day. Supply one record for every calendar day, including empty dates. The host validates dates, currency and membership against the selected snapshot. Web can request earlier months for gallery previews and resolves transaction details only for the selected month.

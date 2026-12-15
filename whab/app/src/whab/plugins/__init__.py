@@ -75,6 +75,8 @@ lazy from .sdk import (
     BudgetSnapshot,
     BulkReviewStorage,
     CalendarDay,
+    CashFlowChart,
+    CashFlowLine,
     Categorization,
     CategoryClassification,
     CategoryDeletion,
@@ -150,7 +152,7 @@ lazy from .sdk import (
 )
 
 __all__ = [
-    "CalendarDay", "TransactionCalendar",
+    "CalendarDay", "TransactionCalendar", "CashFlowChart", "CashFlowLine",
     "DailyComparisonChart", "DailyComparisonLine", "DailySpendingComparison", "DailySpendingMonth",
     "replay_portable_entries",
     "AtomicBulkEdits", "validate_bulk_edits", "AtomicTransactionChanges", "validate_transaction_changes",
