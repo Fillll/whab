@@ -368,7 +368,11 @@ def test_loopback_tls_lifecycle(tmp_path):
                 f"GET /budgets/home/api/workspace HTTP/1.1\r\nHost: {authority}\r\nConnection: close\r\n\r\n".encode()
             )
             await writer.drain()
-            return (await reader.readline()).split()[1]
+            status = (await reader.readline()).split()[1]
+            # With Connection: close, consume the response before sending TLS
+            # close_notify. The body can arrive in a later record than the status.
+            await reader.read()
+            return status
         finally:
             writer.close()
             await writer.wait_closed()
