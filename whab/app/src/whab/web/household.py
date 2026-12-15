@@ -67,7 +67,7 @@ def _surface(state, authority):
     install_error_handlers(app)
     for router in (
         *state.household_routes(),
-        ledger_router(state.ledger_service),
+        ledger_router(state.ledger_service, household=True),
         receipts_router(state.receipt_service),
     ):
         app.include_router(router)

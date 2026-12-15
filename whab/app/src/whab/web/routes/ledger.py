@@ -29,7 +29,7 @@ from whab.web.schemas import (
 )
 
 
-def create_router(store):
+def create_router(store, *, household=False):
     router = APIRouter()
 
     class TagsBody(BaseModel):
@@ -139,7 +139,24 @@ def create_router(store):
 
     @router.get('/api/history')
     def budget_history(workspace: Workspace, limit: int = 50, before: str | None = None, target: str | None = None, snapshot: bool = False):
-        return store.query('history', workspace, parameters={'limit': limit, 'before': before, 'target': target, 'snapshot': snapshot})
+        result = store.query('history', workspace, parameters={'limit': limit, 'before': before, 'target': target, 'snapshot': snapshot})
+        if household:
+            for account in result["data"].get("snapshot", {}).get("accounts", []):
+                account.pop("bankWebsite", None)
+            for entry in result["data"].get("entries", []):
+                hide_websites(entry.get("changes", []))
+        return result
+
+    def hide_websites(changes, *, preview=False):
+        for change in changes:
+            if change["path"][0] == "accounts":
+                if preview and (
+                    (change["before"] or {}).get("bankWebsite") != (change["after"] or {}).get("bankWebsite")
+                ):
+                    raise HTTPException(403, "Change bank websites locally.")
+                for side in ("before", "after"):
+                    if change[side]:
+                        change[side].pop("bankWebsite", None)
 
     class AuditBody(BaseModel):
         model_config = ConfigDict(extra='forbid', strict=True)
@@ -148,14 +165,24 @@ def create_router(store):
 
     @router.post('/api/history/search')
     def audit(body: AuditBody):
-        return store.query('history', body.workspace, parameters={'audit': body.filters})
+        result = store.query('history', body.workspace, parameters={'audit': body.filters})
+        if household:
+            for event in result["data"].get("events", []):
+                event["changes"] = [part for part in event["changes"] if part["field"] != "bankWebsite"]
+        return result
 
     @router.post('/api/history/preview')
     def history_preview(body: HistoryPreviewBody):
-        return store.query('history_preview', body.workspace, parameters={'action': body.action, 'target': body.target})
+        result = store.query('history_preview', body.workspace, parameters={'action': body.action, 'target': body.target})
+        if household:
+            hide_websites(result["data"]["changes"], preview=True)
+        return result
 
     @router.post('/api/history/apply')
     def history_apply(body: HistoryApplyBody):
+        if household and body.revision == store.revision:
+            # Stale revisions can only replay a receipt or conflict. Preserve exact retries.
+            history_preview(body)
         try:
             return store.command('history_apply', body.workspace, {'action': body.action, 'target': body.target, 'fingerprint': body.fingerprint}, request_id=body.requestId, expected_revision=body.revision)
         except RevisionConflict as error:
@@ -169,6 +196,9 @@ def create_router(store):
         except ValueError as error:
             raise HTTPException(400, "Invalid month") from error
         data = store.workspace(workspace, month)
+        if household:
+            for account in data["accounts"]:
+                account.pop("bankWebsite", None)
         return select_currency(data, currency) if currency is not None else data
 
     @router.get("/api/export")
@@ -292,6 +322,8 @@ def create_router(store):
 
     @router.patch("/api/accounts/{account_id}")
     def classify_account(account_id: str, body: AccountClassificationBody):
+        if household and "bankWebsite" in body.model_fields_set:
+            raise HTTPException(403, "Change bank websites locally.")
         store.update_account(
             body.workspace, account_id,
             body.model_dump(exclude={"workspace"}, exclude_unset=True),
@@ -300,6 +332,9 @@ def create_router(store):
 
     @router.get("/api/accounts/{account_id}/settings")
     def account_settings(account_id: str, workspace: Workspace):
-        return store.account_settings(workspace, account_id)
+        result = store.account_settings(workspace, account_id)
+        if household:
+            result["account"].pop("bankWebsite", None)
+        return result
 
     return router
