@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0 — 2026-12-14
+
+PR: [#258](https://github.com/Fillll/whab/pull/258)
+
+- Share the aggregate subscription report with the household view through a read-only adapter. Reuse saved labels, billing frequencies and filters.
+
 ## 1.7.0 — 2026-12-13
 
 PR: [#249](https://github.com/Fillll/whab/pull/249)
