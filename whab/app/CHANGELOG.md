@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.104.1 — 2026-12-14
+
+PR: [#254](https://github.com/Fillll/whab/pull/254)
+
+- Restore the household Insights gallery and enabled reports when Subscriptions is installed. Keep plugin management and exports on the local listener.
+
 ## 2.104.0 — 2026-12-13
 
 PR: [#252](https://github.com/Fillll/whab/pull/252)

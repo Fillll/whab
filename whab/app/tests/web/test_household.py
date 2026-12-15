@@ -26,8 +26,10 @@ POLICY = Household("house.example.test", "192.168.10.15", 9443, "default", "unus
 
 
 @pytest.fixture
-def fixture(tmp_path):
-    session = BudgetSession.create(tmp_path, "sandbox", "Practice household")
+def fixture(tmp_path, request):
+    session = BudgetSession.create(
+        tmp_path, "sandbox", "Practice household", plugins=getattr(request, "param", ())
+    )
     app = create_app(
         settings=replace(settings(tmp_path), encryption_key="15" * 32), budget_session=session
     )
@@ -104,6 +106,66 @@ def test_budget_admin_and_downloads(fixture):
     assert local.get("/api/budgets").status_code == 200
     with pytest.raises(ValueError):
         HouseholdAccess(app, replace(POLICY, budget_id=other))
+
+
+@pytest.mark.parametrize(
+    "fixture",
+    [("subscriptions", "monthly-spending", "spending-pace", "transaction-calendar", "example")],
+    indirect=True,
+)
+def test_household_insights_with_saved_reporting_and_subscription_plugins(fixture):
+    app, local, client, path, other = fixture
+    url = path + "/insights/current-month/usd"
+    assert app.state.budget_session.path.is_file()
+    local_gallery = local.get(url)
+    assert 'data-insight-tile="subscriptions"' in local_gallery.text
+    assert 'data-subscriptions-job-badge' in local_gallery.text
+
+    def scoped(response):
+        assert response.status_code == 200
+        for private in (
+            other, "Separate practice", "Other practice wallet", "15" * 32,
+            'id="budgets-dialog"', "Plugin Marketplace", "Connect bank",
+            "data-subscriptions-job-badge", "data-subscriptions-mount",
+            "data-subscription-preview", "plugin-download", "/api/plugins/",
+        ):
+            assert private not in response.text
+        return response.text
+
+    gallery = scoped(client.get(url))
+    reports = {
+        "overview": "insights-summary",
+        "plugin:monthly-spending": "data-monthly-chart",
+        "plugin:spending-pace": "data-pace-controls",
+        "plugin:transaction-calendar": "cash-calendar",
+        "plugin:example": "plugin-metrics",
+    }
+    assert 'data-insight-report="gallery"' in gallery
+    for report, marker in reports.items():
+        assert f'data-insight-tile="{report}"' in gallery
+        detail = scoped(client.get(url, params={"insight_report": report}))
+        assert f'data-insight-report="{report}"' in detail
+        assert marker in detail
+
+    stream = scoped(client.get(url, headers={
+        "X-WHAB-Page-Fragment": "1", "X-WHAB-Insights-Stream": "1",
+    }))
+    frames = [json.loads(line) for line in stream.splitlines()]
+    assert len(frames) == 3
+    assert all(frame.get("budgetId") == path.split("/")[-1] for frame in frames[:-1])
+    assert 'data-insight-tile="plugin:monthly-spending"' in frames[-1]["html"]
+    for report in ("subscriptions", "plugin:subscriptions", "plugin:disabled"):
+        assert "report is unavailable" in scoped(client.get(url, params={"insight_report": report}))
+    for denied in (
+        f"/budgets/{other}/insights/current-month/usd",
+        "/budgets/home/insights/current-month/usd",
+        path + "/api/plugins/management", path + "/api/plugins/example/export",
+        path + "/api/budget/export?include_credentials=true",
+    ):
+        assert client.get(denied).status_code in (403, 404)
+    assert client.post(
+        path + "/api/plugin-settings/subscriptions", headers={"origin": ORIGIN}, json={}
+    ).status_code in (403, 404)
 
 
 def test_private_origin_and_local_guards(fixture):

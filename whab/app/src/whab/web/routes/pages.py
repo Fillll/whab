@@ -12,7 +12,7 @@ from whab.domain.accounts import account_summary
 from whab.domain.budget import register_activity, select_currency
 from whab.domain.dates import current_month
 from whab.domain.errors import StoreError
-from whab.plugins import PluginError
+from whab.plugins import PluginDescription, PluginError
 from whab.plugins.on_demand import report_batch
 from whab.plugins.sdk import valid_merchant_logo_key
 from whab.services.ledger import LedgerService
@@ -349,7 +349,7 @@ def create_router(
         if household:
             context.update(
                 household=True, bank_panels=[], bank_source_ids=(), plugin_scripts=[], import_panels=[],
-                plugins=[{"id": p.id} for p in plugins.descriptors() if p.id == "subscriptions"],
+                plugins=household_reports(plugins) if page == "insights" else (),
                 account_logos={}, merchant_logos={}, account_logo_provider=None,
                 plugin_management={"plugins": [], "restart_required": False, "error": None},
             )
@@ -495,6 +495,19 @@ def gallery_response(service, load, identifier, workspace, month, currency, ui_g
     if ui_generation:
         headers["X-WHAB-UI-Generation"] = ui_generation
     return StreamingResponse(frames(), media_type="application/x-ndjson", headers=headers)
+
+
+def household_reports(plugins):
+    """Expose only this budget's snapshot reports. Plugin APIs stay on loopback."""
+    return tuple(
+        PluginDescription(
+            id=p.id, display_name=p.display_name, api_version=p.api_version,
+            has_insights=True, has_export=False, has_bank=False, has_storage=False,
+            has_ui=False, kinds=("reporting",),
+            capabilities=tuple(c for c in p.capabilities if c.name == "reporting.insights"),
+        )
+        for p in plugins.describe() if p.has_insights
+    )
 
 
 def populate_insights(context, request, workspace, data, plugins, service):

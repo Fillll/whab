@@ -56,6 +56,14 @@ Use the restored primary path for `--budget`. For the legacy home omit that opti
 
 **Starting the owner can immediately run due work.** The persistent owner starts one bank job loop per open budget. It checks policies on startup and every minute, honors manual and scheduled intervals and persists attempts before contacting providers. The private HTTP listener has no lifespan of its own. For only the open budget set, no external timer is needed. If dormant saved budgets also need due checks, use one administrator-only, non-overlapping systemd oneshot invoking `/opt/whab-lab/bin/python -m whab --home /srv/whab-lab/fresh --environment sandbox --run-jobs` with the same user and environment. Bind the timer to the service lifecycle and require the owner to be running. This is an all-budget local command and can start a temporary owner when none is present. Disable it before stopping the owner. Do not duplicate macOS scheduling. Never run it during offline acceptance.
 
+## Insights
+
+The household gallery shows built-in reports and enabled plugins that render
+reports from the selected budget's snapshot. The same restriction applies to
+streamed previews and direct report links. Plugin exports and the Subscriptions
+dashboard depend on local plugin APIs and remain available through loopback.
+Enabling Subscriptions locally does not affect the household gallery.
+
 ## Acceptance and reversal
 
 1. Before startup require a verified receipt. In the synthetic fixture only, prove that a second owner is refused and that stopping and restarting preserves a manual edit. With the service stopped, removal of the opt-in flag on the next start restores loopback-only mode. Firewall isolation must be in place throughout.
