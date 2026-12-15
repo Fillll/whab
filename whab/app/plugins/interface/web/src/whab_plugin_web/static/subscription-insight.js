@@ -42,6 +42,26 @@ function periodLabel(month, format = 'long') {
   return date.toLocaleDateString('en-US', {month:format, year:'numeric', timeZone:'UTC'});
 }
 
+function postedTrend({months, currency}) {
+  const chart = el('table', '', 'subscription-preview-trend');
+  chart.dataset.privateContent = 'Monthly chart hidden';
+  chart.append(el('caption', 'Posted charges · 6 months · ' + currency));
+  const body = el('tbody');
+  const peak = Math.max(1, ...months.map(row => row.amount));
+  for (const {month, amount: value} of months) {
+    const row = el('tr'), label = el('th', periodLabel(month, 'short'));
+    label.scope = 'row';
+    const track = el('td'), bar = el('i');
+    track.setAttribute('aria-hidden', 'true');
+    bar.style.width = (100 * value / peak) + '%';
+    track.append(bar);
+    row.append(label, track, el('td', money(value, currency)));
+    body.append(row);
+  }
+  chart.append(body);
+  return chart;
+}
+
 function historyChart(data, readout) {
   const chart = el('div', '', 'subscription-bars');
   chart.dataset.privateContent = 'Monthly chart hidden';
@@ -186,6 +206,8 @@ export function initSubscriptionInsight(root) {
       if (data?.month !== month || data.currency !== currency || data.report !== 'subscriptions') throw new Error();
       if (preview) {
         preview.replaceChildren(metrics(data, true));
+        // Older optional installations supply the totals alone.
+        if (data.months?.length === 6) preview.append(postedTrend(data));
       } else {
         if (form.hidden) initFilters(form, data.choices, update);
         render(data, target);

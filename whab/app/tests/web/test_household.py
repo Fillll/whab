@@ -627,7 +627,16 @@ def test_manual_household_subscriptions_bind_reads_and_labels_to_startup_budget(
     assert post("label", change).json() == save.json()
     assert post("label", {**change, "requestId": str(uuid4())}).status_code == 400
     assert post("label", {**change, "cadence": "annual"}).status_code == 400
-    assert post("insight", {**period, "preview": True}).json()["data"]["estimatedMonthly"] == 1200
+    preview = post("insight", {**period, "preview": True}).json()["data"]
+    assert preview["estimatedMonthly"] == 1200
+    assert [row["amount"] for row in preview["months"]] == [0, 0, 0, 0, 1200, 1200]
+    assert "Fictional garden club" not in str(preview) and row["id"] not in str(preview)
+    assert post("insight", {**period, "preview": True, "budgetId": other}).status_code == 400
+    assert post("insight", {**period, "preview": True, "month": "2024-01"}).json()["data"]["months"][-1] == {
+        "month": "2024-01", "amount": 1200,
+    }
+    foreign = post("insight", {**period, "preview": True, "currency": "EUR"}).json()["data"]
+    assert [row["amount"] for row in foreign["months"]] == [0] * 6
     assert post("insight", {**period, "filters": {"payee": []}}).json()["data"]["activePlans"] == 0
     detail = post("insight", {**period, "tags": {"tag": ["subscription"]}}).json()
     assert detail["budgetId"] == app.state.budget_session.id

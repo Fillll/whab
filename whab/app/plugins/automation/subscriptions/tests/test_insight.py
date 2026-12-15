@@ -42,8 +42,12 @@ def test_selected_month_recency_same_day_and_history():
 
     all_rows = read()
     preview = project(report, "2024-11", "USD", {}, preview=True)
+    assert preview.pop("months") == all_rows["months"][-6:] == [
+        {"month": f"2024-{period:02}", "amount": amount}
+        for period, amount in enumerate([0, 0, 0, 0, 5000, 3923], start=6)
+    ]
     assert preview == {key: all_rows[key] for key in preview}
-    assert "choices" not in preview and "months" not in preview
+    assert not {"choices", "byPayee", "byCategory"} & preview.keys()
     assert preview["estimatedMonthly"] == report["estimatedMonthly"] == 4000
     assert all_rows["estimatedAnnual"] == report["estimatedAnnual"] == 48000
     assert all_rows["activePlans"] == 3 and all_rows["unknownPlans"] == 1
@@ -84,3 +88,12 @@ def test_insights_keep_manual_matches_and_validate_all_candidate_charges():
     assert report["actualMonth"] == report["estimatedMonthly"] == 500
     assert [row["id"] for row in report["transactions"]] == ["new", "original"]
     assert report["months"] == store.report(items, accounts, [], "2024-02", "USD")["months"]
+    # Lapsed plans still contribute their real bills, including across the year boundary.
+    later = store.report(items, accounts, [], "2024-05", "USD", insight=True)
+    preview = project(later, "2024-05", "USD", {}, preview=True)
+    assert preview["activePlans"] == preview["estimatedMonthly"] == 0
+    assert preview["months"] == [
+        {"month": "2023-12", "amount": 0}, {"month": "2024-01", "amount": 500},
+        {"month": "2024-02", "amount": 500}, {"month": "2024-03", "amount": 0},
+        {"month": "2024-04", "amount": 0}, {"month": "2024-05", "amount": 0},
+    ]

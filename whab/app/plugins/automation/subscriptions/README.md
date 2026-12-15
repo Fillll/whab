@@ -29,14 +29,17 @@ Enable Subscriptions and restart WHAB. Web 1.81+ and CLI 2.31+ use the
 same budget labels as the management workspace. It never starts a scan.
 
 The gallery shows the full-month equivalent of active plans, charges posted
-in the selected month and the active plan count. The detail adds an annual
+in the selected month and the active plan count. With Subscriptions 1.9+ and
+Web 1.93+, it also charts six months of posted charges through the selected
+month. Past bills count even after a plan lapses. The detail adds an annual
 estimate, actual charges for the 12 calendar months ending in the selected
 month, and totals by category and payee. A yearly bill of $120 contributes
 $10 to the full-month estimate, with the $120 charge shown in its billing
 month. Unknown frequencies contribute to actual charges and plan counts only.
 
 The local HTTPS settings action `insight` accepts the existing workspace, month
-and currency scope. Pass `preview: true` for just the unfiltered totals. Otherwise
+and currency scope. Pass `preview: true` for the unfiltered totals and the
+last six `months` entries, each with only `month` and `amount`. Otherwise
 use optional `filters` arrays keyed by `account`, `payee`, `category` and `cadence`.
 Use exact labels from `data.choices`. Multiple values within a field combine.
 All specified fields must match. Omitting a field includes all values and an

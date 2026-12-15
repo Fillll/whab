@@ -358,9 +358,12 @@ for monthly stacks, spending comparisons, calendar details and filters.
 ### Subscriptions
 
 Enable **Subscriptions** in **Settings → Plugins**, then restart WHAB.
-In **Insights**, the tile shows the full monthly cost of active plans and
-what has already posted. A $120 yearly plan adds $10 to the monthly estimate
-and $120 to the actual charges for its billing month.
+In **Insights**, the Subscriptions tile shows posted charges for the selected
+month and the five months before it, in the selected currency. Each bar uses
+saved labels, including past charges from plans that have since ended. A month
+without charges shows zero. The full-month estimate covers active plans.
+A $120 yearly plan adds $10 to the estimate and $120 to the bar for its
+billing month.
 
 Open the tile to compare 12 months of charges. Choose a bar or use the month
 and year menus to see that month's category and payee totals. Filter by
