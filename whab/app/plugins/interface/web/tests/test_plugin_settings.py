@@ -124,6 +124,9 @@ def test_budget_selection_lives_in_settings_and_preserves_page_context(client, w
     assert 'class="budget-list"' in fieldset
     choices = [attrs for tag, attrs in Tags(fieldset).tags if tag == "input"]
     assert len(choices) == 2
+    assert choices[1]["data-budget-id"] == "demo"
+    assert "Fictional data to explore WHAB" in fieldset
+    assert "data-budget-loading" in switch
     assert [choice["data-workspace"] for choice in choices] == ["personal", "demo"]
     for choice in choices:
         assert choice["type"] == "radio" and choice["name"] == "budget"
@@ -144,7 +147,7 @@ def test_budget_selection_lives_in_settings_and_preserves_page_context(client, w
         assert download["type"] == "button"
         assert download["class"] == "button secondary"
         assert "data-budget-download" in download
-        assert download["data-budget-id"] == choices[0]["data-budget-id"]
+        assert download["data-budget-id"] == ("demo" if destination == "demo" else choices[0]["data-budget-id"])
         assert download["data-workspace"] == destination
         assert download["data-name"] == name
         assert download["aria-label"] == f"Download {name}"
@@ -311,3 +314,16 @@ def test_related_settings_are_sections_in_one_modal_with_one_close_control(clien
     assert 'data-settings-back' in dialog(text, 'plugin-options-web')
     for attrs in pages:
         assert 'data-close-dialog' not in dialog(text, attrs['id'])
+
+
+def test_plugin_row_summarizes_and_escapes_requirements_and_restart_state(client, monkeypatch):
+    text = render(client, monkeypatch, plugin(
+        "sample", summary="Review <b>fictional</b> transfers", lifecycle="restart",
+        dependencies=[{"id": "reports", "version": ">=1"}],
+    ))
+    installed = dialog(text, "plugins-dialog")
+    assert "Review &lt;b&gt;fictional&lt;/b&gt; transfers" in installed and "<b>fictional" not in installed
+    assert 'data-installed-id="sample" data-requires="reports"' in installed
+    assert 'data-lifecycle="restart" data-running="false"' in installed
+    assert 'aria-describedby="plugin-info-sample"' in installed and 'id="plugin-info-sample"' in installed
+    assert 'Requires reports' in installed

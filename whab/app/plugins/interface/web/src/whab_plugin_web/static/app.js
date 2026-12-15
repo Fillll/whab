@@ -1,5 +1,5 @@
 /* WHAB controls. Business rules live in Python; bank UI is loaded by enabled plugins. */
-import {initPluginFilter} from './plugin-filter.js';
+import {initPluginFilter, initPluginSelection} from './plugin-filter.js';
 import {api, apiUrl, getContext, notify, pageUrl} from './client.js';
 import {initBudgetHistory} from './budget-history.js';
 import {initAudit} from './audit.js';
@@ -199,16 +199,16 @@ document.addEventListener('click', event => {
 });
 for (const button of document.querySelectorAll('[data-close-dialog]')) button.addEventListener('click', () => {
   const dialog = button.closest('dialog');
-  if (!dialog.querySelector('[data-budget-new][data-busy], [data-budget-open][data-busy], [data-budget-switch][data-busy], [data-account-classification][data-busy], [data-budget-history][data-busy]')) dialog.close();
+  if (!dialog.querySelector('[data-plugin-selection][data-busy], [data-budget-new][data-busy], [data-budget-open][data-busy], [data-budget-switch][data-busy], [data-account-classification][data-busy], [data-budget-history][data-busy]')) dialog.close();
 });
 for (const dialog of document.querySelectorAll('dialog')) {
   if (dialog.hasAttribute('data-tag-editor') || dialog.hasAttribute('data-tag-picker')) continue;
   if (dialog.hasAttribute('data-transaction-receipt-dialog') || dialog.hasAttribute('data-transfer-panel')) continue;
   dialog.addEventListener('click', event => {
-    if (event.target === dialog && !dialog.querySelector('[data-budget-new][data-busy], [data-budget-open][data-busy], [data-budget-switch][data-busy], [data-account-classification][data-busy], [data-budget-history][data-busy]')) dialog.close();
+    if (event.target === dialog && !dialog.querySelector('[data-plugin-selection][data-busy], [data-budget-new][data-busy], [data-budget-open][data-busy], [data-budget-switch][data-busy], [data-account-classification][data-busy], [data-budget-history][data-busy]')) dialog.close();
   });
   dialog.addEventListener('cancel', event => {
-    if (dialog.querySelector('[data-budget-new][data-busy], [data-budget-open][data-busy], [data-budget-switch][data-busy], [data-budget-history][data-busy]')) event.preventDefault();
+    if (dialog.querySelector('[data-plugin-selection][data-busy], [data-budget-new][data-busy], [data-budget-open][data-busy], [data-budget-switch][data-busy], [data-budget-history][data-busy]')) event.preventDefault();
   });
 }
 document.querySelector('[data-dismiss-toast]').addEventListener('click', () => {
@@ -218,42 +218,11 @@ document.querySelector('[data-dismiss-toast]').addEventListener('click', () => {
 let optionalSelectionDirty = () => false;
 const pluginSelection = document.querySelector('[data-plugin-selection]');
 if (pluginSelection) {
-  const selectedPlugins = () => new FormData(pluginSelection).getAll('plugin');
-  const initialSelection = new Set(selectedPlugins());
-  optionalSelectionDirty = () => {const current = new Set(selectedPlugins()); return current.size !== initialSelection.size || [...current].some(id => !initialSelection.has(id));};
-  const pending = pluginSelection.querySelector('.plugin-restart-notice');
-  pluginSelection.addEventListener('change', () => {
-    const selection = new Set(selectedPlugins());
-    const changed = selection.size !== initialSelection.size || [...selection].some(id => !initialSelection.has(id));
-    if (changed) {
-      pending.textContent = 'You have unsaved plugin changes. Review a live selection, or save it for restart.';
-      pending.hidden = false;
-    } else if (pending.dataset.restartRequired === 'true') {
-      pending.textContent = 'Restart WHAB to apply your saved plugin selection. Running plugins stay active until then.';
-      pending.hidden = false;
-    } else pending.hidden = true;
-  });
-  pending.dataset.restartRequired = String(!pending.hidden);
-  pluginSelection.addEventListener('submit', async event => {
-    event.preventDefault();
-    if (pluginSelection.dataset.busy || pluginSelection.hasAttribute('data-read-only')) return;
-    const error = pluginSelection.querySelector('.field-error');
-    const submit = pluginSelection.querySelector('button[type="submit"]');
-    try {
-      pluginSelection.dataset.busy = 'true';
-      error.hidden = true;
-      submit.disabled = true;
-      const plugins = selectedPlugins();
-      await requireSavedEdits();
-      await api('/plugins/management', {plugins}, 'PUT');
-      location.hash = 'plugins';
-      location.reload();
-    } catch (failure) {
-      error.textContent = failure.message;
-      error.hidden = false;
-      delete pluginSelection.dataset.busy;
-      submit.disabled = false;
-    }
+  optionalSelectionDirty = initPluginSelection(pluginSelection, async plugins => {
+    await requireSavedEdits();
+    await api('/plugins/management', {plugins}, 'PUT');
+    location.hash = 'plugins';
+    location.reload();
   });
   const initialSettingsPage = {'#settings': 'plugins-dialog', '#appearance': 'appearance-settings-page', '#budgets': 'budgets-dialog', '#plugins': 'plugins-dialog', '#history': 'budget-history-page'}[location.hash];
   if (initialSettingsPage) settingsNavigation.open(initialSettingsPage);
@@ -318,7 +287,9 @@ function budgetChoice(entry, workspace, current, description) {
   radio.dataset.budgetId = entry.id;
   radio.dataset.workspace = workspace;
   const copy = settingsText('span', '', 'budget-choice-copy');
-  copy.append(settingsText('strong', entry.name), settingsText('small', current ? 'Current budget' : description, current ? 'budget-current' : ''));
+  copy.append(settingsText('strong', entry.name));
+  if (current) copy.append(settingsText('small', 'Current budget', 'budget-current'));
+  if (!current || workspace === 'demo') copy.append(settingsText('small', description));
   label.append(radio, copy);
   const download = settingsText('button', 'Download', 'button secondary');
   download.type = 'button';
@@ -328,11 +299,19 @@ function budgetChoice(entry, workspace, current, description) {
   return row;
 }
 
+let budgetLoad = 0;
 async function loadBudgetControls() {
+  const generation = ++budgetLoad;
+  const list = budgetDialog.querySelector('[data-available-budgets]');
+  const loading = budgetDialog.querySelector('[data-budget-loading]');
+  const open = budgetDialog.querySelector('[data-budget-switch] button[type="submit"]');
+  list.disabled = open.disabled = true;
+  loading.hidden = false;
   const error = budgetDialog.querySelector('[data-budget-load-error]');
   error.hidden = true;
   try {
     const [budget, catalog] = await Promise.all([api('/budget'), api('/budgets')]);
+    if (generation !== budgetLoad) return;
     budgetDialog.querySelector('[data-budget-name]').textContent = budget.name;
     const personal = budgetDialog.dataset.workspace === 'personal';
     budgetDialog.querySelector('[data-budget-export]').hidden = !personal || budget.storage !== 'client';
@@ -356,20 +335,36 @@ async function loadBudgetControls() {
       pending.length ? `${pending.length} saved ${pending.length === 1 ? 'copy is' : 'copies are'} waiting to sync.` : 'All saved copies are up to date.',
       missing.length ? `Install compatible plugins to restore all features: ${missing.join(', ')}.` : '',
     ].filter(Boolean).join(' ');
-    const list = budgetDialog.querySelector('[data-available-budgets]');
     list.replaceChildren(settingsText('legend', 'Available budgets'));
-    const order = entry => entry.id === 'default' ? 0 : entry.id === 'demo' ? 1 : 2;
-    const entries = [...catalog.budgets].sort((a, b) => order(a) - order(b));
+    const order = entry => entry.active ? 0 : entry.id === 'demo' ? 2 : 1;
+    const entries = [...catalog.budgets].sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name));
     for (const entry of entries) {
       const workspace = entry.id === 'demo' ? 'demo' : 'personal';
-      list.append(budgetChoice(entry, workspace, entry.active, workspace === 'demo' ? 'Fictional data to explore WHAB' : 'Saved on this device'));
+      const description = workspace === 'demo' ? 'Fictional data to explore WHAB' :
+        entry.id === 'default' ? 'Original budget' : 'Saved on this device';
+      list.append(budgetChoice(entry, workspace, entry.active, description));
     }
+    list.disabled = open.disabled = false;
   } catch (failure) {
+    if (generation !== budgetLoad) return;
+    list.replaceChildren(settingsText('legend', 'Available budgets'));
     budgetDialog.querySelector('[data-budget-name]').textContent = 'Unavailable';
     error.textContent = failure.message;
     error.hidden = false;
+  } finally {
+    if (generation === budgetLoad) loading.hidden = true;
   }
 }
+budgetDialog?.addEventListener('close', () => {
+  budgetLoad++;
+  for (const password of budgetDialog.querySelectorAll('input[type="password"]')) password.value = '';
+});
+budgetDialog?.querySelector('[data-budget-switch]').addEventListener('change', event => {
+  if (event.target.name === 'budget') {
+    event.currentTarget.elements.password.value = '';
+    event.currentTarget.querySelector('.field-error').hidden = true;
+  }
+});
 budgetDialog?.addEventListener('whab:settings-enter', loadBudgetControls);
 if (budgetDialog && location.hash === '#budgets') loadBudgetControls();
 budgetDialog?.querySelector('[data-budget-save]').addEventListener('click', async event => {
@@ -423,7 +418,9 @@ budgetDialog?.addEventListener('click', async event => {
   try {
     const key = button.dataset.budgetId === 'default' ? 'home' : encodeURIComponent(button.dataset.budgetId);
     const path = button.dataset.workspace === 'demo' ? '/budgets/demo/api/budget/export' : `/budgets/${key}/api/budgets/${encodeURIComponent(button.dataset.budgetId)}/export`;
-    await downloadBudget(path, form.elements.password.value, button.dataset.name);
+    const selected = form.querySelector('[name="budget"]:checked');
+    const password = selected?.dataset.budgetId === button.dataset.budgetId ? form.elements.password.value : '';
+    await downloadBudget(path, password, button.dataset.name);
     notify(`${button.dataset.name} downloaded.`);
   } catch (failure) {
     error.textContent = failure.message;
@@ -473,7 +470,7 @@ function budgetForm(selector, action) {
     event.preventDefault();
     if (form.dataset.busy || budgetDialog.dataset.navigating) return;
     const error = form.querySelector('.field-error');
-    const buttons = budgetDialog.querySelectorAll('button');
+    const buttons = budgetDialog.querySelectorAll('button:enabled, input[type="radio"]:enabled');
     budgetDialog.dataset.navigating = 'true';
     form.dataset.busy = 'true';
     for (const button of buttons) button.disabled = true;
@@ -493,6 +490,7 @@ function budgetForm(selector, action) {
     } catch (failure) {
       error.textContent = failure.message;
       error.hidden = false;
+      if (form.elements.password) form.elements.password.value = '';
       delete form.dataset.busy;
       delete budgetDialog.dataset.navigating;
       for (const button of buttons) button.disabled = false;

@@ -62,3 +62,29 @@ test('unavailable selection forms do not register filter behavior', async () => 
   const {initPluginFilter} = await ready;
   assert.equal(initPluginFilter({page: {querySelector: () => null}}), null);
 });
+
+test('draft explains missing choices without enabling dependencies and distinguishes live from restart', async () => {
+  const {pluginDraft} = await ready;
+  const rows = [
+    {id:'reports', name:'Reports', saved:true, running:true, requires:[], lifecycle:'live'},
+    {id:'labels', name:'Manual labels', saved:false, running:false, requires:[], lifecycle:'restart'},
+    {id:'suggest', name:'Suggestions', saved:false, running:false, requires:['labels', 'provider'], lifecycle:'restart'},
+  ];
+  const selected = new Set(['reports','suggest']);
+  const pending = pluginDraft(rows, selected);
+  assert.deepEqual(pending.changed, ['suggest']);
+  assert.deepEqual(pending.restart, ['Suggestions']);
+  assert.deepEqual(pending.missing, ['Enable Manual labels to use Suggestions.', 'Install and enable provider to use Suggestions.']);
+  assert.deepEqual([...selected], ['reports','suggest']);
+  const complete = pluginDraft(rows, new Set(['reports','suggest','labels','provider']));
+  assert.deepEqual(complete.missing, []);
+  assert.deepEqual(complete.restart, ['Manual labels', 'Suggestions']);
+  assert.deepEqual(pluginDraft(rows, new Set()), {changed:['reports'], restart:[], missing:[], runtimeChange:true});
+});
+
+test('saved pending changes and reverting to the running configuration are distinct states', async () => {
+  const {pluginDraft} = await ready;
+  const rows = [{id:'labels', name:'Labels', saved:true, running:false, requires:[], lifecycle:'restart'}];
+  assert.deepEqual(pluginDraft(rows, new Set(['labels'])), {changed:[], restart:['Labels'], missing:[], runtimeChange:true});
+  assert.deepEqual(pluginDraft(rows, new Set()), {changed:['labels'], restart:[], missing:[], runtimeChange:false});
+});

@@ -1,9 +1,11 @@
 """Installed metadata, restart configuration and opt-in live report management."""
 
 from copy import deepcopy
+from functools import cache
 from importlib import metadata
 from threading import Lock
 
+from .catalog import CatalogError, catalog_snapshot
 from .configuration import read_selection, validate_selection, write_selection
 from .contracts import contract_for
 from .manifests import installed_manifest
@@ -53,6 +55,23 @@ def package_details(entry):
         name[:120] if type(name) is str else "",
         version[:80] if type(version) is str else "",
     )
+
+
+def package_summary(entry):
+    """A short plain-text description without executing a disabled plugin."""
+    try:
+        summary = entry.dist.metadata.get("Summary")
+    except Exception:
+        return ""
+    return " ".join(summary.split())[:240] if type(summary) is str else ""
+
+
+@cache
+def _packaged_plugins():
+    try:
+        return {(row["id"], row["entry_point"]["value"]): row for row in catalog_snapshot()["plugins"]}
+    except CatalogError:
+        return {}
 
 
 class PluginManager:
@@ -126,7 +145,8 @@ class PluginManager:
                     manifest = installed_manifest(matches[0])
                 except PluginError as error:
                     reason = str(error)
-            display_name = known[1] if known else name
+            package = _packaged_plugins().get((name, getattr(matches[0], "value", None)), {}) if len(matches) == 1 else {}
+            display_name = known[1] if known else package.get("display_name", name)
             catalog.append({
                 "id": name,
                 "display_name": description.display_name if description else display_name,
@@ -136,6 +156,8 @@ class PluginManager:
                 "dependencies": manifest["dependencies"] if manifest else [],
                 "distribution": distribution,
                 "version": version,
+                "summary": package_summary(matches[0]) if len(matches) == 1 else "",
+                "lifecycle": description.lifecycle if description else package.get("lifecycle"),
                 "compatibility": {
                     "legacy": description.legacy,
                     "lifecycle": description.lifecycle,

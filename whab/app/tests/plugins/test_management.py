@@ -377,3 +377,21 @@ def test_unreadable_selection_is_sanitized_and_does_not_break_projection(tmp_pat
         state = manager(tmp_path, installed).projection()
         assert state["error"] and "FICTIONAL_PRIVATE" not in json.dumps(state)
     assert manager(tmp_path, installed).save(())["error"] is None
+
+
+def test_optional_package_summary_and_lifecycle_use_only_matching_metadata(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    subscriptions = Entry("subscriptions", forbidden, value="whab_plugin_subscriptions.plugin:plugin")
+    subscriptions.dist = SimpleNamespace(metadata={"Summary": "  Label\nrecurring   costs  "}, version="1.0")
+    other = Entry("subscriptions-ai", forbidden, value="different.plugin:plugin")
+    other.dist = SimpleNamespace(metadata={"Summary": "x" * 500}, version="1.0")
+    entries = (subscriptions, other)
+    monkeypatch.setattr("whab.plugins.management.metadata.entry_points", lambda **kwargs: entries)
+    rows = {row["id"]: row for row in PluginManager(settings(tmp_path), PluginRegistry()).projection()["plugins"]}
+    assert rows["subscriptions"]["summary"] == "Label recurring costs"
+    assert rows["subscriptions"]["lifecycle"] == "restart"
+    assert rows["subscriptions-ai"]["lifecycle"] is None
+    assert len(rows["subscriptions-ai"]["summary"]) == 240
+    assert rows["web"]["summary"] == ""
+    assert all(entry.loaded == 0 for entry in entries)

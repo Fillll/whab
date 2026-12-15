@@ -139,3 +139,90 @@ def test_invalid_native_file_cannot_block_named_budget_or_be_initialized(tmp_pat
         assert local.get(QUERY, headers=auth).status_code == 409
         assert local.get(f"/budgets/{identifier}/api/local/v1/queries/accounts", headers=auth).status_code == 200
         assert path.read_bytes() == b"fictional invalid input"
+
+
+def test_owner_catalog_opens_original_and_demo_without_changing_shared_startup(tmp_path, monkeypatch):
+    config = settings(tmp_path)
+    seed(config)
+    app, identifier, _ = saved_startup(config, monkeypatch)
+    host = app.state.host
+    shared = f"/budgets/{identifier}"
+    private = HouseholdAccess(app, replace(POLICY, budget_id=identifier))
+    with TestClient(app, base_url=BASE) as local, closing(TestClient(private, base_url=ORIGIN)) as lan:
+        def entries(key):
+            response = local.get(f"/budgets/{key}/api/budgets")
+            assert response.status_code == 200
+            return {entry["id"]: entry for entry in response.json()["budgets"]}
+
+        catalog = entries(identifier)
+        assert set(catalog) == {"default", identifier, "demo"}
+        assert catalog["default"]["url"].startswith("/budgets/home/")
+        assert catalog[identifier]["active"] and not catalog["default"]["active"]
+        assert set(host.applications) == {identifier}
+        assert local.get("/budgets/home/api/budget").status_code == 404
+        assert lan.post(shared + "/api/budgets/default/activate", json={}).status_code in (403, 404)
+        assert lan.get("/budgets/home/api/budgets/default/export").status_code in (403, 404)
+        assert set(host.applications) == {identifier}
+        opened = local.post(shared + "/api/budgets/default/activate", json={})
+        assert opened.status_code == 200
+        assert local.get(opened.json()["url"]).status_code == 200
+        assert "Original practice wallet" in local.get("/budgets/home/api/workspace").text
+        assert "Original practice wallet" not in local.get(shared + "/api/workspace").text
+        assert entries("home")["default"]["active"]
+        assert [key for key, entry in entries("demo").items() if entry["active"]] == ["demo"]
+        assert local.put("/budgets/demo/api/plugins/management", json={"plugins": []}).status_code == 403
+        assert local.post(f"/budgets/demo/api/budgets/{identifier}/activate", json={}).status_code == 200
+        assert host.default_id == identifier and set(host.recent) == {identifier}
+        assert lan.get("/", follow_redirects=False).headers["location"].startswith(shared + "/")
+        assert lan.get(shared + "/api/budgets").status_code in (403, 404)
+        assert "Original practice wallet" not in lan.get(shared + "/api/workspace").text
+
+
+def test_owner_dormant_original_download_and_missing_budget(tmp_path, monkeypatch):
+    from tests.budgets.helpers import decode_budget
+
+    config = settings(tmp_path)
+    seed(config)
+    app, identifier, _ = saved_startup(config, monkeypatch)
+    with TestClient(app, base_url=BASE) as local:
+        export = "/budgets/home/api/budgets/default/export"
+        assert local.get(export, headers={"Origin": "https://untrusted.invalid"}).status_code == 403
+        assert set(app.state.host.applications) == {identifier}
+        assert local.post(export, json={}).status_code == 404
+        result = local.get(export)
+        assert result.status_code == 200 and "set-cookie" not in result.headers
+        assert decode_budget(result.content)[1]["accounts"][0]["name"] == "Original practice wallet"
+        assert app.state.host.default_id == identifier
+        assert local.get("/api/budget").json()["id"] == identifier
+
+
+def test_owner_does_not_create_missing_original_or_open_locked_file(tmp_path, monkeypatch):
+    from whab.domain.errors import StoreError
+
+    config = settings(tmp_path)
+    with TestClient(create_app(settings=config, budget_session=BudgetSession.create(
+        tmp_path, "sandbox", "Locked practice", ("monthly-spending",),
+    )), base_url=BASE) as opened:
+        locked = opened.get("/api/budget").json()["id"]
+    app, identifier, _ = saved_startup(config, monkeypatch)
+    api = f"/budgets/{identifier}/api/budgets"
+    original = BudgetSession.open
+
+    def open_locked(*args, password=None, **kwargs):
+        if password != "fictional":
+            raise StoreError("This budget needs its password.")
+        return original(*args, **kwargs)
+
+    with TestClient(app, base_url=BASE) as local:
+        monkeypatch.setattr(BudgetSession, "open", open_locked)
+        assert {entry["id"] for entry in local.get(api).json()["budgets"]} == {identifier, locked, "demo"}
+        assert local.post(api + "/default/activate", json={}).status_code == 404
+        path = api + f"/{locked}/activate"
+        for headers in ({}, {"X-Budget-Password": "wrong"}):
+            failed = local.post(path, headers=headers, json={})
+            assert failed.status_code == 400 and "set-cookie" not in failed.headers
+            assert set(app.state.host.applications) == {identifier}
+        assert local.post(path, headers={"X-Budget-Password": "fictional"}, json={}).status_code == 200
+        assert app.state.host.default_id == identifier
+        assert local.get("/api/budget").json()["id"] == locked
+    assert not list((tmp_path / "data").glob("*.sqlite"))
