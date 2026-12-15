@@ -19,6 +19,12 @@
     },
     {
       "schema_version": 1,
+      "id": "cash-flow",
+      "category": "insight",
+      "dependencies": []
+    },
+    {
+      "schema_version": 1,
       "id": "cli",
       "category": "interface",
       "dependencies": []
