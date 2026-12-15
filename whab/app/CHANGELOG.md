@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.104.2 — 2026-12-14
+
+PR: [#255](https://github.com/Fillll/whab/pull/255)
+
+- Keep an existing My budget accessible to the local CLI when a saved budget starts the server. Verify its native identity before opening it under the same owner and preserve the household listener's fixed budget.
+
 ## 2.104.1 — 2026-12-14
 
 PR: [#254](https://github.com/Fillll/whab/pull/254)
