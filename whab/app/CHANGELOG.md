@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.112.0 — 2026-12-15
+
+PR: [#264](https://github.com/Fillll/whab/pull/264)
+
+- Bundle the six-month Subscriptions preview for the local and household Insights galleries.
+
 ## 2.111.0 — 2026-12-15
 
 PR: [#263](https://github.com/Fillll/whab/pull/263)

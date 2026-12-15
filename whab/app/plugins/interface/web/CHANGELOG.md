@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.93.0 — 2026-12-15
+
+PR: [#264](https://github.com/Fillll/whab/pull/264)
+
+- Show six months of posted subscription charges with month, year, currency and visible amounts. Hide the chart with Hide amounts.
+
 ## 1.92.0 — 2026-12-15
 
 PR: [#263](https://github.com/Fillll/whab/pull/263)
