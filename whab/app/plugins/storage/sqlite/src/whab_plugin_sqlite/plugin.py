@@ -19,6 +19,12 @@ def create_storage(context: StorageContext) -> StorageBackend:
             "Multiple SQLite ledgers match this environment. Keep only the intended ledger "
             "in the runtime data directory before starting WHAB."
         )
+    options = {
+        "budget_id": context.budget.budget_id if context.budget is not None else "default",
+        "environment": context.environment,
+        "initial_role": context.initial_role,
+        "read_only": context.read_only,
+    }
     if existing and existing[0] != path:
         path = existing[0]
         # Validate base columns before Store can apply additive migrations.
@@ -64,19 +70,25 @@ def create_storage(context: StorageContext) -> StorageBackend:
                 "baseline_ready",
             },
         }
+
+        def validate_columns(db):
+            for table, required in required_columns.items():
+                columns = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
+                if not required <= columns:
+                    raise StoreError("The existing SQLite file is not a WHAB ledger.")
+
         try:
+            if context.read_only:
+                # A separate mode=ro probe can create WAL sidecars before
+                # the guarded reader opens. Validate in its first snapshot.
+                return Store(path, **options, _read_preflight=validate_columns)
             with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
-                for table, required in required_columns.items():
-                    columns = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
-                    if not required <= columns:
-                        raise StoreError("The existing SQLite file is not a WHAB ledger.")
+                validate_columns(db)
         except sqlite3.Error:
             raise StoreError(
                 "The existing SQLite file could not be opened as a WHAB ledger."
             ) from None
-    return Store(path, budget_id=context.budget.budget_id if context.budget is not None else "default",
-                 environment=context.environment, initial_role=context.initial_role,
-                 read_only=context.read_only)
+    return Store(path, **options)
 
 
 plugin = Plugin(

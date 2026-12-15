@@ -16,6 +16,14 @@ Distributed independently as `whab_plugin_sqlite`. Its version and dependency co
 
 ## Reads and atomic mutations
 
+Offline transfer checks legacy SQLite filenames in the same read-only snapshot
+as the ledger identity and receipts. A stopped, clean WAL-mode ledger needs no
+rename or conversion. The reader opens it as immutable and checks for changes
+to the file or newly appearing sidecars. Live readers still see committed WAL
+records. Offline transfer refuses any existing `-wal`, `-shm` or `-journal`,
+even when empty. Keep those files intact and resolve the shutdown or recovery
+state before retrying a fresh preview.
+
 Version 1.21 with WHAB 2.69 implements optional `CategoryDeletion`: core rejects
 all current transaction references (including tombstones), nonzero assignment rows,
 and groups with children. After all guards pass, the exact workspace/child and its

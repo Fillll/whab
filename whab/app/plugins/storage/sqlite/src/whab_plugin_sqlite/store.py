@@ -57,10 +57,15 @@ from .seeding import build_initial_state
 __all__ = ["Store"]
 
 
+def _has_sidecars(path):
+    return any(os.path.lexists(path + suffix) for suffix in ("-wal", "-shm", "-journal"))
+
+
 class Store(Authority):
     def __init__(
         self, database_path: str | Path = "data/whab-sandbox.sqlite", *, month: str | None = None,
         budget_id="default", environment=None, initial_role="primary", _authority=True, read_only=False,
+        _read_preflight: Callable[[sqlite3.Connection], None] | None = None,
     ):
         if type(initial_role) is not str or initial_role not in {"primary", "staged", "copy"}:
             raise StoreError("New storage requires a primary, staged or copy role.")
@@ -80,8 +85,7 @@ class Store(Authority):
             if self.database_path == ":memory:":
                 raise StoreError("Read-only storage requires an existing native ledger.")
             path = Path(database_path).absolute()
-            wal = Path(self.database_path + "-wal")
-            immutable = not (wal.exists() or wal.is_symlink())
+            immutable = not _has_sidecars(self.database_path)
             if immutable:
                 information = path.stat()
                 self._read_identity = (information.st_dev, information.st_ino, information.st_size,
@@ -95,6 +99,8 @@ class Store(Authority):
             self.db.row_factory = sqlite3.Row
             try:
                 with self._snapshot():
+                    if _read_preflight is not None:
+                        _read_preflight(self.db)
                     metadata = self._authority_metadata()
                     if metadata["formatVersion"] not in {2, 3, 4, 5, 6, 7} or "kind" not in {row[1] for row in self.db.execute("PRAGMA table_info(categories)")}:
                         raise StoreError("Read-only readiness requires the current native SQLite schema; upgrade it explicitly first.")
@@ -177,8 +183,7 @@ class Store(Authority):
                 information = Path(self.database_path).stat()
                 identity = (information.st_dev, information.st_ino, information.st_size,
                             information.st_mtime_ns, information.st_ctime_ns)
-                wal = Path(self.database_path + "-wal")
-                if identity != self._read_identity or wal.exists() or wal.is_symlink():
+                if identity != self._read_identity or _has_sidecars(self.database_path):
                     raise ValueError()
             except (OSError, ValueError):
                 raise StoreError("The read-only native SQLite snapshot changed. Revalidate it before activation.") from None
