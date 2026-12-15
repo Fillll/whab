@@ -72,6 +72,24 @@
 
 <div class="insight-gallery" data-insight-gallery>
   {% if lead.plugin %}{{ plugin_preview(lead.plugin, lead.result, lead.insight, featured=true) }}{% endif %}
+  {% if overview_preview is defined %}
+    {% set chart = overview_preview %}
+    {% set period = (month_label(chart.months[0], true) ~ ' ' ~ chart.months[0][:4] ~ ' – ' ~ month_label(chart.months[-1], true) ~ ' ' ~ chart.months[-1][:4]) if chart else month_label(month) %}
+    {% call tile('overview', builtins.overview, period) %}
+      {% if chart and chart.series %}
+        {% from 'overview-area.html' import area_chart, color with context %}
+        <div class="insight-preview overview-preview" data-private-content="Chart and amounts hidden">
+          {{ area_chart(chart, 'Share of spending', chart.series|map(attribute='sharesBps')|list, true, true) }}
+          <ul class="insight-preview-legend">
+            {% for row in chart.series[:4] %}<li><i class="monthly-chart-swatch" style="--series-color:{{ color(chart, loop.index0) }}" aria-hidden="true"></i>{{ row.label }}</li>{% endfor %}
+            {% if chart.series|length > 4 %}<li>+{{ chart.series|length - 4 }} more</li>{% endif %}
+          </ul>
+        </div>
+      {% else %}
+        <p class="empty-inline insight-preview">{{ 'No spending to compare.' if chart else 'Open the report to choose a range.' }}</p>
+      {% endif %}
+    {% endcall %}
+  {% else %}
   {% call tile('overview', builtins.overview, month_label(month)) %}
     <dl class="insight-preview-metrics insight-preview">
       <div><dt>Spent</dt><dd><span data-private-amount>{{ money(data.summary.spent) }}</span></dd></div>
@@ -79,6 +97,7 @@
       <div><dt>Posted purchases</dt><dd>{{ purchases }}</dd></div>
     </dl>
   {% endcall %}
+  {% endif %}
   {% set subscriptions = plugins|selectattr('id', 'equalto', 'subscriptions')|first %}
   {% if subscriptions and subscriptions.capabilities|selectattr('name', 'equalto', 'subscriptions.insight')|list %}
     {% call tile('subscriptions', 'Subscriptions', month_label(month)) %}

@@ -573,21 +573,29 @@ ranking. Net credits keep their signed amounts outside the positive shares.
 Changing chart or grouping applies the current selections. Returning through
 **All insights** keeps the report choices in its link.
 
-**Spending overview** shows the six months ending in the selected month.
+**Spending overview** starts with the six months ending in the selected month.
+The gallery previews its **Share of spending** plot. Change **Period** in
+the report to use the same calendar options as By category, including custom
+ranges up to 120 months. Only days inside the range contribute to each month.
 Open **Spending accounts** to include on-budget or off-budget accounts, or
 **Categories** for groups, individual expense categories and Uncategorized.
 Use the checkboxes for a whole section, expand it for individual choices,
 or search. **Select all** and **Select none** affect the entire picker.
 **Show by** controls the chart bands independently of the selected categories.
-Choose **Apply** to update spending, purchase count, change and trend.
+Choose **Apply** to update net spending, purchase count and trend for the
+range. The comparison shows the last month in the plot. For custom dates,
+the caption identifies the partial period and omits the monthly comparison.
 **Reset** restores on-budget accounts, all categories and group bands.
 
 The first area chart shows net spending. Refunds reduce each band and may
 take it below zero. The share chart divides each positive net amount by
 their total for that month. A gap indicates there was no positive spending.
-Hover or tap a month, or use the legend's month menu. Select a legend entry
+Month and year labels distinguish years. On compact displays or long ranges,
+scroll either timeline horizontally to move both. The vertical scales stay in
+view. Hover or tap a month, or jump with the legend's month menu. Select a legend entry
 to highlight it on both charts. Expand **Monthly breakdown** for all values.
-Income remains the on-budget total. These controls never change budget scope.
+Income remains the unfiltered on-budget total for the month in the header.
+These controls never change budget scope.
 
 The gallery labels the period on each tile. Open a report to change it.
 Use the month and year menus or adjacent arrows in Spending overview, By

@@ -474,3 +474,32 @@ test('calendar presets disable both date fields and view switches submit the liv
   period.change();
   assert.ok(panel.hidden && dates.every(field => field.disabled));
 });
+
+test('overview timelines scroll together and the month picker reveals the matching year', () => {
+  const {initOverview} = harness();
+  const select = {value: '14', addEventListener(event, action) {this[event] = action;}};
+  const panels = [0, 1].map(() => ({
+    clientWidth: 320, scrollLeft: 0,
+    addEventListener(name, action) {this[name] = action;},
+    getBoundingClientRect() {return {left: 100};},
+    querySelector(name) {
+      if (name === '.overview-scale') return {offsetWidth: 80};
+      assert.equal(name, '[data-area-guide="' + select.value + '"]');
+      return {getBoundingClientRect: () => ({left: 100 + Number(select.value) * 78 - this.scrollLeft})};
+    },
+  }));
+  const legend = {hidden: true};
+  const report = {
+    addEventListener() {},
+    querySelector: name => name === '.overview-legend' ? legend : select,
+    querySelectorAll: name => name === '.overview-scroll' ? panels : [],
+  };
+  initOverview({querySelector: () => report});
+  assert.ok(!legend.hidden && panels.every(panel => panel.scrollLeft === 892));
+  panels[0].scrollLeft = 612;
+  panels[0].scroll();
+  assert.equal(panels[1].scrollLeft, 612);
+  select.value = '9';
+  select.change();
+  assert.ok(panels.every(panel => panel.scrollLeft === 502));
+});

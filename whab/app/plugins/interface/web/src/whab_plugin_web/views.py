@@ -28,7 +28,7 @@ from whab.plugins import (
 from .icons import category_icon, icon
 from .insight_selection import insight_selection
 from .monthly_chart import daily_spending_plot, overview_plot, series_color, stacked_monthly_plot
-from .spending_chart import spending_plot
+from .spending_chart import category_colors, spending_plot
 from .transaction_calendar import calendar_detail, calendar_grid
 
 WEB_ASSET_VERSION = package_version("whab_plugin_web")
@@ -361,6 +361,7 @@ def build_context(data, status, items, *, workspace, page, month, selected=None)
         "month_label": month_label,
         "series_color": series_color,
         "spending_plot": spending_plot,
+        "category_colors": category_colors,
         "overview_plot": overview_plot,
         "daily_spending_plot": daily_spending_plot,
         "stacked_monthly_plot": stacked_monthly_plot,

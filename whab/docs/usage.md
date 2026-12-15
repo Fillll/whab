@@ -331,12 +331,15 @@ update it and **Reset** to restore the defaults. Credits reduce spending.
 Negative balances appear separately in the list and reduce the net total.
 The chart shares use only positive balances.
 
-In **Spending overview**, choose accounts and expense categories, then
-**Apply**. Expand either account section or a category group to pick
-individual entries. The default includes all on-budget accounts. **Select all**
-under accounts adds off-budget activity for this report only. Compare net
-amounts with shares of positive spending over the same six months. Use the
-legend or **Monthly breakdown** for details. See the [Web guide](../app/plugins/interface/web/README.md)
+The **Spending overview** tile shows **Share of spending** for the six
+months ending in the selected month. Open it to change the period, accounts
+or categories and choose **Apply**. Use **Custom dates** to span more than a
+year. WHAB counts only the selected days in the first and last months.
+**Select all** under accounts adds off-budget activity for this report only.
+The net total and purchase count cover the filtered range. Income is shown
+separately for the month in the header. Scroll either plot to move both
+timelines, or use the legend's month menu. **Monthly breakdown** gives the
+exact amounts and shares. See the [Web guide](../app/plugins/interface/web/README.md)
 for grouping and refund handling.
 
 For JSON data, start with `whab Practice insights list` and

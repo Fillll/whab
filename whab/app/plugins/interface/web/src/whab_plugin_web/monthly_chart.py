@@ -100,7 +100,7 @@ def daily_spending_plot(month, focus, references, currency):
             "ticks": [(amount, y(amount)) for amount in range(bottom, top + step, step)]}
 
 
-def overview_plot(vectors, currency, *, share=False, trend=False):
+def overview_plot(vectors, currency, *, share=False, trend=False, preview=False):
     """Stack both sides of zero separately. Never interpolate through missing shares."""
     columns = list(zip(*vectors, strict=True))
     high = max(sum(max(0, v or 0) for v in column) for column in columns)
@@ -108,9 +108,14 @@ def overview_plot(vectors, currency, *, share=False, trend=False):
     step = 2500 if share else _tick_step(high - low, currency_minor_units(currency))
     top = 10000 if share else max(step, (high + step - 1) // step * step)
     bottom = low // step * step
-    width, height = (880, 170) if trend else (540, 202)
-    left, right = (112, width - 18) if trend else (86, width - 23)
     count = len(columns)
+    if preview:
+        width, height = 306, 134
+        left, right = 42, width - 21
+    else:
+        width = max(880 if trend else 456, 150 + (count - 1) * 78)
+        height = 170 if trend else 202
+        left, right = 118, width - 39
 
     def y(amount):
         return round(18 + height * (top - amount) / (top - bottom), 2)

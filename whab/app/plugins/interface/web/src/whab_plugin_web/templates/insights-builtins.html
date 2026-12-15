@@ -11,17 +11,27 @@
 {% endif %}
 <div class="insights-summary">
   <div>
+    {% if overview_options is defined and overview_options.start is defined %}
+      <span class="summary-label">NET SPENDING · {{ overview_options.start }} – {{ overview_options.end }}</span>
+      <strong><span data-private-amount>{{ exact_money(overview_chart.totals|sum, currency) }}</span></strong>
+      <span class="comparison" data-private-content="Comparison hidden">
+        {{ month_label(overview_chart.months[-1], true) }} {{ overview_chart.months[-1][:4] }} · {{ exact_money(overview_chart.totals[-1], currency) }}
+        {% if overview_options.period == 'custom' %} · selected dates only
+        {% elif change is not none %} · {{ '%.1f'|format(change|abs) }}% {{ 'more' if change>0 else 'less' if change<0 else 'change' }} vs. previous month{% endif %}
+      </span>
+    {% else %}
     <span class="summary-label">SPENT IN {{ month_label(month,true)|upper }}</span><strong><span data-private-amount>{{ money(overview_chart.totals[-1] if overview_chart else data.summary.spent) }}</span></strong><span class="comparison">
       {% if change is not none %}{{ icon('insights', 14) }}{{ '%.1f'|format(change|abs) }}% {{ 'more' if change>0 else 'less' }} than last month
       {% else %}No prior month to compare yet
       {% endif %}
     </span>
+    {% endif %}
   </div>
   <div class="insight-income">
-    <span class="summary-label">INCOME{% if overview_chart %} · ON-BUDGET, UNFILTERED{% endif %}</span><strong><span data-private-amount>{{ money(data.summary.income) }}</span></strong><span class="summary-foot">Explicit Income <span data-private-amount>{{ money(data.summary.classifiedIncome|default(0)) }}</span> · legacy unclassified <span data-private-amount>{{ money(data.summary.unclassifiedIncome|default(data.summary.income)) }}</span></span><span class="summary-foot">Opening funding {% if valid_money(data.summary.openingFunding) %}<span data-private-amount>{{ money(data.summary.openingFunding) }}</span>{% else %}<span data-private-amount>—</span>{% endif %} · separate from income</span>
+    <span class="summary-label">INCOME{% if overview_chart %} · {{ month_label(month,true)|upper }} {{ month[:4] }} · ON-BUDGET, UNFILTERED{% endif %}</span><strong><span data-private-amount>{{ money(data.summary.income) }}</span></strong><span class="summary-foot">Explicit Income <span data-private-amount>{{ money(data.summary.classifiedIncome|default(0)) }}</span> · legacy unclassified <span data-private-amount>{{ money(data.summary.unclassifiedIncome|default(data.summary.income)) }}</span></span><span class="summary-foot">Opening funding {% if valid_money(data.summary.openingFunding) %}<span data-private-amount>{{ money(data.summary.openingFunding) }}</span>{% else %}<span data-private-amount>—</span>{% endif %} · separate from income</span>
   </div>
   <div class="insight-income">
-    <span class="summary-label">TRANSACTIONS</span><strong>{{ purchases }}</strong><span class="summary-foot">Posted purchases</span>
+    <span class="summary-label">TRANSACTIONS</span><strong>{{ overview_options.range_purchases|default(purchases) if overview_options is defined else purchases }}</strong><span class="summary-foot">Posted purchases in range</span>
   </div>
 </div>
 {% if overview_chart %}{% include 'overview-charts.html' %}{% endif %}
@@ -30,17 +40,18 @@
     <h2>Spending over time</h2>
     <span class="chart-legend"><span></span>Monthly spending · {{ currency }}</span>
   </div>
-  <div data-private-content="Chart hidden"><svg class="spend-chart"
-       viewBox="0 0 880 230"
+  {% set trend_width = trend.width if overview_chart else 880 %}
+  <div data-private-content="Chart hidden" class="overview-scroll" role="region" tabindex="0" aria-label="Monthly spending trend"><svg class="spend-chart"
+       style="min-width:{{ trend_width }}px" viewBox="0 0 {{ trend_width }} 230"
        role="img"
-       aria-label="Monthly spending over six months">
+       aria-label="Monthly spending over the selected period">
     <defs><linearGradient id="spend-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--chart-line)" stop-opacity=".13" /><stop offset="100%" stop-color="var(--chart-line)" stop-opacity="0" /></linearGradient></defs>
-    {% for tick in chart_ticks %}<line x1="112" x2="864" y1="{{ tick.y }}" y2="{{ tick.y }}" stroke="var(--line)" stroke-dasharray="4 5" /><text x="100" y="{{ tick.y+4 }}" text-anchor="end">{{ money(tick.amount) }}</text>
+    {% for tick in chart_ticks %}<line x1="112" x2="{{ trend_width - 25 }}" y1="{{ tick.y }}" y2="{{ tick.y }}" stroke="var(--line)" stroke-dasharray="4 5" /><text x="100" y="{{ tick.y+4 }}" text-anchor="end">{{ money(tick.amount) }}</text>
     {% endfor %}
     {% if points %}
       <path d="{{ chart_path }} L{{ points[-1].x }},{{ trend.zero if overview_chart else 192 }} L{{ points[0].x }},{{ trend.zero if overview_chart else 192 }} Z" fill="url(#spend-fill)" />
       <path d="{{ chart_path }}" fill="none" stroke="var(--chart-line)" stroke-width="2.5" stroke-linejoin="round" />
-      {% for point in points %}<circle cx="{{ point.x }}" cy="{{ point.y }}" r="4" fill="var(--page)" stroke="var(--chart-line)" stroke-width="2"><title>{{ month_label(overview_chart.months[loop.index0] if overview_chart else point.month) }}: {{ money(point.spent) }}</title></circle><text x="{{ point.x }}" y="219" text-anchor="middle">{{ month_label(overview_chart.months[loop.index0] if overview_chart else point.month,true) }}</text>
+      {% for point in points %}<circle cx="{{ point.x }}" cy="{{ point.y }}" r="4" fill="var(--page)" stroke="var(--chart-line)" stroke-width="2"><title>{{ month_label(overview_chart.months[loop.index0] if overview_chart else point.month) }}: {{ money(point.spent) }}</title></circle><text x="{{ point.x }}" y="219" text-anchor="middle">{% set period = overview_chart.months[loop.index0] if overview_chart else point.month %}{{ month_label(period,true) }} {{ period[:4] }}</text>
       {% endfor %}
     {% endif %}
   </svg></div>
