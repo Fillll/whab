@@ -20,6 +20,8 @@ function element(tag, text = '') {
 
 const data = {
   report: 'subscriptions', month: '2024-02', currency: 'USD', estimatedMonthly: 1000, actualMonth: 12000,
+  months: ['2023-09', '2023-10', '2023-11', '2023-12', '2024-01', '2024-02']
+    .map((month, i) => ({month, amount: [0, 3000, 0, 6000, 0, 12000][i]})),
   activePlans: 1, unknownPlans: 0, asOfDate: '2024-02-29',
 };
 function mount(api, extra = {}) {
@@ -47,6 +49,15 @@ test('the gallery loads only aggregate estimates and posted charges, rejecting s
   assert.equal(estimate.children[1].children[0].textContent, '$10');
   assert.equal(charged.children[1].children[0].textContent, '$120');
   assert.equal(estimate.children[1].children[0].dataset.privateAmount, '');
+  assert.equal(calls.length, 1);
+  const trend = tile.children[1];
+  assert.equal(trend.dataset.privateContent, 'Monthly chart hidden');
+  assert.equal(trend.children[0].textContent, 'Posted charges · 6 months · USD');
+  const rows = trend.children[1].children;
+  assert.deepEqual(rows.map(row => row.children[0].textContent),
+    ['Sep 2023', 'Oct 2023', 'Nov 2023', 'Dec 2023', 'Jan 2024', 'Feb 2024']);
+  assert.deepEqual(rows.map(row => row.children[1].children[0].style.width), ['0%', '25%', '0%', '50%', '0%', '100%']);
+  assert.deepEqual(rows.map(row => row.children[2].textContent), ['$0', '$30', '$0', '$60', '$0', '$120']);
   view.initSubscriptionInsight(root);
   answer({data:{...data, currency:'JPY'}});
   await tick();
@@ -58,6 +69,24 @@ test('the gallery loads only aggregate estimates and posted charges, rejecting s
   await tick();
   assert.equal(tile.textContent, 'Detached');
   assert.equal(view.metrics({...data, unknownPlans:1}, true).children[0].children[1].textContent, 'Unknown');
+});
+
+test('zero months remain readable and older plugins keep the original summary', async () => {
+  const tile = element('div');
+  const root = {querySelector:s => s === '[data-subscription-preview]' ? tile : null};
+  const empty = {...data, activePlans:0, actualMonth:0, estimatedMonthly:0,
+    months:data.months.map(({month}) => ({month, amount:0}))};
+  const view = mount(async () => ({data:empty}));
+  view.initSubscriptionInsight(root);
+  await tick();
+  const rows = tile.children[1].children[1].children;
+  assert.equal(rows.length, 6);
+  assert.ok(rows.every(row => row.children[1].children[0].style.width === '0%' && row.children[2].textContent === '$0'));
+  delete empty.months;
+  view.initSubscriptionInsight(root);
+  await tick();
+  assert.equal(tile.children.length, 1);
+  assert.equal(tile.children[0].tag, 'dl');
 });
 
 test('history links use the selected month, with pointer, keyboard and privacy support', () => {
@@ -114,6 +143,7 @@ test('household previews use the manual report and reject another budget respons
   assert.equal(calls[0][0], '/subscriptions/insight');
   assert.deepEqual(Object.keys(calls[0][1]).sort(), ['currency','filters','month','preview']);
   assert.equal(tile.children[0].children[0].children[1].children[0].textContent, '$10');
+  assert.equal(tile.children[1].children[1].children.length, 6);
   view.initSubscriptionInsight(root);
   await tick();
   assert.match(tile.textContent, /unavailable/);

@@ -2119,6 +2119,25 @@ strong {
   justify-content: space-between;
 }
 [data-subscription-preview] .insight-preview-metrics > div:not(:first-child) dd { font-size: 15px; margin: 0; }
+.subscription-preview-trend {
+  width: 100%;
+  margin-top: 14px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  border-spacing: 0;
+}
+.subscription-preview-trend caption {
+  text-align: left;
+  padding: 11px 0 6px;
+  border-top: 1px solid var(--line);
+  font-weight: 650;
+}
+.subscription-preview-trend th { text-align: left; font-weight: 450; white-space: nowrap; color: var(--muted); }
+.subscription-preview-trend :is(th, td) { padding: 3px 0; }
+.subscription-preview-trend td:first-of-type { width: 100%; padding-inline: 10px; }
+.subscription-preview-trend i { display: block; height: 8px; border-radius: 0 3px 3px 0; background: var(--chart-line); }
+.subscription-preview-trend td:last-child { text-align: right; white-space: nowrap; }
+.subscription-preview-trend tr:last-child :is(th, td) { color: var(--ink); font-weight: 700; }
 .subscription-metrics dt { color: var(--muted); font-size: 12px; }
 .subscription-metrics dd { font-size: clamp(19px, 2.2vw, 27px); margin: 6px 0 0; font-weight: 700; }
 .subscription-metrics dd, .subscription-rankings { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }

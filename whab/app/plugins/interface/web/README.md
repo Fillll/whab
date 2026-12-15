@@ -513,8 +513,12 @@ The scroll container loads the next batch near its bottom and retains every moun
 
 Open **Insights → Subscriptions** for monthly costs. If needed, open **Plugins**
 from the tile, enable Subscriptions 1.5+ and restart WHAB. No AI setup is required.
-The tile loads full-month cost, charges so far and plan count independently of
-other reports. Use **Manage subscriptions** to label recurring payments.
+The tile loads full-month cost, posted charges and plan count independently of
+other reports. Web 1.93+ with Subscriptions 1.9+ shows six calendar months of
+posted charges through the selected month in the same request. Each row lists
+the month, year and amount, including zero. Hide amounts conceals the chart.
+Older plugins show the summary alone. Use **Manage subscriptions** to label
+recurring payments.
 
 On the [household site](../../../../docs/household-https.md#insights), the same
 tile, Overview and Manage subscriptions appear when Subscriptions 1.8+ is

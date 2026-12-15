@@ -46,6 +46,7 @@ def test_subscriptions_need_no_budget_export(app, store, monkeypatch):
             assert preview.status_code == 200
             assert preview.json()["revision"] == service.revision
             assert preview.json()["data"]["estimatedMonthly"] == 0
+            assert [row["amount"] for row in preview.json()["data"]["months"]] == [0] * 6
         row = client.post(path, json={**body, "action": "status"}).json()["transactions"][0]
         saved = client.post(path, json={**body, "action": "override", "transactionId": identifier,
             "fingerprint": row["fingerprint"], "decision": {"isSubscription": True, "cadence": "monthly", "score": 1}})
@@ -54,6 +55,7 @@ def test_subscriptions_need_no_budget_export(app, store, monkeypatch):
         detail = client.post(path, json={**body, "filters": {"payee": ["Fictional plan"]}}).json()
         assert preview["revision"] == detail["revision"] == service.revision
         assert preview["data"]["estimatedMonthly"] == detail["data"]["actualMonth"] == 1200
+        assert preview["data"]["months"] == detail["data"]["months"][-6:]
         assert detail["data"]["byPayee"][0]["name"] == "Fictional plan"
 
 

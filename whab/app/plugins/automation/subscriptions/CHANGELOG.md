@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.0 — 2026-12-15
+
+PR: [#264](https://github.com/Fillll/whab/pull/264)
+
+- Include the latest six monthly posted totals in the aggregate preview using historical labels and the selected month and currency.
+
 ## 1.8.0 — 2026-12-14
 
 PR: [#258](https://github.com/Fillll/whab/pull/258)

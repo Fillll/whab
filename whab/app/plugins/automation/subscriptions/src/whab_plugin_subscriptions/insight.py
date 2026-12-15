@@ -13,6 +13,7 @@ def project(report, month, currency, filters, *, preview=False):
               "month": month, "asOfDate": report["asOfDate"]}
     if preview:
         return {**result, **{key: report[key] for key in ("estimatedMonthly", "actualMonth")},
+                "months": [{"month": row["month"], "amount": row["amount"]} for row in report["months"][-6:]],
                 "activePlans": sum(plan["active"] for plan in report["subscriptions"]),
                 "unknownPlans": sum(plan["active"] and plan["cadence"] == "unknown" for plan in report["subscriptions"])}
 

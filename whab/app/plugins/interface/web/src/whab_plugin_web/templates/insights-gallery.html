@@ -101,7 +101,7 @@
   {% set subscriptions = plugins|selectattr('id', 'equalto', 'subscriptions')|first %}
   {% if subscriptions and subscriptions.capabilities|selectattr('name', 'equalto', 'subscriptions.insight')|list %}
     {% call tile('subscriptions', 'Subscriptions', month_label(month)) %}
-      <div data-subscription-preview data-private-currency="{{ currency }}" aria-live="polite">Loading estimate…</div>
+      <div data-subscription-preview data-private-currency="{{ currency }}" aria-live="polite">Loading subscription costs…</div>
     {% endcall %}
   {% elif plugin_management and plugin_management.plugins|selectattr('id', 'equalto', 'subscriptions')|selectattr('installed')|list %}
     <button type="button" class="insight-tile subscription-setup" data-dialog="plugins-dialog">
