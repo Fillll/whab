@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.110.0 — 2026-12-14
+
+PR: [#262](https://github.com/Fillll/whab/pull/262)
+
+- Compare net spending and purchases over inclusive calendar ranges and reuse the monthly history for the Spending overview preview.
+
 ## 2.109.0 — 2026-12-14
 
 PR: [#261](https://github.com/Fillll/whab/pull/261)

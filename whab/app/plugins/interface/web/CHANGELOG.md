@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.91.0 — 2026-12-14
+
+PR: [#262](https://github.com/Fillll/whab/pull/262)
+
+- Preview Share of spending, show month and year on the timelines and keep scales visible while browsing multi-year reports.
+
 ## 1.90.0 — 2026-12-14
 
 PR: [#261](https://github.com/Fillll/whab/pull/261)
