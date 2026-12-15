@@ -1,5 +1,11 @@
 # SQLite budget storage plugin changelog
 
+## 1.35.2 — 2026-12-14
+
+PR: [#253](https://github.com/Fillll/whab/pull/253)
+
+- Check legacy ledger filenames without creating SQLite sidecars during offline export, restore or verification. Detect changes during inspection and keep committed WAL data visible to live readers.
+
 ## 1.35.1 — 2026-12-13
 
 PR: [#250](https://github.com/Fillll/whab/pull/250)
