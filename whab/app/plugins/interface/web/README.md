@@ -597,7 +597,23 @@ to highlight it on both charts. Expand **Monthly breakdown** for all values.
 Income remains the unfiltered on-budget total for the month in the header.
 These controls never change budget scope.
 
-The gallery labels the period on each tile. Open a report to change it.
+**Top payees** has independent period, account and category controls directly
+in the gallery. Its default is the current calendar month with all on-budget
+and off-budget accounts and all expense categories. Use the month and year
+fields for a prior period, or the date pickers for an inclusive custom range.
+**Apply** updates the tile in place. Choose **Open report** to continue with
+the applied filters. **All insights** brings them back to the gallery.
+**Reset** restores this month and all accounts and categories.
+
+The pie ranks exact payee labels by positive net spending after filters
+and categorized refunds. Ties use alphabetical order and then the original
+label. The five highest amounts have separate slices. Gray **Other** shows
+the count and sum of all remaining positive payees. A payee named Other has
+its own identity. Credits at payees with a negative balance reduce net
+spending and stay outside the positive percentages. No positive spending
+gives an empty state. These choices affect only this report.
+
+The gallery labels the period on each tile. Open other reports to change it.
 Use the month and year menus or adjacent arrows in Spending overview, By
 category, Top payees, Transaction calendar and single-month plugin reports.
 Changing the calendar month clears the previous day selection. Monthly

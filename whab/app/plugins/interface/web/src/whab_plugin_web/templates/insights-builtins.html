@@ -82,6 +82,8 @@
       </div>
     {% endif %}
 </section>
+{% elif selection.report == 'payees' and payee_options is defined %}
+  {% include 'payee-report.html' %}
 {% elif selection.report == 'payees' %}
 <section class="insight-report-rows">
     <div class="section-title">

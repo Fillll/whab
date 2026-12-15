@@ -23,6 +23,7 @@ from whab.web.household_logos import HouseholdLogos
 from whab.web.household_subscriptions import manual_subscriptions
 from whab.web.insight_options import insight_selections, visual_insight_snapshot
 from whab.web.navigation import PAGES, budget_key, page_url
+from whab.web.payee_spending import payee_spending
 from whab.web.plugin_snapshot import build_snapshot, prior_calendar_previews
 from whab.web.schemas import valid_month
 from whab.web.spending_overview import overview_preview, spending_overview
@@ -316,6 +317,10 @@ def create_router(
             canonical_filters["sort"] = request.query_params.getlist("sort")
         if page == "insights":
             canonical_filters.update(insight_selections(request.query_params))
+            if not report and request.query_params.get("return_report") == "payees":
+                for name in FILTERS:
+                    if name in request.query_params:
+                        canonical_filters[name] = request.query_params.getlist(name)
         canonical_filters.pop("account", None)
         canonical_filters.pop("accounts", None)
         if selected_ids and len(selected_ids) > 1:
@@ -560,9 +565,23 @@ def populate_insights(context, request, workspace, data, plugins, service):
         return
     insight_plugins = tuple(p for p in context["plugins"] if p.has_insights
                             and (not selected_report or selected_report == "plugin:" + p.id))
-    if not insight_plugins and selected_report:
+    if not insight_plugins and selected_report and selected_report != "payees":
         return
     snapshot = build_snapshot(workspace, data)
+    if not selected_report or selected_report == "payees":
+        view, reader = data, service
+        if not selected_report and query.get("return_report") == "payees" and service.tags:
+            selection = service.tags.index(workspace).select(query)
+            if selection:
+                view, reader = filtered_insights(service, data, selection)
+        options, totals = payee_spending(snapshot, view, query, reader, gallery=not selected_report)
+        filters = {name: query.getlist(name) for name in query
+                   if name.startswith("payee_") and name not in ("payee_month", "payee_year")}
+        filters.setdefault("payee_period", [options["period"]])
+        context.update(payee_options=options, payee_totals=totals, payee_filters=filters)
+        if selected_report:
+            context["overview_filters"] = filters
+            return
     versions = {capability.version for plugin in insight_plugins for capability in plugin.capabilities
                 if capability.name == "reporting.insights"}
     if versions & {2, 3}:

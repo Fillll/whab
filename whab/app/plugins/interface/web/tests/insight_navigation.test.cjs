@@ -12,10 +12,11 @@ const summary = {...context, month: '2026-10', digits: 2, spent: '123450', incom
 
 function setup(planner, scope = context) {
   const link = {dataset: {previewReport: 'plugin:transaction-calendar'}};
+  const payees = {dataset: {previewReport: 'payees'}};
   const spent = {}, income = {}, period = {}, line = {setAttribute(k, v) {this[k] = v;}};
   const trend = {hidden: true, querySelector: () => line};
   const fields = {spent, income, period, trend};
-  const view = {isConnected: false, remove() {this.isConnected = false;}, querySelectorAll: () => [link],
+  const view = {isConnected: false, remove() {this.isConnected = false;}, querySelectorAll: () => [link, payees],
     querySelector: key => fields[key.slice(14, -1)]};
   const template = {content: {firstElementChild: {cloneNode: () => view}}};
   const current = {classList: {add() {}, remove() {}}, after() {view.isConnected = true;},
@@ -28,13 +29,14 @@ function setup(planner, scope = context) {
   const body = new ReadableStream({start(controller) {stream = controller;}});
   const response = new Response(body, {headers: {'X-WHAB-Insights-Stream': '1'}});
   const send = text => stream.enqueue(new TextEncoder().encode(text));
-  return {view, spent, period, income, trend, line, link, preview, stream, response, send};
+  return {view, spent, period, income, trend, line, link, payees, preview, stream, response, send};
 }
 
 test('report targets, planner totals, scoped refresh and UTF-8 fragment are available in order', async () => {
   const state = setup({...context, month: '2026-10', insightPeriod: 'Oct', insightSpent: '$9', insightIncome: '$12'});
   const {preview, response, link, spent, period, trend, line, income, stream} = state;
   assert.equal(new URL(link.href).searchParams.get('insight_report'), 'plugin:transaction-calendar');
+  assert.equal(new URL(state.payees.href).searchParams.get('payee_period'), 'current');
   assert.equal(spent.textContent, '$9');
   const pending = preview.read(response);
   state.send(JSON.stringify({...summary, spent:'4500', trend: undefined}) + '\n');

@@ -29,7 +29,7 @@ def insight_selections(query):
         selections[parameter] = list(dict.fromkeys(value for value in query.getlist(parameter) if value))
         selections[parameter + "_none"] = query.getlist(parameter + "_none")
     # Keep repeated choices intact in the canonical URL and browser history.
-    for name in ("pace_account", "pace_category", "overview_account", "overview_category"):
+    for name in ("pace_account", "pace_category", "overview_account", "overview_category", "payee_account", "payee_category"):
         for suffix in ("", "_except", "_none", "_set"):
             key = name + suffix
             if key in query:

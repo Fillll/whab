@@ -503,3 +503,34 @@ test('overview timelines scroll together and the month picker reveals the matchi
   select.change();
   assert.ok(panels.every(panel => panel.scrollLeft === 502));
 });
+
+test('Top payees has independent reference controls and stays in the gallery on apply', async () => {
+  const {initMonthlyInsights} = harness();
+  const period = {value:'current', addEventListener(_, fn) {this.change = fn;}};
+  const month = {querySelector() {return this;}}, year = {querySelector() {return this;}};
+  const dates = {querySelectorAll: () => []};
+  const children = {'[data-payee-month]': month, '[data-payee-year]': year, '[data-spending-dates]': dates};
+  const form = {
+    action: 'https://localhost:5173/budgets/fictional/insights/2026-07/usd',
+    hasAttribute: key => key === 'data-payee-form',
+    elements: {namedItem: name => name === 'payee_period' ? period : null},
+    querySelector: key => children[key], querySelectorAll: () => [],
+    addEventListener(event, fn) {this[event] = fn;},
+    fields: [['return_report', 'payees'], ['payee_period','selected'], ['payee_year','2024']],
+  };
+  const requests = [];
+  initMonthlyInsights({
+    root: {querySelector: name => name === '[data-payee-form]' ? form : null},
+    navigate: async (url, focus) => { requests.push([url, focus]); return true; },
+  });
+  assert.ok(month.disabled && year.disabled && dates.hidden);
+  period.value = 'month';
+  period.change();
+  assert.ok(!month.disabled && !year.disabled);
+  period.value = 'selected';
+  period.change();
+  assert.ok(month.disabled && !year.disabled);
+  await form.submit({preventDefault() {}});
+  assert.equal(requests[0][1], '[data-overview-apply]');
+  assert.equal(requests[0][0].search, '?return_report=payees&payee_period=selected&payee_year=2024');
+});

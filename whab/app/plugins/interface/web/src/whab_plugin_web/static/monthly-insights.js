@@ -214,7 +214,7 @@ export function initMonthlyFilter(picker) {
     const count = selectedCount();
     if (explicitEmpty && noneSelected(count)) label.textContent = 'None selected';
     else if (!count || (explicitEmpty && !keepGroupScope && count === checkboxes.length)) label.textContent = picker.dataset.allLabel;
-    else if (name === 'overview_account') {
+    else if (name === 'overview_account' || name === 'payee_account') {
       const scope = Array.from(picker.querySelectorAll('[data-pace-category-group]')).find(group => {
         const inputs = group.querySelectorAll('[data-monthly-filter-option] input');
         return inputs.length === count && [...inputs].every(input => input.checked);
@@ -325,10 +325,18 @@ export function initMonthlyFilter(picker) {
 }
 
 function initSpendingPeriod(form) {
-  const period = form.elements?.namedItem('overview_period');
+  const period = form.elements?.namedItem('overview_period') || form.elements?.namedItem('payee_period');
   if (!period) return;
   const dates = form.querySelector('[data-spending-dates]');
+  const month = form.querySelector('[data-payee-month]');
+  const year = form.querySelector('[data-payee-year]');
   function sync() {
+    if (month && year) {
+      month.hidden = !['month', 'last3', 'last6'].includes(period.value);
+      year.hidden = month.hidden && period.value !== 'selected';
+      month.querySelector('select').disabled = month.hidden;
+      year.querySelector('select').disabled = year.hidden;
+    }
     dates.hidden = period.value !== 'custom';
     for (const input of dates.querySelectorAll('input')) {
       input.disabled = dates.hidden;
@@ -348,9 +356,11 @@ export function initMonthlyInsights({root, navigate}) {
   dismissFilter?.();
   const report = root.querySelector('[data-monthly-chart]');
   const form = report ? report.querySelector('[data-monthly-insight-filters]')
-    : root.querySelector('[data-pace-controls][data-monthly-filter-max-fields]') || root.querySelector('[data-overview-form]');
+    : root.querySelector('[data-pace-controls][data-monthly-filter-max-fields]') || root.querySelector('[data-overview-form]')
+      || root.querySelector('[data-payee-form]');
   if (form) {
-    if (form.hasAttribute?.('data-overview-form')) {
+    const spendingForm = form.hasAttribute?.('data-overview-form') || form.hasAttribute?.('data-payee-form');
+    if (spendingForm) {
       initOverview(root);
       initSpendingPeriod(form);
     }
@@ -370,7 +380,7 @@ export function initMonthlyInsights({root, navigate}) {
       url.search = filters;
       const selectedRadio = form.elements?.namedItem('overview_period') && form.querySelector('input[type="radio"]:focus');
       const focus = selectedRadio ? `input[name="${selectedRadio.name}"]:checked`
-        : report ? undefined : form.hasAttribute?.('data-overview-form') ? '[data-overview-apply]'
+        : report ? undefined : spendingForm ? '[data-overview-apply]'
         : event.submitter?.matches('[data-pace-apply-filters]')
         ? '[data-pace-apply-filters]' : '[data-pace-apply]';
       if (!(await navigate(url, focus))) location.assign(url);
