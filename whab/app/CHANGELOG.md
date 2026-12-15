@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.105.0 — 2026-12-14
+
+PR: [#257](https://github.com/Fillll/whab/pull/257)
+
+- Set an optional household `display_name` for a matching page label and readable address. Existing UUID and `home` bookmarks keep their selections, and the saved ledger name and ID stay unchanged.
+
 ## 2.104.3 — 2026-12-14
 
 PR: [#256](https://github.com/Fillll/whab/pull/256)
