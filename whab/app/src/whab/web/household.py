@@ -49,24 +49,25 @@ def permitted(scope, authority):
 
 
 class _Routing:
-    """Only the selected ledger's account slugs are visible to page templates."""
+    """Only the configured household keys and this ledger's account slugs are visible."""
 
-    def __init__(self, host):
+    def __init__(self, host, keys):
+        self.keys = keys
         self.account_slugs = host.account_slugs
         self.resolve_account_slug = host.resolve_account_slug
 
     def budget_route_keys(self, identifier):
-        return [budget_key(identifier)]
+        return list(self.keys)
 
 
-def _surface(state, authority):
+def _surface(state, policy):
     # Reuse the budget's existing services. This isolated router has no startup,
     # worker, provider, general plugin API, budget switcher or administrative API.
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
-    install_middleware(app, None, household_authority=authority)
+    install_middleware(app, None, household_authority=policy.authority)
     install_error_handlers(app)
     for router in (
-        *state.household_routes(),
+        *state.household_routes(display_name=policy.display_name),
         ledger_router(state.ledger_service, household=True),
         receipts_router(state.receipt_service),
     ):
@@ -104,7 +105,8 @@ class HouseholdAccess:
         self.state = owner.state
         self.policy = policy
         self.identifier = policy.budget_id
-        self.key = budget_key(self.identifier)
+        permanent_key = budget_key(self.identifier)
+        self.key = policy.alias or permanent_key
         if (
             self.state.host.default_id != self.identifier
             or self.state.ledger_service.budget_id != self.identifier
@@ -112,8 +114,10 @@ class HouseholdAccess:
             or self.state.storage_plugin not in ("sqlite", "json")
         ):
             raise ValueError("Select the configured startup budget and the local Web interface.")
-        self.routing = _Routing(self.state.host)
-        self.app = _surface(self.state, policy.authority)
+        # Neither incoming names nor bookmarks participate in local budget discovery.
+        keys = (permanent_key, self.key) if policy.alias else (permanent_key,)
+        self.routing = _Routing(self.state.host, keys)
+        self.app = _surface(self.state, policy)
 
     def route(self, scope, generation):
         path = scope["path"]
@@ -125,10 +129,11 @@ class HouseholdAccess:
             or any(ord(c) < 32 for c in path)
         ):
             return None
-        prefix = f"/budgets/{self.key}/"
-        if not path.startswith(prefix):
+        if not path.startswith("/budgets/"):
             return None
-        tail = path[len(prefix) :]
+        key, _, tail = path.removeprefix("/budgets/").partition("/")
+        if key not in self.routing.keys:
+            return None
         query = scope.get("query_string", b"")
         if tail.startswith("api/"):
             if tail.startswith("api/budgets/"):
@@ -156,7 +161,10 @@ class HouseholdAccess:
             path = "/" + tail
         elif tail.startswith(f"ui/{generation}/static/"):
             path = "/" + tail
-        elif not _PAGE.fullmatch(tail):
+        elif _PAGE.fullmatch(tail):
+            # Search forms and pagination also derive links from the request path.
+            path = f"/budgets/{self.key}/{tail}"
+        else:
             return None
         return {
             **scope,

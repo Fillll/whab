@@ -1,9 +1,13 @@
 """Isolated Sandbox only. No real network or provider calls."""
 
 import json
+import re
 import ssl
+from contextlib import closing
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from html import unescape
+from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 import pytest
@@ -13,7 +17,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi.testclient import TestClient
 
 from tests.budgets.helpers import decode_budget
-from tests.web.test_budget_urls import BASE, settings
+from tests.web.test_budget_urls import BASE, page_context, settings
 from whab.app import create_app
 from whab.budgets.session import BudgetSession
 from whab.household import Household
@@ -317,9 +321,29 @@ def certificate_fixture(tmp_path):
 def test_tls_and_single_host_config(tmp_path):
     policy = certificate_fixture(tmp_path)
     path = tmp_path / "private.json"
-    path.write_text(json.dumps(vars(policy)))
+    original = {key: value for key, value in vars(policy).items() if key != "display_name"}
+    path.write_text(json.dumps(original))
     path.chmod(0o600)
     assert Household.load(path) == policy
+    assert policy.alias is None
+    for name, key in (("Garden", "garden"), ("Garden Club-2", "garden-club-2")):
+        path.write_text(json.dumps({**original, "display_name": name}))
+        loaded = Household.load(path)
+        assert loaded == replace(policy, display_name=name) and loaded.alias == key
+    for bad_name in (
+        None, True, 1, [], {}, "", " ", " Garden", "Garden ", "G  D", "G--D", "G - D",
+        "Demo", "HOME", "Default", "PERSONAL", "API", "Admin", "Local", "Remote", "Settings",
+        "Budget", "Budget Name", "My Budget", "Demo Budget", "Plugins", "Accounts", "Transactions",
+        "Insights", "Subscriptions", "UI",
+        "a" * 65, "garden/other", "../demo", "garden%2Fdemo", "garden\\admin", "garden#tabs",
+        "Garden?new", "garden\n", "<Garden>", policy.budget_id, str(uuid4()).upper(), uuid4().hex,
+    ):
+        path.write_text(json.dumps({**original, "display_name": bad_name}))
+        with pytest.raises(ValueError):
+            Household.load(path)
+    path.write_text(json.dumps(original).replace("{", '{"display_name":"Garden","display_name":"Other",', 1))
+    with pytest.raises(ValueError):
+        Household.load(path)
     assert policy.check_name(None, POLICY.hostname, None) is None
     assert policy.check_name(None, None, None) == ssl.ALERT_DESCRIPTION_UNRECOGNIZED_NAME
     assert (
@@ -339,10 +363,10 @@ def test_tls_and_single_host_config(tmp_path):
         ("address", "203.0.113.5"),
         ("extra", []),
     ):
-        path.write_text(json.dumps({**vars(policy), field: bad}))
+        path.write_text(json.dumps({**original, field: bad}))
         with pytest.raises(ValueError):
             Household.load(path)
-    path.write_text(json.dumps(vars(policy)).replace("{", '{"port":1443,', 1))
+    path.write_text(json.dumps(original).replace("{", '{"port":1443,', 1))
     with pytest.raises(ValueError):
         Household.load(path)
 
@@ -416,3 +440,131 @@ def test_loopback_tls_lifecycle(tmp_path):
             assert server.secondary.should_exit
 
     asyncio.run(run())
+
+
+def test_named_household_preserves_builtin_home_bookmarks(tmp_path):
+    app = create_app(settings=settings(tmp_path))
+    policy = replace(POLICY, display_name="Garden Club")
+    with TestClient(app, base_url=BASE) as local, closing(
+        TestClient(HouseholdAccess(app, policy), base_url=ORIGIN)
+    ) as client:
+        for key in ("home", "garden-club"):
+            page = client.get(f"/budgets/{key}/accounts")
+            context = page_context(page)
+            assert context["canonicalUrl"] == "/budgets/garden-club/accounts"
+            assert context["budgetId"] == "default" and context["apiPrefix"] == "/budgets/home/api"
+            assert context["budgetAliases"] == ["home", "garden-club"]
+            assert re.search(r'<div class="breadcrumb">\s*Garden Club\s*<', page.text)
+        for key in ("default", "demo", "my-budget"):
+            assert client.get(f"/budgets/{key}/accounts").status_code == 403
+        assert page_context(local.get("/budgets/home/accounts"))["budgetKey"] == "my-budget"
+
+
+def fragment_context(response, marker):
+    assert response.status_code == 200 and response.headers[marker] == "1"
+    return json.loads(unescape(re.search(r'data-page-context="([^"]+)"', response.text)[1]))
+
+
+def test_household_name_keeps_bookmarks_fragments_and_ledger_scope(fixture, monkeypatch):
+    app, local, original, saved, other = fixture
+    identifier = app.state.budget_session.id
+    policy = replace(POLICY, budget_id=identifier, display_name="Garden")
+    alias = "/budgets/garden"
+    assert original.get(alias + "/accounts").status_code == 403
+    assert local.get(alias + "/accounts").status_code == 404
+
+    def blocked(*args, **kwargs):
+        pytest.fail("Household names must never consult the budget catalog")
+
+    with monkeypatch.context() as guard:
+        for name in ("_budget_aliases", "route_key", "budget_route_keys", "resolve_key", "activate", "list"):
+            guard.setattr(app.state.host, name, blocked)
+        with closing(TestClient(HouseholdAccess(app, policy), base_url=ORIGIN)) as client:
+            client.cookies.set("whab-budget", other)
+            landing = client.get("/", follow_redirects=False)
+            assert landing.status_code == 303
+            assert landing.headers["location"] == alias + "/budget/current-month/usd"
+            response = client.post(alias + "/api/accounts", headers={"origin": ORIGIN}, json={
+                "workspace": "personal", "name": "Garden wallet", "type": "depository",
+                "balance": 500, "currency": "EUR",
+            })
+            assert response.status_code == 200
+            account = response.json()["accountId"]
+            for suffix in (
+                "/accounts", "/budget/current-month/usd", "/insights/2026-10/eur", "/transactions/2026-10",
+            ):
+                page = client.get(saved + suffix)
+                context = page_context(page)
+                assert context["budgetKey"] == context["personalBudgetKey"] == "garden"
+                assert context["budgetUrl"] == alias and context["canonicalUrl"] == alias + suffix
+                assert context["budgetAliases"] == [identifier, "garden"]
+                assert context["budgetId"] == identifier and context["apiPrefix"] == saved + "/api"
+                assert re.search(r'<div class="breadcrumb">\s*Garden\s*<', page.text)
+                assert f'href="{alias}/accounts"' in page.text
+                for private in ("Practice household", "Other practice wallet", other, "Plugin Marketplace",
+                                'id="budgets-dialog"', "Connect bank", "/budgets/demo/"):
+                    assert private not in page.text
+                fragment = client.get(alias + suffix, headers={"X-WHAB-Page-Fragment": "1"})
+                fresh = fragment_context(fragment, "X-WHAB-Page-Fragment")
+                assert fresh["pageFragments"] is context["pageFragments"] is True
+                for key in (
+                    "canonicalUrl", "apiPrefix", "budgetId", "budgetAliases", "budgetUrl", "uiGeneration",
+                ):
+                    assert fresh[key] == context[key]
+            asset = f'/ui/{context["uiGeneration"]}/static/app.js'
+            assert saved + asset in page.text
+            assert client.get(f"/budgets/{other}" + asset).status_code == 403
+            for address in (alias, saved):
+                assert client.get(address + asset).status_code == 200
+                assert "Garden wallet" in client.get(address + "/api/workspace").text
+                assert client.get(address + "/api/budget/export").status_code == 200
+            filters = (
+                "period=custom&start_date=2026-09-01&end_date=2026-10-31"
+                "&review=needs-review&q=Mixed+CASE&sort=merchant:asc&sort=date:desc"
+            )
+            legacy = f"{saved}/transactions/2026-10/eur?account={account}&{filters}"
+            page = client.get(legacy)
+            context = page_context(page)
+            canonical = context["canonicalUrl"]
+            assert urlsplit(canonical).path == alias + "/garden-wallet/transactions/2026-10/eur"
+            assert parse_qs(urlsplit(canonical).query) == parse_qs(filters)
+            assert context["selectedAccountId"] == account and context["currency"] == "EUR"
+            assert f'action="{alias}/transactions/2026-10/eur"' in page.text
+            assert f'href="{saved}/transactions/' not in page.text
+            for address in (canonical, canonical.replace(alias, saved)):
+                fragment = client.get(address, headers={"X-WHAB-Transactions-Fragment": "1"})
+                fresh = fragment_context(fragment, "X-WHAB-Transactions-Fragment")
+                assert fresh["canonicalUrl"] == canonical and fresh["selectedAccountId"] == account
+                assert fresh["apiPrefix"] == saved + "/api"
+    assert app.state.budget_session.name == "Practice household"
+    assert app.state.budget_session.id == identifier
+    assert "Garden wallet" in local.get(saved + "/api/workspace").text
+    assert "Garden wallet" not in local.get(f"/budgets/{other}/api/workspace").text
+    assert page_context(local.get(saved + "/accounts"))["budgetKey"] == "practice-household"
+    assert local.get(alias + "/accounts").status_code == 404
+
+
+def test_household_alias_does_not_expand_access(fixture):
+    app, _, _, saved, other = fixture
+    policy = replace(POLICY, budget_id=app.state.budget_session.id, display_name="Garden Club")
+    alias = "/budgets/garden-club"
+    with closing(TestClient(HouseholdAccess(app, policy), base_url=ORIGIN)) as client:
+        assert client.get("/").url.path == alias + "/budget/current-month/usd"
+        for key in ("demo", "home", "default", other, "practice-household", "separate-practice",
+                    "Garden-Club", "garden-club-2", "garden-club%2Fdemo", "garden-club%252fother"):
+            for suffix in ("/accounts", "/api/workspace"):
+                assert client.get(f"/budgets/{key}" + suffix).status_code == 403
+        for suffix in ("/api/budgets", f"/api/budgets/{other}/export", "/api/workspace?workspace=demo",
+                       f"/api/workspace?budgetId={other}", "/api/status", "/api/plugins/management",
+                       "/api/local/v1/status", "/api/banks/plaid/connections", "/ui/old/static/app.js"):
+            assert client.get(alias + suffix).status_code in (403, 404)
+        assert client.get(alias + "/accounts?workspace=demo").status_code == 400
+        assert client.get(alias + "/accounts", headers={"x-forwarded-host": "localhost"}).status_code == 403
+        assert client.get("http://house.example.test:9443" + alias + "/accounts").status_code == 403
+        for origin in ({}, {"origin": "https://elsewhere.example"}):
+            assert client.post(alias + "/api/accounts", headers=origin, json={}).status_code == 403
+        assert client.post(alias + "/api/accounts", headers={"origin": ORIGIN},
+                           json={"workspace": "demo"}).status_code == 400
+        assert client.post(alias + "/api/budget/new", headers={"origin": ORIGIN},
+                           json={"name": "Other"}).status_code in (403, 404, 405)
+        assert page_context(client.get(saved + "/accounts"))["budgetUrl"] == alias

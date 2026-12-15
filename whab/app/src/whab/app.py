@@ -724,12 +724,12 @@ def create_app(store=None, settings=None, plugins=None, bank_services=None, *, b
         )
         # The private listener reuses this ledger's visual and preference services.
         # It never mounts the local application's dispatch, switcher or plugin APIs.
-        def household_routes():
+        def household_routes(*, display_name=None):
             return (
                 visual_resources_router(worker_home, runtime), view_preferences.router(),
                 pages_router(
                     store, {}, {}, registry, templates, settings.plaid_env, visual_ui,
-                    budget_name=budget_session.name if budget_session else "My budget",
+                    budget_name=display_name or (budget_session.name if budget_session else "My budget"),
                     service=service, preferences=view_preferences, household=True,
                 ),
             )

@@ -93,6 +93,12 @@ The clean root address `/` opens the initial demo view or the selected saved bud
 
 Each open tab resolves its address to one permanent budget ID; API calls, plugin assets and downloads retain that ID scope. Switching a budget in another tab does not retarget its financial operations. Existing unscoped local API integrations remain available with their documented session and workspace behavior.
 
+On the [household HTTPS listener](household-https.md#optional-household-name),
+the optional `display_name` sets the label and readable address for the one
+configured budget. For example, **Garden** opens Accounts at
+`/budgets/garden/accounts`. Existing UUID or `home` bookmarks keep working.
+Local budget names and the saved ledger are unchanged.
+
 ## Portable budgets
 
 A `.whab` file is a portable container with a required plugin manifest and plugin-owned data. A local SQLite budget includes its database. Remote storage contributes its connection information alongside the manifest and saved plugin state, leaving financial records on the server; opening or saving that connection does not automatically download a financial snapshot. Plugin code is installed in WHAB, outside the container.
