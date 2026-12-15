@@ -556,15 +556,17 @@ class BudgetHost:
             return response
 
         @router.get("/api/budgets")
-        def list_budgets(request: Request):
-            result = self.list(current_id)
+        async def list_budgets(request: Request):
             if "whab.budget_key" in request.scope:
+                result = await self.local_catalog()
                 identifier = request.scope["whab.budget_id"]
+                aliases = await run_in_threadpool(self._budget_aliases)
                 for entry in result["budgets"]:
-                    entry["url"] = page_url(self.route_key(entry["id"]))
+                    entry["url"] = page_url(aliases.get(entry["id"], budget_key(entry["id"])))
                     entry["active"] = entry["id"] == identifier
                 result["budgets"].append({"id": "demo", "name": "Demo budget", "active": identifier == "demo", "url": page_url("demo")})
-            return result
+                return result
+            return self.list(current_id)
 
         @router.get("/api/budget")
         def current(request: Request):
@@ -589,7 +591,10 @@ class BudgetHost:
         async def select(budget_id: str, request: Request):
             if budget_id == "demo":
                 return JSONResponse({"id": "demo", "opened": True, "url": page_url("demo")})
-            await self.activate(budget_id, password=request_password(request))
+            if budget_id == "default" and "whab.budget_key" in request.scope:
+                await self.activate_original()
+            else:
+                await self.activate(budget_id, password=request_password(request))
             return activate(budget_id)
 
         @router.get("/api/budget/export")
@@ -753,7 +758,9 @@ class BudgetDispatch:
             return
         from whab.web.routes.local import authenticated
 
-        if key == "default" and key not in self.host.applications and tail.startswith("/api/") and authenticated(scope):
+        original_query = key == "default" and tail.startswith("/api/") and authenticated(scope)
+        original_download = key == "home" and scope["method"] == "GET" and tail == "/api/budgets/default/export"
+        if (original_query or original_download) and "default" not in self.host.applications:
             try:
                 await self.host.activate_original()
             except HTTPException:

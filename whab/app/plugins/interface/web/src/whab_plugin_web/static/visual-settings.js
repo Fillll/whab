@@ -231,7 +231,10 @@ export function initVisualSettings({page = document, beforeChange, beforeCommit,
     const reviewKey = plan && (plan.id || plan.plugins.join(','));
     if (plan && reviewKey !== reviewed) {find('review').tabIndex = -1; find('review').focus();}
     reviewed = reviewKey;
-    for (const button of dialog.querySelectorAll('[data-plugin-live-review]')) button.disabled = !usable;
+    for (const button of dialog.querySelectorAll('[data-plugin-live-review]')) {
+      button.dataset.ready = String(usable);
+      button.disabled = !usable || button.dataset.blocked === 'true' || Boolean(button.form?.dataset.busy);
+    }
     if (active && !target.dataset.edited && active.plugin_id) target.value = active.plugin_id;
     if (!isSettingsPageOpen(dialog) && state.error && state.error !== notice) {notice = state.error; notify(state.error);}
     if (state.completed && state.completed.id !== completed) {

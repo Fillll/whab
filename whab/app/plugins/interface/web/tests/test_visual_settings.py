@@ -52,8 +52,8 @@ def test_visual_pane_is_accessible_addressed_and_demo_cannot_mutate(client, page
     else:
         assert "Demo is read-only" in pane
         assert "data-visual-form" not in pane and "data-visual-apply" not in pane
-        button = next(attrs for _, attrs in Tags(installed).tags if "data-plugin-live-review" in attrs)
-        assert "disabled" in button
+        assert "data-plugin-live-review" not in installed
+        assert 'data-plugin-selection data-read-only' in installed
     context = json.loads(re.search(r'<script id="whab-context"[^>]*>(.*?)</script>', response.text, re.S)[1])
     asset = f"/budgets/{key}/ui/{context['uiGeneration']}/static/visual-settings.js"
     assert f'{asset}?v={version("whab_plugin_web")}' in response.text

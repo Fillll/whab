@@ -9,7 +9,7 @@ export function initSettingsNavigation({document: page = document, beforeOpen = 
   const home = page.getElementById('plugins-dialog');
   const content = window.querySelector('[data-settings-content]') || window;
   const sections = [...window.querySelectorAll('[data-settings-section]')];
-  const busySelector = '[data-budget-new][data-busy], [data-budget-open][data-busy], [data-budget-switch][data-busy], [data-account-classification][data-busy], [data-budget-history][data-busy]';
+  const busySelector = '[data-plugin-selection][data-busy], [data-budget-new][data-busy], [data-budget-open][data-busy], [data-budget-switch][data-busy], [data-account-classification][data-busy], [data-budget-history][data-busy]';
   let current = home, history = [], origin = null;
   const busy = () => Boolean(window.querySelector(busySelector));
   function leave() {

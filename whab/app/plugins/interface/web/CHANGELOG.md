@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.88.0 — 2026-12-14
+
+PR: [#259](https://github.com/Fillll/whab/pull/259)
+
+- Open saved budgets, the original ledger and fictional Demo in Settings. Show searchable plugin descriptions, keyboard-accessible switches, dependencies, running and saved states, and live or restart actions for the selected budget.
+
 ## 1.87.0 — 2026-12-14
 
 PR: [#258](https://github.com/Fillll/whab/pull/258)

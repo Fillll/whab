@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.107.0 — 2026-12-14
+
+PR: [#259](https://github.com/Fillll/whab/pull/259)
+
+- Include an existing original ledger in the private owner’s budget list when a saved file starts first. Preserve the shared startup selection and supply installed plugin descriptions and restart information without loading disabled code.
+
 ## 2.106.0 — 2026-12-14
 
 PR: [#258](https://github.com/Fillll/whab/pull/258)

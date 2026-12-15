@@ -2933,10 +2933,12 @@ html[data-amounts='hidden'] .monthly-chart-contributors { display: none !importa
 .settings-window .settings-notice, .settings-window .modal-form label, .settings-window .field-error { font-size: 12px; }
 .settings-window .modal-form input, .settings-window .modal-form select, .settings-window .modal-form .amount-privacy-reveal, .settings-window .modal-form .amount-display { font-size: 13px; }
 .settings-window .button { border-radius: 7px; }
-.settings-budget-scope { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; font-size: 12px; margin-bottom: 18px; }
+.settings-budget-scope { display: inline-flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-size: 13px; margin-bottom: 18px; }
 .settings-budget-scope > span { color: var(--muted); }
 .settings-budget-scope > strong { overflow-wrap: anywhere; font-weight: 600; }
-.settings-window .marketplace-link { display: flex; align-items: center; gap: 4px; margin: 0 0 20px auto; font-size: 12px; }
+.settings-window .marketplace-link { float: right; display: inline-flex; align-items: center; gap: 4px; margin: 0 0 18px 12px; font-size: 12px; }
+.plugin-manager { clear: both; }
+.settings-content:has([data-plugin-selection]:not([data-read-only])) { scroll-padding-bottom: 150px; }
 .settings-window .settings-back { font-size: 12px; min-height: 28px; margin-bottom: 12px; }
 .settings-window .plugin-interface-details > summary { cursor: pointer; padding: 12px 0; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
 .settings-window .plugin-interface-details[open] > summary { margin-bottom: 12px; }
@@ -2998,8 +3000,8 @@ html[data-amounts='hidden'] .monthly-chart-contributors { display: none !importa
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(60px, auto) 36px;
   align-items: center;
-  gap: 12px;
-  padding: 14px 0;
+  gap: 0 12px;
+  padding: 12px 0 16px;
   border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
 }
 .plugin-toggle {
@@ -3011,12 +3013,35 @@ html[data-amounts='hidden'] .monthly-chart-contributors { display: none !importa
   line-height: 1.6;
   cursor: pointer;
 }
+.plugin-toggle { min-height: 40px; overflow-wrap: anywhere; }
+.plugin-toggle:not(:has(input:enabled)) { cursor: default; }
 .plugin-toggle > input[type='checkbox'] {
+  appearance: none;
+  flex: none;
+  width: 36px;
+  height: 21px;
+  padding: 3px;
+  border: 0;
+  border-radius: 14px;
   margin: 0;
-  flex-shrink: 0;
+  background: var(--muted);
+  cursor: pointer;
 }
-.plugin-toggle > input:disabled {
-  cursor: default;
+.plugin-toggle > input::before {
+  content: '';
+  display: block;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: white;
+}
+.plugin-toggle > input[type='checkbox']:checked { background: var(--success); }
+.plugin-toggle > input:checked::before { transform: translateX(15px); }
+.plugin-toggle > input:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 3px; }
+.plugin-toggle > input[type='checkbox']:disabled { opacity: .6; cursor: default; }
+@media (forced-colors: active) {
+  .plugin-toggle > input[type='checkbox'] { appearance: auto; }
+  .plugin-toggle > input::before { display: none; }
 }
 .plugin-toggle strong {
   min-width: 0;
@@ -3031,10 +3056,16 @@ html[data-amounts='hidden'] .monthly-chart-contributors { display: none !importa
   color: var(--text-secondary);
   overflow-wrap: anywhere;
 }
-.plugin-reason {
+.plugin-description {
   grid-column: 1 / -1;
-  padding-left: 22px;
+  padding-right: 48px;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
 }
+.plugin-description small { font-size: 11px; display: block; margin-top: 3px; }
+.plugin-row:has(input) .plugin-description { padding-left: 45px; }
 .plugin-state {
   font-size: 11px;
   line-height: 1.6;
@@ -3052,7 +3083,19 @@ html[data-amounts='hidden'] .monthly-chart-contributors { display: none !importa
 .plugin-state::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: var(--muted); }
 .plugin-state[data-plugin-state='active']::before, .plugin-state[data-plugin-state='required']::before { background: var(--success); }
 .plugin-state[data-plugin-state='pending']::before { background: var(--accent-ink); }
-.plugin-selection-actions { position: sticky; bottom: -32px; z-index: 2; margin-top: 20px; padding: 16px 0; background: var(--page); border-top: 1px solid var(--line); }
+.plugin-selection-footer {
+  position: sticky;
+  bottom: calc(-1 * var(--settings-inset));
+  z-index: 2;
+  background: var(--page);
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+  margin-top: 12px;
+}
+[data-read-only] .plugin-selection-footer { display: none; }
+.plugin-selection-footer .plugin-selection-actions { margin-top: 0; }
+.plugin-selection-footer :is(.plugin-restart-notice, .field-error) { margin: 0 0 10px; font-size: 12px; }
+@media (max-height: 520px) { .plugin-selection-footer { position: static; } }
 .plugin-restart-notice {
   margin-top: 16px;
   padding: 12px 14px;
@@ -3188,9 +3231,11 @@ html[data-amounts='hidden'] .monthly-chart-contributors { display: none !importa
   color: var(--text-secondary);
   transition: background 0.15s;
 }
-.budget-choice:hover {
+.budget-choice:hover, .budget-choice:focus-within {
   background: var(--field);
 }
+.budget-choice[aria-current] strong { color: var(--accent-ink); }
+.budget-choice:has(input:checked) strong { font-weight: 700; }
 .modal-form .budget-choice-select {
   display: flex;
   flex: 1;
@@ -3876,8 +3921,10 @@ html[data-amounts='hidden'] .monthly-chart-contributors { display: none !importa
   .plugin-state {
     grid-column: 1;
     grid-row: 2;
-    padding-left: 22px;
+    padding-left: 0;
   }
+  .plugin-row:has(input) .plugin-state { padding-left: 45px; }
+  .plugin-description { padding-right: 0; }
   .plugin-settings-button {
     grid-column: 2;
     grid-row: 1 / 3;
@@ -5660,7 +5707,7 @@ html[data-sidebar='collapsed'] .app-shell > main { margin-left: 62px; }
   .settings-window .plugin-list-heading { align-items: stretch; flex-direction: column; gap: 10px; }
   .settings-window .plugin-category-filter { justify-content: space-between; }
   .settings-window .plugin-category-filter select { flex: 1; max-width: 220px; }
-  .settings-window .plugin-selection-actions { bottom: -24px; }
+  .settings-window .plugin-selection-footer .button { min-height: 42px; padding-inline: 8px; }
 }
 
 /* Sidebar ordering is an optional browser-only layout mode. */
