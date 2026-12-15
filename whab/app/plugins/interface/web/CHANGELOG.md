@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.89.0 — 2026-12-14
+
+PR: [#260](https://github.com/Fillll/whab/pull/260)
+
+- Manage invitations in local Settings and use Access on the household site to sign in, choose authorized budgets, revoke sessions and save owner plugin selections. Keep view-only budgets free of automatic saves.
+
 ## 1.88.0 — 2026-12-14
 
 PR: [#259](https://github.com/Fillll/whab/pull/259)
