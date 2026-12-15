@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.90.0 — 2026-12-14
+
+PR: [#261](https://github.com/Fillll/whab/pull/261)
+
+- Switch By category between proportional bars, treemap and pie with a numbered key, exact net amounts, grouped filters and a treemap preview.
+
 ## 1.89.0 — 2026-12-14
 
 PR: [#260](https://github.com/Fillll/whab/pull/260)
