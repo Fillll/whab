@@ -56,6 +56,31 @@ Use the restored primary path for `--budget`. For the legacy home omit that opti
 
 **Starting the owner can immediately run due work.** The persistent owner starts one bank job loop per open budget. It checks policies on startup and every minute, honors manual and scheduled intervals and persists attempts before contacting providers. The private HTTP listener has no lifespan of its own. For only the open budget set, no external timer is needed. If dormant saved budgets also need due checks, use one administrator-only, non-overlapping systemd oneshot invoking `/opt/whab-lab/bin/python -m whab --home /srv/whab-lab/fresh --environment sandbox --run-jobs` with the same user and environment. Bind the timer to the service lifecycle and require the owner to be running. This is an all-budget local command and can start a temporary owner when none is present. Disable it before stopping the owner. Do not duplicate macOS scheduling. Never run it during offline acceptance.
 
+## Local access to the original budget
+
+Starting with `--budget` keeps the chosen saved budget active on the household
+listener. On the same machine, the authenticated CLI can also address the
+original **My budget** by its permanent ID `default`. Run these examples
+only against a fictional Sandbox home with a running owner.
+
+```sh
+whab --home /srv/whab-lab/fresh --environment sandbox budget list
+whab --home /srv/whab-lab/fresh --environment sandbox "My budget" settings currency
+whab --home /srv/whab-lab/fresh --environment sandbox default trnx uncategorized --limit 5
+```
+
+Listing checks the configured local storage worker for an existing primary
+in that environment. It does not start the original budget's services.
+The first command targeting it checks the same native identity and opens it
+under the existing owner with its own storage, plugins and job policies.
+Due work can start at that point. Use the ID if names are ambiguous.
+The household URL and permissions stay fixed to the startup budget.
+
+If the original is absent, remote, or cannot be verified read-only, it is
+omitted from the local catalog. A changed or missing ledger cannot be
+replaced by selecting it. Check the home, environment, configured storage
+and recovery status before retrying. Keep the single owner running.
+
 ## Insights
 
 The household gallery shows built-in reports and enabled plugins that render
