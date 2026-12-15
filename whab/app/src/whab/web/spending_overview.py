@@ -1,11 +1,11 @@
-"""The six-month Spending overview shared by the Web and local readers."""
+"""Date-bounded Spending overview shared by the Web and local readers."""
 
 from collections import defaultdict
 
-from whab.domain.budget import posted_expense_amount
 from whab.domain.dates import shift_month
 from whab.services.ledger import InsightRangeTooLarge
-from whab.web.spending_filters import spending_filters
+from whab.web.insight_options import spending_filter_choices
+from whab.web.spending_filters import report_dates, spending_filters
 
 
 def _series(months, spending, choices, group_by):
@@ -42,31 +42,50 @@ def _series(months, spending, choices, group_by):
     return {"groupBy": group_by, "months": months, "series": series, "totals": totals}
 
 
+def overview_preview(snapshot, service, *, monthly_loaded):
+    """Reuse gallery history from Monthly spending, even when it is empty or over the limit."""
+    spending = snapshot.spending
+    if not monthly_loaded and snapshot.accounts:
+        try:
+            spending = service.insight_spending(snapshot.workspace, max("1900-01", shift_month(snapshot.month, -5)),
+                                                snapshot.month, snapshot.currency)
+        except InsightRangeTooLarge:
+            return None
+    if not spending:
+        return None
+    return _series([row.month for row in spending], spending, spending_filter_choices(snapshot), "group")
+
+
 def spending_overview(snapshot, view, query, service):
     """Default to the budget scope. Only an explicit selection includes tracked accounts."""
     choices, options, filters = spending_filters(snapshot, query)
+    report_dates(options, query, snapshot.month, default="last6")
     if "error" in options:
         return options, None
-    months = [m for i in range(-5, 1) if (m := shift_month(snapshot.month, i)) >= "1900-01"]
+    start, end = options["start"], options["end"]
+    months = [start[:7]]
+    while months[-1] < end[:7]:
+        months.append(shift_month(months[-1], 1))
     spending = ()
+    purchases = defaultdict(int)
+
+    def count(row, amount):
+        if amount > 0:
+            purchases[row["date"][:7]] += 1
+
     if not filters.pop("match_none", False):
         try:
-            spending = service.insight_spending(snapshot.workspace, months[0], snapshot.month, snapshot.currency,
-                                                include_off_budget=True, **filters)
+            spending = service.insight_spending(
+                snapshot.workspace, months[0], months[-1], snapshot.currency, include_off_budget=True,
+                date_bounds=(start, end), on_expense=count, **filters,
+            )
         except InsightRangeTooLarge:
-            options["error"] = "More than 30,000 transactions in six months. Choose fewer accounts."
+            options["error"] = "More than 30,000 transactions in this range. Choose fewer accounts or a shorter range."
             return options, None
 
     chart = _series(months, spending, choices, options["group_by"])
-    selected = set(filters.get("account_ids", ()))
-    categories = set(filters.get("category_ids", ()))
-    kinds = {row.id: row.kind for row in snapshot.categories}
-    chart["purchases"] = sum(
-        1 for row in view["transactions"]
-        if (not selected or row["accountId"] in selected)
-        and (not categories or row["categoryId"] in categories)
-        and posted_expense_amount(row, kinds.get(row["categoryId"], "expense")) > 0
-    ) if spending else 0
+    options["range_purchases"] = sum(purchases.values())
+    chart["purchases"] = purchases[months[-1]]
     previous = chart["totals"][-2] if len(months) > 1 else 0
     chart["changePercent"] = (chart["totals"][-1] - previous) / previous * 100 if previous > 0 else None
     return options, chart

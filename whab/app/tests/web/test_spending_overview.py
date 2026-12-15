@@ -71,3 +71,59 @@ def test_empty_budget_and_bounded_overview_reads(store, monkeypatch):
     service.add_account("personal", {"name": "Cash", "type": "depository", "balance": 0})
     options, chart = report()
     assert chart is None and "Choose fewer accounts" in options["error"]
+
+
+def test_overview_inclusive_range_reconciles_purchases_and_partial_months(store):
+    service = LedgerService(store)
+    account = service.add_account("personal", {"name": "Local", "type": "depository", "balance": 0})
+    tracked = service.add_account("personal", {"name": "Track", "type": "depository", "onBudget": False, "balance": 0})
+    food = service.add_category("personal", {"group": "Meals", "name": "Market", "target": 0})
+    for day, amount, owner in [
+        ("2022-12-14", 5000, account), ("2022-12-15", 700, account), ("2023-01-02", -50, account),
+        ("2023-12-03", 950, account), ("2024-01-02", 650, tracked),
+        ("2024-02-05", 900, account), ("2024-02-10", -75, account), ("2024-02-11", 3000, account),
+    ]:
+        service.add_transaction("personal", {"accountId": owner, "date": day, "amount": amount,
+                                             "merchant": "Fictional", "categoryId": food})
+    view = select_currency(service.workspace("personal", "2025-03"), "USD")
+    snapshot = build_snapshot("personal", view)
+    fields = dict(overview_period="custom", overview_from="2022-12-15", overview_to="2024-02-10")
+    options, chart = spending_overview(snapshot, view, QueryParams(fields), service)
+    assert chart["months"][::12] == ["2022-12", "2023-12"]
+    assert len(chart["months"]) == 15 and chart["months"][-1] == "2024-02"
+    assert chart["totals"] == [700, -50] + [0] * 10 + [950, 0, 825]
+    assert chart["purchases"] == 1 and options["range_purchases"] == 3
+    assert chart["series"][0]["sharesBps"] == [10000] + [None] * 11 + [10000, None, 10000]
+    options, chart = spending_overview(snapshot, view, QueryParams(**fields, overview_account_all="1"), service)
+    assert chart["totals"][-2] == 650 and options["range_purchases"] == 4
+    options, chart = spending_overview(snapshot, view, QueryParams(**fields, overview_category_none="1"), service)
+    assert chart["totals"] == [0] * 15 and not options["range_purchases"]
+    _, chart = spending_overview(snapshot, view, QueryParams(overview_period="selected"), service)
+    assert chart["months"][0] == "2025-01" and chart["months"][-1] == "2025-12"
+
+
+def test_gallery_overview_reuses_monthly_projection_and_limits_fallback(store, monkeypatch):
+    from dataclasses import replace
+
+    from whab.web.spending_overview import overview_preview
+
+    service = LedgerService(store)
+    account = service.add_account("personal", {"name": "Wallet", "type": "depository", "balance": 0})
+    service.add_transaction("personal", {"accountId": account, "date": "2026-01-08", "amount": 250,
+                                         "merchant": "Test", "categoryId": None})
+    view = select_currency(service.workspace("personal", "2026-01"), "USD")
+    snapshot = build_snapshot("personal", view)
+    periods = service.insight_spending("personal", "2025-08", "2026-01", "USD")
+    default = spending_overview(snapshot, view, QueryParams(), service)[1]
+    expected = {k: default[k] for k in ("series", "totals", "groupBy", "months")}
+    assert overview_preview(snapshot, service, monthly_loaded=False) == expected
+    reads = []
+
+    def limit(*args, **kwargs):
+        reads.append(args)
+        raise InsightRangeTooLarge("Too large")
+
+    monkeypatch.setattr(service, "insight_spending", limit)
+    assert overview_preview(replace(snapshot, spending=periods), service, monthly_loaded=True) == expected
+    assert overview_preview(snapshot, service, monthly_loaded=True) is None and not reads
+    assert overview_preview(snapshot, service, monthly_loaded=False) is None and len(reads) == 1

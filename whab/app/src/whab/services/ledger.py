@@ -1099,12 +1099,12 @@ class LedgerService:
 
     def insight_spending(self, workspace, start_month, end_month, currency, *,
                          account_ids=(), category_ids=(), group_ids=(), include_contributors=False,
-                         include_off_budget=False, tag_selection=None, date_bounds=None):
-        """Return aggregates for any selected value in each active filter."""
+                         include_off_budget=False, tag_selection=None, date_bounds=None, on_expense=None):
+        """Aggregate posted expenses, optionally counting matched activity in the same read."""
         rows, _ = self._insight_spending(workspace, start_month, end_month, currency, account_ids=account_ids,
                                          category_ids=category_ids, group_ids=group_ids, include_contributors=include_contributors,
                                          include_off_budget=include_off_budget, tag_selection=tag_selection,
-                                         date_bounds=date_bounds)
+                                         date_bounds=date_bounds, on_expense=on_expense)
         return rows
 
     def insight_daily_spending(self, workspace, months, currency, through_date, *, account_ids=(), category_ids=(),
@@ -1138,7 +1138,7 @@ class LedgerService:
 
     def _insight_spending(self, workspace, start_month, end_month, currency, *, account_ids=(), category_ids=(),
                           group_ids=(), include_contributors=False, through_date=None, remaining=30_000,
-                          match_none=False, include_off_budget=False, tag_selection=None, date_bounds=None):
+                          match_none=False, include_off_budget=False, tag_selection=None, date_bounds=None, on_expense=None):
         from whab.domain.accounts import is_on_budget
         from whab.domain.budget import posted_expense_amount
         from whab.domain.categories import category_group_id
@@ -1245,6 +1245,8 @@ class LedgerService:
                         days[month][int(row["date"][8:]) - 1] += amount
                     continue
                 totals[month][identifier] += amount
+                if on_expense is not None:
+                    on_expense(row, amount)
                 if include_contributors:
                     account_id = row["accountId"]
                     payee = row["merchant"]

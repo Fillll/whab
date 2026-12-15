@@ -437,10 +437,31 @@ function initOverview(root) {
     }
     highlight(key?.dataset.areaKey ?? pinned);
   }
-  select.addEventListener('change', () => showMonth(select.value));
+  const panels = [...report.querySelectorAll('.overview-scroll')];
+  function revealMonth() {
+    for (const panel of panels) {
+      const guide = panel.querySelector(`[data-area-guide="${select.value}"]`);
+      const distance = guide.getBoundingClientRect().left - panel.getBoundingClientRect().left;
+      const scaleWidth = panel.querySelector('.overview-scale').offsetWidth;
+      panel.scrollLeft += distance - (panel.clientWidth + scaleWidth) / 2;
+    }
+  }
+  select.addEventListener('change', () => {
+    showMonth(select.value);
+    revealMonth();
+  });
+  // Match the two timelines without moving the surrounding page on touch or keyboard scroll.
+  for (const panel of panels) {
+    panel.addEventListener('scroll', () => {
+      for (const other of panels) {
+        if (Math.abs(other.scrollLeft - panel.scrollLeft) > 1) other.scrollLeft = panel.scrollLeft;
+      }
+    }, {passive: true});
+  }
   report.addEventListener('pointerover', inspect);
   report.addEventListener('pointerleave', () => highlight(pinned));
   report.addEventListener('click', inspect);
   showMonth(select.value);
   report.querySelector('.overview-legend').hidden = false;
+  revealMonth();
 }

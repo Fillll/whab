@@ -1,46 +1,10 @@
 {% set chart = overview_chart %}
-{% set palette = ['#2687d3','#ed7156','#eab037','#159e8e','#8c75d3','#c8578a','#82a03b','#558497'] %}
-{% macro color(i) -%}
-  {{ palette[i] if i < palette|length else series_color(chart.series[i].id) }}
-{%- endmacro %}
-{% macro area_chart(title, vectors, share=false) %}
-  {% set plot = overview_plot(vectors, currency, share=share) %}
-  <section class="overview-area">
-    <h2>{{ title }}</h2>
-    {% if plot.bands %}
-    <svg viewBox="0 0 {{ plot.width }} {{ plot.height }}" role="img" aria-label="{{ title }}. Values in the breakdown below.">
-      {% for tick in plot.ticks %}
-        <line x1="{{ plot.xs[0] }}" x2="{{ plot.xs[-1] }}" y1="{{ tick.y }}" y2="{{ tick.y }}" class="overview-gridline" />
-        <text x="74" y="{{ tick.y + 4 }}" text-anchor="end">{{ (tick.amount // 100) ~ '%' if share else money(tick.amount) }}</text>
-      {% endfor %}
-      {% for band in plot.bands %}
-        <path data-area-series="{{ band.index }}" d="{{ band.area }}" fill="{{ color(band.index) }}" opacity="{{ '.9' if share else '.73' }}" />
-      {% endfor %}
-      {% if not share %}
-        {% for band in plot.bands %}
-          <g data-area-series="{{ band.index }}" stroke="{{ color(band.index) }}" stroke-width="1.8" stroke-linejoin="round">
-            <path d="{{ band.outline }}" fill="none" />
-            {% for x, y in band.dots %}<circle cx="{{ x }}" cy="{{ y }}" r="3" fill="var(--field)" />{% endfor %}
-          </g>
-        {% endfor %}
-      {% endif %}
-      {% for x in plot.xs %}
-        <text x="{{ x }}" y="{{ plot.height - 10 }}" text-anchor="middle">{{ month_label(chart.months[loop.index0],true) }}</text>
-        <line data-area-guide="{{ loop.index0 }}" x1="{{ x }}" x2="{{ x }}" y1="14" y2="{{ plot.height-36 }}" />
-        {% set half = (plot.xs[1] - plot.xs[0]) / 2 if plot.xs|length > 1 else 170 %}
-        <rect data-area-month="{{ loop.index0 }}" x="{{ x - half }}" y="0" width="{{ half * 2 }}" height="{{ plot.height }}" fill="transparent" />
-      {% endfor %}
-    </svg>
-    {% else %}
-      <p class="empty-inline">No positive spending to compare.</p>
-    {% endif %}
-  </section>
-{% endmacro %}
+{% from 'overview-area.html' import area_chart, color with context %}
 {% if chart.series %}
 <section class="overview-breakdown" aria-label="Spending breakdown" data-private-content="Charts and amounts hidden">
   <div class="overview-areas">
-    {{ area_chart('Spending by ' ~ chart.groupBy, chart.series|map(attribute='amounts')|list) }}
-    {{ area_chart('Share of spending', chart.series|map(attribute='sharesBps')|list, true) }}
+    {{ area_chart(chart, 'Spending by ' ~ chart.groupBy, chart.series|map(attribute='amounts')|list) }}
+    {{ area_chart(chart, 'Share of spending', chart.series|map(attribute='sharesBps')|list, true) }}
   </div>
   <div class="overview-legend" hidden>
     <select aria-label="Show amounts and shares for month" data-area-select>
@@ -51,7 +15,7 @@
     <div class="overview-keys">
       {% for row in chart.series %}
       <button type="button" data-area-key="{{ loop.index0 }}" aria-pressed="false">
-        <i style="background:{{ color(loop.index0) }}"></i><span>{{ row.label }}</span><strong></strong>
+        <i style="background:{{ color(chart, loop.index0) }}"></i><span>{{ row.label }}</span><strong></strong>
       </button>
       {% endfor %}
     </div>
@@ -64,22 +28,22 @@
       <caption class="sr-only">Net spending and share of positive spending by month</caption>
       <thead>
         <tr><th scope="col">{{ 'Category group' if chart.groupBy == 'group' else 'Category' }}</th>
-        {% for period in chart.months %}<th scope="col" data-area-column="{{ loop.index0 }}">{{ month_label(period,true) }} ’{{ period[2:4] }}</th>{% endfor %}</tr>
+        {% for period in chart.months %}<th scope="col" data-area-column="{{ loop.index0 }}">{{ month_label(period,true) }} {{ period[:4] }}</th>{% endfor %}</tr>
       </thead>
       <tbody>
         {% for row in chart.series %}
           <tr data-area-key="{{ loop.index0 }}">
-            <th scope="row"><i style="background:{{ color(loop.index0) }}"></i>{{ row.label }}</th>
+            <th scope="row"><i style="background:{{ color(chart, loop.index0) }}"></i>{{ row.label }}</th>
             {% for amount in row.amounts %}
               {% set share = row.sharesBps[loop.index0] %}
-              <td data-area-column="{{ loop.index0 }}">{{ money(amount) }}
-                <small>{{ '%.1f%%'|format(share / 100) if share is not none else '—' }}</small>
+              <td data-area-column="{{ loop.index0 }}">{{ exact_money(amount, currency) }}
+                <small>{{ '%.2f%%'|format(share / 100) if share is not none else '—' }}</small>
               </td>
             {% endfor %}
           </tr>
         {% endfor %}
       </tbody>
-      <tfoot><tr><th scope="row">Net spending</th>{% for total in chart.totals %}<td data-area-column="{{ loop.index0 }}">{{ money(total) }}</td>{% endfor %}</tr></tfoot>
+      <tfoot><tr><th scope="row">Net spending</th>{% for total in chart.totals %}<td data-area-column="{{ loop.index0 }}">{{ exact_money(total, currency) }}</td>{% endfor %}</tr></tfoot>
     </table>
   </div>
   </details>

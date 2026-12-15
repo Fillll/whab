@@ -25,7 +25,7 @@ from whab.web.insight_options import insight_selections, visual_insight_snapshot
 from whab.web.navigation import PAGES, budget_key, page_url
 from whab.web.plugin_snapshot import build_snapshot, prior_calendar_previews
 from whab.web.schemas import valid_month
-from whab.web.spending_overview import spending_overview
+from whab.web.spending_overview import overview_preview, spending_overview
 from whab.web.transaction_filters import transaction_period
 
 
@@ -546,7 +546,7 @@ def populate_insights(context, request, workspace, data, plugins, service):
     """Only build the projections and run the hooks required by the requested report."""
     selected_report = request.query_params.get("insight_report")
     query = request.query_params
-    if selected_report in ("overview", "categories") or (not selected_report and query.get("return_report") == "categories"):
+    if selected_report in ("overview", "categories") or (not selected_report and query.get("return_report") in ("overview", "categories")):
         context["overview_filters"] = {name: query.getlist(name) for name in query if name.startswith("overview_")}
     if selected_report == "categories":
         context["overview_options"], context["category_rows"] = category_spending(
@@ -558,21 +558,22 @@ def populate_insights(context, request, workspace, data, plugins, service):
             build_snapshot(workspace, data), data, query, service,
         )
         return
-    snapshot = None
-    if not selected_report:
-        snapshot = build_snapshot(workspace, data)
-        context["category_rows"] = category_preview(snapshot, data)
     insight_plugins = tuple(p for p in context["plugins"] if p.has_insights
                             and (not selected_report or selected_report == "plugin:" + p.id))
-    if not insight_plugins:
+    if not insight_plugins and selected_report:
         return
-    snapshot = snapshot or build_snapshot(workspace, data)
+    snapshot = build_snapshot(workspace, data)
     versions = {capability.version for plugin in insight_plugins for capability in plugin.capabilities
                 if capability.name == "reporting.insights"}
     if versions & {2, 3}:
         snapshot, context["insight_options"] = visual_insight_snapshot(
             snapshot, request.query_params, service, include_contributors=3 in versions,
         )
+    if not selected_report:
+        context["category_rows"] = category_preview(snapshot, data)
+        context["overview_preview"] = overview_preview(snapshot, service, monthly_loaded=bool(versions & {2, 3}))
+    if not insight_plugins:
+        return
     if 4 in versions:
         snapshot, context["daily_insight_options"] = daily_insight_snapshot(snapshot, request.query_params, service)
     calendar_ids = {plugin.id for plugin in insight_plugins if not selected_report

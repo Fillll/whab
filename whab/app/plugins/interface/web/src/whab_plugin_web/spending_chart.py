@@ -10,7 +10,7 @@ _COLORS = (
 )
 
 
-def _category_colors(groups):
+def category_colors(groups):
     """Assign from the whole budget's stable IDs so filters cannot recolor a slice."""
     parents = {group["id"] for group in groups}
     children = {"category:" + row["category"]["id"] for group in groups for row in group["rows"]}
@@ -40,7 +40,7 @@ def spending_plot(values, groups=()):
     """Place signed totals in the legend, using only positive amounts for area and share."""
     rows = sorted((dict(row) for row in values if row["amount"]),
                   key=lambda row: (-row["amount"], row["label"].casefold(), row["id"]))
-    colors = _category_colors(groups)
+    colors = category_colors(groups)
     for row in rows:
         row["color"] = colors.get(row["id"], "#74777f")
     positive = [row for row in rows if row["amount"] > 0]
