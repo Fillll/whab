@@ -36,7 +36,7 @@
     {% for account in group.accounts %}
       {% set position = account_positions[account.id] %}
       <form class="account-row account-inline" data-private-currency="{{ account.currency }}" data-inline-account="{{ account.id }}">
-        <button class="bank-mark account-logo-toggle" type="button" data-account-more aria-expanded="false" aria-controls="account-extra-{{ account.id }}" aria-label="Change logo for {{ account.name }}" title="Change account logo"><span aria-hidden="true">{{ account.institution[:1] }}</span>{% if logos.get(account.id) %}<img class="bank-logo-image" data-bank-logo data-logo-src="{{ logos[account.id] }}" alt="" width="39" height="39" decoding="async" hidden>{% endif %}</button>
+        <button class="bank-mark account-logo-toggle" type="button" data-account-more aria-expanded="false" aria-controls="account-extra-{{ account.id }}" {% if household %}aria-label="Account details for {{ account.name }}" title="Account details"{% else %}aria-label="Change logo for {{ account.name }}" title="Change account logo"{% endif %}><span aria-hidden="true">{{ account.institution[:1] }}</span>{% if logos.get(account.id) %}<img class="bank-logo-image" data-bank-logo data-logo-src="{{ logos[account.id] }}" alt="" width="39" height="39" decoding="async" hidden>{% endif %}</button>
         <div class="account-description">
           <div class="account-inline-fields">
             <label class="account-name-field">Account name<input name="name" value="{{ account.name }}" required maxlength="200" autocomplete="off" aria-label="Account name for {{ account.name }}"></label>
@@ -57,7 +57,7 @@
             </div>
             <p class="settings-notice">Provided by {{ account_logo_provider.display_name }}. Only the public domain goes to <a href="{{ account_logo_provider.provider_url }}" target="_blank" rel="noopener noreferrer">{{ account_logo_provider.provider_name }}</a>. Retrieval is optional; saved logos never expire.</p>
             <div class="account-logo-retrieval"><img class="account-logo-preview" data-account-logo-preview alt="Bank logo preview" width="48" height="48" hidden><span class="settings-notice" data-account-logo-status role="status"></span></div>
-            {% else %}<p class="settings-notice">Enable Bank logos in Plugins to choose account artwork.</p>{% endif %}
+            {% elif not household %}<p class="settings-notice">Enable Bank logos in Plugins to choose account artwork.</p>{% endif %}
           </div>
           <div class="account-inline-actions" data-account-actions hidden><button class="button primary" type="submit">Save changes</button><button class="button secondary" type="button" data-account-cancel>Cancel</button><span class="settings-notice">Budget scope applies to all transactions in this account.</span></div>
           <p class="account-inline-status" data-account-status role="status" hidden></p>

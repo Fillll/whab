@@ -81,6 +81,19 @@ omitted from the local catalog. A changed or missing ledger cannot be
 replaced by selecting it. Check the home, environment, configured storage
 and recovery status before retrying. Keep the single owner running.
 
+## Account and payee artwork
+
+Household pages show bank and merchant logos when the selected budget has
+matching artwork and the relevant plugin is enabled locally. The browser
+requests images from the same household HTTPS address. Each image reference
+belongs to this listener and comes from a saved account or transaction.
+Missing images leave account marks and payee text in place.
+
+Choose bank websites, preview artwork and manage plugins or their caches on
+loopback. Household account edits and history restores cannot change a bank
+website. The existing portable ledger download still includes ordinary saved
+account metadata. It does not include the logo cache or plugin configuration.
+
 ## Insights
 
 The household gallery shows built-in reports and enabled plugins that render

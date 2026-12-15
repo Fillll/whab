@@ -18,6 +18,7 @@ from whab.plugins.sdk import valid_merchant_logo_key
 from whab.services.ledger import LedgerService
 from whab.services.transaction_tags import FILTERS, filtered_insights
 from whab.web.daily_insight import daily_insight_snapshot
+from whab.web.household_logos import HouseholdLogos
 from whab.web.insight_options import insight_selections, visual_insight_snapshot
 from whab.web.navigation import PAGES, budget_key, page_url
 from whab.web.plugin_snapshot import build_snapshot, prior_calendar_previews
@@ -54,6 +55,10 @@ def create_router(
         return router
 
     service = service if service is not None else LedgerService(store, lock=getattr(store, "lock", None))
+
+    if household:
+        artwork = HouseholdLogos(service, plugins)
+        router.add_api_route("/api/artwork/{token}", artwork.image, methods=["GET"])
 
     @router.get("/")
     def landing(request: Request):
@@ -148,6 +153,7 @@ def create_router(
     def selected_page(request, key, page, month_token, month, currency, workspace, identifier, data, *,
                       category, account, accounts, all_dates, period, start_date, end_date, review):
         routing = request.scope.get("whab.routing")
+        logo_revision = service.revision if household else None
         all_accounts = service.accounts(workspace)
         account_slugs = routing.account_slugs(identifier, workspace, all_accounts) if routing else {}
         account_slug = request.path_params.get("account_slug")
@@ -350,12 +356,19 @@ def create_router(
             context.update(
                 household=True, bank_panels=[], bank_source_ids=(), plugin_scripts=[], import_panels=[],
                 plugins=household_reports(plugins) if page == "insights" else (),
-                account_logos={}, merchant_logos={}, account_logo_provider=None,
+                account_logo_provider=None,
                 plugin_management={"plugins": [], "restart_required": False, "error": None},
             )
         else:
-            populate_settings(context, plugins, workspace, request_bank_items, asset_prefix, api_prefix, all_accounts, data)
+            populate_settings(context, plugins, workspace, request_bank_items, asset_prefix)
 
+        def logo_url(kind, provider, key, month=None):
+            if household:
+                return f"{api_prefix}/artwork/{artwork.register(logo_revision, kind, provider, key, month)}"
+            return f"{api_prefix}/plugins/{provider}/{kind}-logos/{key}"
+
+        transactions = data["transactions"] if not household or page == "transactions" else ()
+        populate_logos(context, plugins, all_accounts, transactions, logo_url)
         if page == "insights":
             populate_insights(context, request, workspace, data, plugins, insight_reader)
         context.setdefault("plugin_insights", ())
@@ -384,7 +397,7 @@ def create_router(
                 "The selected user interface could not render this page.", code="ui_render_failed"
             ) from None
 
-    def populate_settings(context, plugins, workspace, request_bank_items, asset_prefix, api_prefix, all_accounts, data):
+    def populate_settings(context, plugins, workspace, request_bank_items, asset_prefix):
         from whab.web.bank_status import public_bank_status
 
         context["bank_panels"] = [
@@ -419,6 +432,12 @@ def create_router(
             for panel in context["import_panels"]
         )
         context["plugins"] = plugins.describe()
+        context["account_logo_provider"] = plugins.bank_logo_provider()
+        context["plugin_management"] = (
+            plugin_manager.projection() if plugin_manager is not None else None
+        )
+
+    def populate_logos(context, plugins, all_accounts, transactions, logo_url):
         # Resolve public institution text only; fetching is deferred to image requests.
         institution_logos = {
             identity: plugins.bank_logo(identity[0], website=identity[1])
@@ -428,25 +447,21 @@ def create_router(
             )
         }
         context["account_logos"] = {
-            account["id"]: f"{api_prefix}/plugins/{logo[0]}/bank-logos/{logo[1]}"
+            account["id"]: logo_url("bank", *logo)
             for account in all_accounts
             if (logo := institution_logos.get((account.get("institution", ""), account.get("bankWebsite")))) is not None
         }
-        context["account_logo_provider"] = plugins.bank_logo_provider()
         merchant_providers = {
             plugin.id for plugin in plugins.descriptors() if plugin.merchant_logos is not None
         }
         context["merchant_logos"] = {
-            transaction["id"]: (
-                f"{api_prefix}/plugins/{transaction['source']}/merchant-logos/{transaction['merchantLogo']}"
+            transaction["id"]: logo_url(
+                "merchant", transaction["source"], transaction["merchantLogo"], transaction["date"][:7]
             )
-            for transaction in data["transactions"]
+            for transaction in transactions
             if transaction.get("source") in merchant_providers
             and valid_merchant_logo_key(transaction.get("merchantLogo"))
         }
-        context["plugin_management"] = (
-            plugin_manager.projection() if plugin_manager is not None else None
-        )
 
     return router
 

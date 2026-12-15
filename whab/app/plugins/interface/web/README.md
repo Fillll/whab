@@ -190,6 +190,11 @@ when artwork is unavailable or the plugin is disabled. Editing an account keeps
 its displayed logo consistent with the selected account. No extra provider or
 financial-data access is introduced.
 
+In [household mode](../../../../docs/household-https.md#account-and-payee-artwork),
+the same marks appear in the sidebar, picker, Accounts and Transactions, with
+available merchant images beside payees. Opening an account mark shows account
+details. Website editing, logo previews and cache controls stay on loopback.
+
 ## Register rendering and navigation
 
 USD register addresses end at the month, for example
