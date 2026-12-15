@@ -4,7 +4,6 @@ import hashlib
 import json
 import os
 import secrets
-import sqlite3
 import stat
 import time
 from contextlib import closing, contextmanager
@@ -64,6 +63,9 @@ class Accounts:
 
     @contextmanager
     def _database(self):
+        # Other storage plugins can start without loading the SQLite driver.
+        import sqlite3
+
         folder = self.path.parent
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         info = folder.lstat()
