@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.104.3 — 2026-12-14
+
+PR: [#256](https://github.com/Fillll/whab/pull/256)
+
+- Restore bank and merchant logos on household pages. Serve only artwork associated with the selected budget and keep website changes, previews and provider administration on loopback.
+
 ## 2.104.2 — 2026-12-14
 
 PR: [#255](https://github.com/Fillll/whab/pull/255)

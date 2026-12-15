@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.86.1 — 2026-12-14
+
+PR: [#256](https://github.com/Fillll/whab/pull/256)
+
+- Show household bank artwork in Accounts with an account details label and omit the local plugin setup prompt.
+
 ## 1.86.0 — 2026-12-13
 
 PR: [#252](https://github.com/Fillll/whab/pull/252)
