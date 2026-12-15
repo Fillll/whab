@@ -3,7 +3,23 @@
 <form class="monthly-insight-filters overview-filters" data-overview-form method="get" action="{{ request.url.path }}"
       data-monthly-filter-max-fields="{{ opts.max_fields }}">
   {% for key, values in tag_query|default({})|items %}{% for value in values %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}{% endfor %}
-    <input type="hidden" name="insight_report" value="overview">
+  <input type="hidden" name="insight_report" value="{{ selection.report }}">
+  {% if opts.period is defined %}
+    <label class="monthly-insight-select spending-period">Period
+      <select name="overview_period">
+        {% for key, name in [('month', 'Selected month'), ('current', 'This month'), ('last3', 'Last 3 months'),
+          ('last6', 'Last 6 months'), ('year', 'This year'), ('previous', 'Previous year'),
+          ('selected', 'Full year · ' ~ month[:4]), ('custom', 'Custom dates')] %}
+          <option value="{{ key }}"{% if opts.period == key %} selected{% endif %}>{{ name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <div class="monthly-insight-dates" data-spending-dates>
+      {% for key, name, value in [('from', 'Start date', opts.start), ('to', 'End date', opts.end)] %}
+        <label>{{ name }}<input type="date" name="overview_{{ key }}" min="1900-01-01" max="2200-12-31" value="{{ value }}"></label>
+      {% endfor %}
+    </div>
+  {% endif %}
   {{ monthly_multiselect('Spending accounts', 'overview_account', opts.accounts, opts.account_ids,
                          'All accounts', true, opts.account_none, true, opts.account_groups) }}
   {{ monthly_multiselect('Categories', 'overview_category', opts.categories, opts.category_ids,
@@ -17,8 +33,19 @@
       {% endfor %}
     </div>
   </fieldset>
+  {% if opts.view is defined %}
+    <fieldset class="monthly-insight-mode">
+      <legend>Chart</legend>
+      <div>
+        {% for key, name in [('linear','Linear'), ('treemap','Treemap'), ('pie','Pie')] %}
+          <label><input class="sr-only" type="radio" name="overview_view" value="{{ key }}"
+                        {% if opts.view == key %}checked{% endif %}><span>{{ name }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+  {% endif %}
   <button class="button secondary" type="submit" data-overview-apply>Apply</button>
-  <a class="text-link" href="{{ url('insights', insight_report='overview') }}">Reset</a>
+  <a class="text-link" href="{{ url('insights', insight_report=selection.report) }}">Reset</a>
   <p class="field-error monthly-insight-filter-limit" data-monthly-filter-limit-error role="alert" hidden>
     Too many filters. Select fewer accounts or categories.
   </p>

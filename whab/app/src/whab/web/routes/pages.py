@@ -17,6 +17,7 @@ from whab.plugins.on_demand import report_batch
 from whab.plugins.sdk import valid_merchant_logo_key
 from whab.services.ledger import LedgerService
 from whab.services.transaction_tags import FILTERS, filtered_insights
+from whab.web.category_spending import category_preview, category_spending
 from whab.web.daily_insight import daily_insight_snapshot
 from whab.web.household_logos import HouseholdLogos
 from whab.web.household_subscriptions import manual_subscriptions
@@ -544,18 +545,28 @@ def household_reports(plugins, subscriptions):
 def populate_insights(context, request, workspace, data, plugins, service):
     """Only build the projections and run the hooks required by the requested report."""
     selected_report = request.query_params.get("insight_report")
+    query = request.query_params
+    if selected_report in ("overview", "categories") or (not selected_report and query.get("return_report") == "categories"):
+        context["overview_filters"] = {name: query.getlist(name) for name in query if name.startswith("overview_")}
+    if selected_report == "categories":
+        context["overview_options"], context["category_rows"] = category_spending(
+            build_snapshot(workspace, data), query, service,
+        )
+        return
     if selected_report == "overview":
-        query = request.query_params
         context["overview_options"], context["overview_chart"] = spending_overview(
             build_snapshot(workspace, data), data, query, service,
         )
-        context["overview_filters"] = {name: query.getlist(name) for name in query if name.startswith("overview_")}
         return
+    snapshot = None
+    if not selected_report:
+        snapshot = build_snapshot(workspace, data)
+        context["category_rows"] = category_preview(snapshot, data)
     insight_plugins = tuple(p for p in context["plugins"] if p.has_insights
                             and (not selected_report or selected_report == "plugin:" + p.id))
     if not insight_plugins:
         return
-    snapshot = build_snapshot(workspace, data)
+    snapshot = snapshot or build_snapshot(workspace, data)
     versions = {capability.version for plugin in insight_plugins for capability in plugin.capabilities
                 if capability.name == "reporting.insights"}
     if versions & {2, 3}:

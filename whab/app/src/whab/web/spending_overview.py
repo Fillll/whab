@@ -57,7 +57,7 @@ def spending_overview(snapshot, view, query, service):
             options["error"] = "More than 30,000 transactions in six months. Choose fewer accounts."
             return options, None
 
-    chart = _series(months, spending, choices, group_by)
+    chart = _series(months, spending, choices, options["group_by"])
     selected = set(filters.get("account_ids", ()))
     categories = set(filters.get("category_ids", ()))
     kinds = {row.id: row.kind for row in snapshot.categories}

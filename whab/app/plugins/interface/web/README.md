@@ -555,6 +555,24 @@ and currency. Existing filtered Monthly spending links continue to open that
 report, including links with multiple filter choices. Hide amounts also conceals
 financial values and chart shapes in tile previews.
 
+**By category** opens a horizontal ranking with the largest amount at full
+width. Switch to **Treemap** for proportional areas or **Pie** for shares,
+then choose **Groups** or **Categories**. Each view has the same ranked list,
+exact amounts and percentages. Numbers identify pie slices with room for
+labels. The gallery treemap reuses the selected month's on-budget projection.
+
+**Period** offers this month, the selected month, three or six months ending
+there, the current or prior calendar year and the full selected year. For
+**Custom dates**, choose both endpoints in the browser calendars. The report
+includes both dates, up to 120 calendar months and 30,000 transactions.
+Expand groups to change individual accounts or categories. A partial check
+means some children are selected. Each picker's **Select all** and **Select
+none** work independently. The report excludes transfers, pending transactions
+and opening balances. Categorized refunds reduce the matching total before
+ranking. Net credits keep their signed amounts outside the positive shares.
+Changing chart or grouping applies the current selections. Returning through
+**All insights** keeps the report choices in its link.
+
 **Spending overview** shows the six months ending in the selected month.
 Open **Spending accounts** to include on-budget or off-budget accounts, or
 **Categories** for groups, individual expense categories and Uncategorized.

@@ -447,3 +447,30 @@ test('contributor previews show safe text, stay in the viewport and support hove
   plot.events.click(event(one));
   assert.equal(panel.hidden, true);
 });
+
+test('calendar presets disable both date fields and view switches submit the live selection', () => {
+  const {initSpendingPeriod} = harness();
+  const period = {value: 'month', addEventListener(name, handler) {this[name] = handler;}};
+  const dates = [{}, {}];
+  const panel = {querySelectorAll: () => dates};
+  const radios = ['overview_view', 'overview_group'].map(name => ({
+    name, addEventListener(event, handler) {this[event] = handler;},
+  }));
+  let submissions = 0;
+  const form = {
+    elements: {namedItem: name => name === 'overview_period' ? period : null},
+    querySelector: selector => selector === '[data-spending-dates]' ? panel : null,
+    querySelectorAll: () => radios,
+    requestSubmit() {submissions++;},
+  };
+  initSpendingPeriod(form);
+  assert.ok(panel.hidden && dates.every(field => field.disabled && !field.required));
+  period.value = 'custom';
+  period.change();
+  assert.ok(!panel.hidden && dates.every(field => !field.disabled && field.required));
+  radios.forEach(radio => radio.change());
+  assert.equal(submissions, 2);
+  period.value = 'last6';
+  period.change();
+  assert.ok(panel.hidden && dates.every(field => field.disabled));
+});

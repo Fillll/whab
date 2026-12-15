@@ -324,6 +324,25 @@ export function initMonthlyFilter(picker) {
   };
 }
 
+function initSpendingPeriod(form) {
+  const period = form.elements?.namedItem('overview_period');
+  if (!period) return;
+  const dates = form.querySelector('[data-spending-dates]');
+  function sync() {
+    dates.hidden = period.value !== 'custom';
+    for (const input of dates.querySelectorAll('input')) {
+      input.disabled = dates.hidden;
+      input.required = !dates.hidden;
+    }
+  }
+  period.addEventListener('change', sync);
+  sync();
+  // Commit any pending filter choices along with the chart or grouping switch.
+  for (const radio of form.querySelectorAll('input[type="radio"]')) {
+    radio.addEventListener('change', () => form.requestSubmit());
+  }
+}
+
 export function initMonthlyInsights({root, navigate}) {
   dismissPreview?.();
   dismissFilter?.();
@@ -331,7 +350,10 @@ export function initMonthlyInsights({root, navigate}) {
   const form = report ? report.querySelector('[data-monthly-insight-filters]')
     : root.querySelector('[data-pace-controls][data-monthly-filter-max-fields]') || root.querySelector('[data-overview-form]');
   if (form) {
-    if (form.hasAttribute?.('data-overview-form')) initOverview(root);
+    if (form.hasAttribute?.('data-overview-form')) {
+      initOverview(root);
+      initSpendingPeriod(form);
+    }
     const maxFields = Number(form.dataset?.monthlyFilterMaxFields);
     const limitError = maxFields && form.querySelector('[data-monthly-filter-limit-error]');
     const writeSelections = Array.from((report || form).querySelectorAll('[data-monthly-filter]'), initMonthlyFilter).filter(Boolean);
@@ -346,7 +368,9 @@ export function initMonthlyInsights({root, navigate}) {
       }
       const url = new URL(form.action);
       url.search = filters;
-      const focus = report ? undefined : form.hasAttribute?.('data-overview-form') ? '[data-overview-apply]'
+      const selectedRadio = form.elements?.namedItem('overview_period') && form.querySelector('input[type="radio"]:focus');
+      const focus = selectedRadio ? `input[name="${selectedRadio.name}"]:checked`
+        : report ? undefined : form.hasAttribute?.('data-overview-form') ? '[data-overview-apply]'
         : event.submitter?.matches('[data-pace-apply-filters]')
         ? '[data-pace-apply-filters]' : '[data-pace-apply]';
       if (!(await navigate(url, focus))) location.assign(url);
