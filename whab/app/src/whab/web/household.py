@@ -1,14 +1,17 @@
-"""Fixed-budget HTTPS surface. No registry, provider, local or plugin routers."""
+"""Fixed shared ledger and separately authorized household browser routes."""
 
 import re
 from urllib.parse import parse_qsl, urlencode
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse, RedirectResponse, Response
+from starlette.concurrency import run_in_threadpool
 
 from whab.budgets.container import encode_container
 from whab.budgets.document import new_manifest
+from whab.household_accounts import Accounts
 from whab.web.errors import install_error_handlers
+from whab.web.household_access import browser_app, private_plugins, resolve
 from whab.web.middleware import install_middleware
 from whab.web.navigation import budget_key, page_url
 from whab.web.routes.ledger import create_router as ledger_router
@@ -60,18 +63,22 @@ class _Routing:
         return list(self.keys)
 
 
-def _surface(state, policy):
+def _surface(state, policy, *, shared=True, demo=False):
     # Reuse the budget's existing services. This isolated router has no startup,
     # worker, provider, general plugin API, budget switcher or administrative API.
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
     install_middleware(app, None, household_authority=policy.authority)
     install_error_handlers(app)
     for router in (
-        *state.household_routes(display_name=policy.display_name),
+        *state.household_routes(display_name=policy.display_name if shared else None, demo=demo),
         ledger_router(state.ledger_service, household=True),
         receipts_router(state.receipt_service),
     ):
         app.include_router(router)
+
+    if demo:
+        return app
+    app.include_router(private_plugins(state.plugin_manager))
 
     @app.get("/api/budget/export")
     def download():
@@ -118,8 +125,16 @@ class HouseholdAccess:
         keys = (permanent_key, self.key) if policy.alias else (permanent_key,)
         self.routing = _Routing(self.state.host, keys)
         self.app = _surface(self.state, policy)
+        self.accounts = Accounts(self.state.host.settings, policy)
+        self.state.host.household_accounts = self.accounts
+        self.access = browser_app(self.state.host, self.accounts, policy, self.key)
+        self.private = {}
 
-    def route(self, scope, generation):
+    def route(self, scope, generation, *, routing=None, identifier=None, key=None):
+        routing = routing or self.routing
+        identifier = identifier or self.identifier
+        key = key or self.key
+        workspace = "demo" if identifier == "demo" else "personal"
         path = scope["path"]
         raw = scope.get("raw_path", b"").lower()
         if (
@@ -131,16 +146,48 @@ class HouseholdAccess:
             return None
         if not path.startswith("/budgets/"):
             return None
-        key, _, tail = path.removeprefix("/budgets/").partition("/")
-        if key not in self.routing.keys:
+        requested_key, _, tail = path.removeprefix("/budgets/").partition("/")
+        if requested_key not in routing.keys:
             return None
         query = scope.get("query_string", b"")
         if tail.startswith("api/"):
             if tail.startswith("api/budgets/"):
-                if tail != f"api/budgets/{self.identifier}/export":
+                if tail != f"api/budgets/{identifier}/export":
                     return None
                 tail = "api/budget/export"
-            if tail == "api/status":
+            if tail == "api/status" or (
+                workspace == "demo"
+                and tail
+                not in {
+                    "api/workspace",
+                    "api/ui/preferences",
+                    "api/ui/theme",
+                    "api/receipts",
+                    "api/receipts/index",
+                }
+            ):
+                return None
+            if scope.get("whab.read_only") and tail in ("api/export", "api/budget/export"):
+                return None
+            if (
+                scope.get("whab.read_only")
+                and scope["method"] not in ("GET", "HEAD")
+                and not (
+                    scope["method"] == "POST"
+                    and tail
+                    in {
+                        "api/receipts/index",
+                        "api/subscriptions/insight",
+                        "api/subscriptions/report",
+                        "api/history/search",
+                        "api/transfers/query",
+                    }
+                )
+            ):
+                return None
+            if tail.startswith("api/access/") and not getattr(
+                scope.get("whab.identity"), "owner", False
+            ):
                 return None
             try:
                 values = parse_qsl(
@@ -149,7 +196,7 @@ class HouseholdAccess:
             except ValueError:
                 return None
             if any(
-                (k == "workspace" and v != "personal")
+                (k == "workspace" and v != workspace)
                 or k in ("include_credentials", "as_copy", "budget_id", "budgetId")
                 for k, v in values
             ):
@@ -157,13 +204,13 @@ class HouseholdAccess:
             values = [
                 (k, v.upper() if k == "currency" else v) for k, v in values if k != "workspace"
             ]
-            query = urlencode([*values, ("workspace", "personal")]).encode()
+            query = urlencode([*values, ("workspace", workspace)]).encode()
             path = "/" + tail
         elif tail.startswith(f"ui/{generation}/static/"):
             path = "/" + tail
         elif _PAGE.fullmatch(tail):
             # Search forms and pagination also derive links from the request path.
-            path = f"/budgets/{self.key}/{tail}"
+            path = f"/budgets/{key}/{tail}"
         else:
             return None
         return {
@@ -172,12 +219,50 @@ class HouseholdAccess:
             "raw_path": path.encode(),
             "query_string": query,
             "headers": [(k, v) for k, v in scope["headers"] if k.lower() != b"cookie"],
-            "whab.workspace": "personal",
-            "whab.budget_key": self.key,
-            "whab.budget_id": self.identifier,
-            "whab.personal_key": self.key,
-            "whab.routing": self.routing,
+            "whab.workspace": workspace,
+            "whab.budget_key": key,
+            "whab.budget_id": identifier,
+            "whab.personal_key": self.key if workspace == "demo" else key,
+            "whab.routing": routing,
         }
+
+    async def _private_budget(self, scope, receive, send, user, key):
+        """Only an already opened, explicitly authorized ledger can supply these routes."""
+        identifier = "default" if key == "home" else key
+        if (
+            not user
+            or not user.permission(identifier)
+            or key == "default"
+            or identifier == self.identifier
+        ):
+            return False
+        demo = identifier == "demo"
+        entry = self.state.host.applications.get(self.identifier if demo else identifier)
+        if entry is None:
+            return False
+        state = entry[0].state
+        if state.storage_plugin not in ("sqlite", "json") or state.ledger_service.budget_id != (
+            self.identifier if demo else identifier
+        ):
+            return False
+        scope = {**scope, "whab.read_only": user.permission(identifier) == "view"}
+        async with state.budget_runtime.request() as lease:
+            visual = lease.service("visual")
+            if visual.plugin_id != "web":
+                return False
+            target = self.route(
+                scope,
+                visual.generation,
+                routing=_Routing(self.state.host, (key,)),
+                identifier=identifier,
+                key=key,
+            )
+            if target is None:
+                return False
+            if identifier not in self.private:
+                self.private[identifier] = _surface(state, self.policy, shared=False, demo=demo)
+            await self.private[identifier](target, receive, send)
+            return True
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -192,29 +277,49 @@ class HouseholdAccess:
             from whab.budgets.host import RuntimeTransitionError
 
             try:
-                async with runtime.request():
-                    with runtime.lease() as lease:
-                        visual = lease.service("visual")
-                        if (
-                            visual.plugin_id == "web"
-                            and self.state.ledger_service.budget_id == self.identifier
-                            and self.state.host.default_id == self.identifier
-                        ):
-                            if (
-                                scope["path"] == "/"
-                                and scope["method"] == "GET"
-                                and not scope.get("query_string")
-                            ):
-                                response = RedirectResponse(
-                                    page_url(self.key),
-                                    status_code=303,
-                                    headers={"Cache-Control": "no-store"},
-                                )
-                            else:
-                                target = self.route(scope, visual.generation)
-                                if target is not None:
-                                    await self.app(target, receive, send)
-                                    return
+                async with runtime.request() as lease:
+                    if (
+                        lease.service("visual").plugin_id != "web"
+                        or self.state.ledger_service.budget_id != self.identifier
+                        or self.state.host.default_id != self.identifier
+                    ):
+                        await response(scope, receive, send)
+                        return
+                    user = (
+                        await run_in_threadpool(resolve, self.accounts, scope)
+                        if any(k.lower() == b"cookie" for k, _ in scope["headers"])
+                        else None
+                    )
+                    scope = {**scope, "whab.identity": user}
+                    if scope["path"].startswith("/api/access/"):
+                        await self.access({**scope, "whab.workspace": "personal"}, receive, send)
+                        return
+                    key = (
+                        scope["path"].split("/")[2]
+                        if scope["path"].startswith("/budgets/")
+                        else None
+                    )
+                    if key and key not in self.routing.keys:
+                        if await self._private_budget(scope, receive, send, user, key):
+                            return
+                        await response(scope, receive, send)
+                        return
+                    visual = lease.service("visual")
+                    if (
+                        scope["path"] == "/"
+                        and scope["method"] == "GET"
+                        and not scope.get("query_string")
+                    ):
+                        response = RedirectResponse(
+                            page_url(self.key),
+                            status_code=303,
+                            headers={"Cache-Control": "no-store"},
+                        )
+                    else:
+                        target = self.route(scope, visual.generation)
+                        if target is not None:
+                            await self.app(target, receive, send)
+                            return
             except RuntimeTransitionError:
                 pass
         await response(scope, receive, send)

@@ -109,7 +109,8 @@ export function initSubscriptions() {
         const category = el('td'); category.append(el('span', row.category), el('small', row.account));
         const label = el('td', row.status.replaceAll('-', ' ')); label.append(el('small', `${row.cadence} · ${row.source || 'unchecked'}`));
         const actions = el('td'); actions.dataset.subscriptionsMutation = '';
-        if (row.status !== 'excluded') {
+        if (getContext().readOnly) actions.textContent = 'View only';
+        else if (row.status !== 'excluded') {
           const choice = field(actions, 'Subscription label', `label-${row.id}`, 'select');
           option(choice, '', 'Choose…'); option(choice, 'no', 'Not a subscription');
           for (const cadence of ['monthly', 'annual', 'quarterly', 'weekly', 'unknown']) option(choice, cadence, `Subscription · ${cadence}`);

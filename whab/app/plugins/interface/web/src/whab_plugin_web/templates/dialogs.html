@@ -163,12 +163,14 @@
       <button type="button" data-dialog="appearance-settings-page" data-settings-section>{{ icon('image', 18) }}<span>Appearance</span></button>
       {% if not household %}<button type="button" data-dialog="plugins-dialog" data-settings-section aria-current="page">{{ icon('settings', 18) }}<span>Plugins</span></button>{% endif %}
       {% if household %}<button type="button" data-dialog="plugins-dialog" data-settings-section aria-current="page">{{ icon('budget', 18) }}<span>Budget</span></button>{% endif %}
+      {% if access_mode %}<button type="button" data-dialog="access-page" data-settings-section>{{ icon('settings', 18) }}<span>{{ 'People' if access_mode=='local' else 'Access' }}</span></button>{% endif %}
       <button type="button" data-dialog="budget-history-page" data-settings-section>{{ icon('clock', 18) }}<span>Budget history</span></button>
       <button type="button" data-dialog="about-dialog" data-settings-section>{{ icon('help', 18) }}<span>About</span></button>
     </nav>
     <div class="settings-brand"><img src="{{ ui_asset_prefix|default(asset_prefix) }}/static/logo.svg?v={{ web_asset_version }}" alt="" width="28" height="28"><strong>WHAB</strong><span>{{ version }}</span></div>
   </aside>
   <div class="settings-content" data-settings-content>
+{% if access_mode %}{% include "access.html" %}{% endif %}
 <article data-settings-page hidden id="appearance-settings-page" aria-label="Appearance">
   {{ heading('Appearance', 'Make WHAB comfortable to use in this browser.', false) }}
   <label class="modal-form">Budget theme
@@ -216,10 +218,14 @@
 {% endmacro %}
 {% if household %}
 <article data-settings-page hidden id="plugins-dialog" aria-label="Budget">
-  {{ heading('Budget', 'Manage this budget on your household network.', false) }}
-  {{ budget_currency() }}
+  {{ heading('Budget', 'View this budget on your household network.' if read_only else 'Manage this budget on your household network.', false) }}
+  <button type="button" class="button secondary" data-dialog="access-page">Passkey and budget access {{ icon('chevron-right', 14) }}</button>
+  {% if read_only %}<p class="settings-notice">View only. Open Access to change budgets.</p>{% endif %}
+  <div {% if read_only %}hidden{% endif %}>{{ budget_currency() }}</div>
+  {% if not read_only %}
   <a download class="button secondary" href="{{ api_prefix }}/export">Download transactions</a>
   <a class="button secondary" download href="{{ api_prefix }}/budget/export">Download ledger</a>
+  {% endif %}
 </article>
 {% else %}
 <article data-settings-page hidden id="budgets-dialog" aria-label="Budgets" data-workspace="{{ workspace }}">

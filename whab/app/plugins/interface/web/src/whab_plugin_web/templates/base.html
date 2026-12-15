@@ -73,6 +73,7 @@
       {{ 'Demo budget' if workspace=='demo' else budget_name|default('My budget') }} {{ icon('chevron-right', 14) }}<span>{{ page|capitalize }}</span>
     </div>
     <div class="topbar-right">
+      {% if read_only %}<span class="mode-badge">View only</span>{% endif %}
       {% if workspace=='demo' or status.environment=='sandbox' %}<span class="mode-badge {% if workspace=='demo' %}demo {% endif %}">{{ 'Sample data' if workspace=='demo' else 'Sandbox mode' }}</span>{% endif %}
       <button type="button" class="amount-privacy-toggle" data-amount-privacy-toggle aria-pressed="false" aria-label="Hide amounts" title="Hide amounts" hidden><span class="amount-privacy-eye-open">{{ icon('eye', 20) }}</span><span class="amount-privacy-eye-closed">{{ icon('eye-closed', 20) }}</span></button>
       <span class="sr-only" data-amount-privacy-status role="status" aria-live="polite"></span>

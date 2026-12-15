@@ -1,6 +1,6 @@
 # Household HTTPS on Linux
 
-This optional surface gives **every client that can reach it full editing, history and download rights to one budget**. There is no WHAB login. A hostname and a server certificate do not authenticate clients. PRODUCT must first restrict reachability to trusted LAN and home VPN clients, including guest, wireless and IPv6 isolation. Never expose this port on the Internet. Keep the normal administrative socket on loopback only. Never proxy, forward, publish or rewrite the local listener.
+This optional surface gives **every client that can reach it full editing, history and download rights to one budget**. Passkeys can grant additional private access. Signing out leaves the shared budget editable. A hostname and a server certificate do not authenticate clients. PRODUCT must first restrict reachability to trusted LAN and home VPN clients, including guest, wireless and IPv6 isolation. Never expose this port on the Internet. Keep the normal administrative socket on loopback only. Never proxy, forward, publish or rewrite the local listener.
 
 ## Prepare offline
 
@@ -45,11 +45,64 @@ built-in budget's `home` bookmark still opens the same view. The Web interface
 updates the address in place, preserving the selected account, month, currency
 and filters. Generated API, asset and download links retain the permanent scope.
 
-Only the current household name and the configured budget's permanent address
-work here. The listener never looks up names in the local budget catalog.
+Without a signed-in session, only the current household name and the configured
+budget's permanent address work here. A shared URL never resolves a name
+through the installation catalog.
 The saved ledger, its ID and its local name stay unchanged. To undo this
 setting, remove the field at the next authorized restart. If you change or
 remove the name, update bookmarks that used the previous custom name.
+
+## Private access with passkeys
+
+Keep the same trusted HTTPS origin, private network and single owner. Installing
+this feature creates no people, invites or passkeys. The shared budget stays
+editable and downloadable by everyone who can reach the household site.
+Additional grants cannot restrict that existing access.
+
+1. In the **local loopback interface**, open the configured startup budget and
+   choose **Settings → People**. Use the person's name. Choose **Owner** for
+   the installation owner, or choose each additional budget's **View only** or
+   **Can edit** permission for a member. All other private budgets stay hidden.
+2. Choose **Create invitation** and share the single-use code privately with the
+   intended person. It expires in ten minutes. Keep it out of URLs, logs, chat,
+   screenshots and shell history. A fresh code is needed if setup is canceled.
+3. On the Mac, visit the usual household URL with a trusted certificate. Open
+   **Settings → Access → Use an invitation or recover access**. Enter the code,
+   create a passkey, then choose **Verify new passkey** and complete device
+   verification. Never create someone else's passkey for them.
+4. For later visits, choose **Sign in with a passkey**. Select **Stay signed in**
+   only on a trusted browser. This keeps the session for 30 days. Otherwise a
+   browser session lasts at most 12 hours. Under **Signed-in browsers**, sign out
+   here or revoke another session. An expired or revoked session loses private
+   access on its next request. Return to the household home page to sign in.
+5. Under **Your budgets**, select a budget, enter its password when needed and
+   choose **Open selected budget**. Private browsing leaves the shared startup
+   budget and local selection alone. Existing local Web budgets using SQLite
+   or JSON are supported. Reopen a dormant budget from this list after restart.
+   Opening a budget starts its usual services, including any configured due work.
+   Owners also see the fictional Demo in view-only mode.
+6. For an owner, **Manage plugins for current budget** shows installed choices
+   for the open personal budget. Check dependencies and choose **Save selection
+   for restart**. Storage, visual and server controls, package installation,
+   provider setup, secrets and service operations remain local. This does not
+   restart the service. Viewers of a private budget can read reports, including
+   Subscriptions. Manual labels follow the same editing grant as other changes.
+
+**Recovery and revocation.** The loopback owner interface remains available
+without a passkey. Under **People**, use **Sign out all** to revoke a person's
+sessions or **Remove access** to remove their key and grants. **Recover** issues
+a replacement invitation. The old key works until the new passkey is verified,
+then the previous sessions and key are invalidated. For suspected compromise,
+remove access immediately before inviting the person again.
+
+The host stores public passkey records, grants and hashed session tokens in a
+private file under `WHAB_HOME/access/`, separate from budget files. Treat
+that directory as sensitive. The environment, household HTTPS origin and
+startup ID scope these records. Changing any of those requires new invitations
+on that scope. Display-name changes preserve them. Pending challenges expire
+in two minutes. Pending invitations and challenges disappear on restart.
+The browser cookie is Secure, HttpOnly, host-only and SameSite Strict.
+Private keys stay with the authenticator. No device trust settings change.
 
 ## One service and one schedule
 
@@ -103,7 +156,7 @@ in that environment. It does not start the original budget's services.
 The first command targeting it checks the same native identity and opens it
 under the existing owner with its own storage, plugins and job policies.
 Due work can start at that point. Use the ID if names are ambiguous.
-The household URL and permissions stay fixed to the startup budget.
+The shared household URL and anonymous permissions stay fixed to the startup budget.
 
 If the original is absent, remote, or cannot be verified read-only, it is
 omitted from the local catalog. A changed or missing ledger cannot be
@@ -140,12 +193,12 @@ budget address. POST to `api/subscriptions/insight` for preview or filtered
 totals, `api/subscriptions/report` for the payment review and
 `api/subscriptions/label` to save a manual decision with its observed payment
 fingerprint, budget revision and request ID. These use the personal workspace
-of the startup budget. Enabling plugins, changing classification mode, provider
-connections, job controls and scans remain local. Stored settings are preserved.
+of the selected authorized budget. Classification mode, provider connections,
+job controls and scans remain local. Stored settings are preserved.
 
 ## Acceptance and reversal
 
 1. Before startup require a verified receipt. In the synthetic fixture only, prove that a second owner is refused and that stopping and restarting preserves a manual edit. With the service stopped, removal of the opt-in flag on the next start restores loopback-only mode. Firewall isolation must be in place throughout.
 2. On macOS and iOS Safari, test both trusted LAN and VPN. Open `https://house.example.test:9443/`. Require normal certificate validation. Check the configured name in the address and page header. Without `display_name`, expect the chosen UUID or `home` in the address. Reopen a permanent bookmark with a dated, filtered account register and confirm the same selections. Bookmark Budget, Transactions, Insights and Accounts. Exercise history, theme, a manual account, a category and transaction, a receipt, CSV and ledger export. Check persistence from the local admin. Downloads are limited to this personal ledger. The portable export creates a fresh budget identity and omits private plugin state and connection credentials.
-3. Verify that the same links from untrusted networks are unreachable. An alternate TLS name, missing SNI, foreign Origin, missing write Origin, forwarded headers, other budget UUID, name or cookie, Demo, unscoped APIs, switching and credential export must all fail or remain pinned. No budget catalog, plugin administration, arbitrary plugin routes, imports, provider enumeration, shared connection operations, revocation, schedule changes, local administration, remote protocol or webhook handlers are served here. Those interfaces retain their existing local or signed access requirements on their original routes. Check the fictional shared registry is unchanged.
-4. The isolated regression suite is `python -m pytest tests/web/test_household.py tests/test_host_lifecycle.py tests/test_bank_jobs.py`. It requires no private DNS or banking traffic. For reversal after any write, stop all owners, perform a new [offline transfer](offline-transfer.md) to a fresh home, then repeat acceptance. Never boot the old stale copy alongside it.
+3. With no signed-in browser session, verify that the same links from untrusted networks are unreachable. An alternate TLS name, missing SNI, foreign Origin, missing write Origin, forwarded headers, other budget UUID, name or cookie, Demo, unscoped APIs, switching and credential export must all fail or remain pinned. The anonymous surface has no budget catalog, plugin administration, arbitrary plugin routes, imports, provider enumeration, shared connection operations, revocation, schedule changes, local administration, remote protocol or webhook handlers. Those interfaces retain their existing local or signed access requirements on their original routes. Check the fictional shared registry is unchanged.
+4. The isolated regression suite is `python -m pytest tests/web/test_household.py tests/web/test_household_access.py tests/test_host_lifecycle.py tests/test_bank_jobs.py`. It requires no private DNS or banking traffic. For reversal after any write, stop all owners, perform a new [offline transfer](offline-transfer.md) to a fresh home, then repeat acceptance. Never boot the old stale copy alongside it.

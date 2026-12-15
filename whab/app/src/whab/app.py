@@ -676,6 +676,9 @@ def create_app(store=None, settings=None, plugins=None, bank_services=None, *, b
         # This pure ASGI lease lasts through the complete response body.
         app.add_middleware(BudgetRuntimeRequests, runtime=runtime)
         install_error_handlers(app)
+        from whab.web.household_access import local_router as household_admin_router
+
+        app.include_router(household_admin_router(budget_host))
         app.include_router(health_router())
         app.include_router(import_resources_router(registry))
         app.include_router(bank_resources_router(registry))
@@ -724,13 +727,13 @@ def create_app(store=None, settings=None, plugins=None, bank_services=None, *, b
         )
         # The private listener reuses this ledger's visual and preference services.
         # It never mounts the local application's dispatch, switcher or plugin APIs.
-        def household_routes(*, display_name=None):
+        def household_routes(*, display_name=None, demo=False):
             return (
                 visual_resources_router(worker_home, runtime), view_preferences.router(),
                 pages_router(
                     store, {}, {}, registry, templates, settings.plaid_env, visual_ui,
                     budget_name=display_name or (budget_session.name if budget_session else "My budget"),
-                    service=service, preferences=view_preferences, household=True,
+                    service=service, preferences=view_preferences, household=True, household_demo=demo,
                 ),
             )
         app.state.household_routes = household_routes
