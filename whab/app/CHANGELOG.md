@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.113.0 — 2026-12-15
+
+PR: [#265](https://github.com/Fillll/whab/pull/265)
+
+- Add the opt-in reporting.insights v6 contract for scoped cash activity and balanced report lines. Bundle the optional Cash flow report.
+
 ## 2.112.0 — 2026-12-15
 
 PR: [#264](https://github.com/Fillll/whab/pull/264)
