@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.109.0 — 2026-12-14
+
+PR: [#261](https://github.com/Fillll/whab/pull/261)
+
+- Compare spending by group or category across inclusive calendar ranges, with explicit account and category selections and a lightweight gallery preview.
+
 ## 2.108.0 — 2026-12-14
 
 PR: [#260](https://github.com/Fillll/whab/pull/260)

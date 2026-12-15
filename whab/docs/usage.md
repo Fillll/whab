@@ -317,6 +317,20 @@ currency, and selected month. The gallery shows each preview's period. Open
 a report to change its month using the menus or arrows, or use the date
 controls inside a multi-month report.
 
+Open **By category** to compare posted spending as ranked **Linear** bars,
+a **Treemap** sized by share or a **Pie**. Switch between **Groups** and
+**Categories** without resetting your choices. The gallery shows the selected
+month's on-budget groups. The report starts there too.
+
+Use **Period** for the selected month, this month, the last three or six
+months ending in the selected month, this or last calendar year, or the full
+year shown in the header. **Custom dates** includes both days. Select entire
+account sections or category groups, or expand them to pick individual items.
+**Select none** in either picker gives an empty report. Use **Apply** to
+update it and **Reset** to restore the defaults. Credits reduce spending.
+Negative balances appear separately in the list and reduce the net total.
+The chart shares use only positive balances.
+
 In **Spending overview**, choose accounts and expense categories, then
 **Apply**. Expand either account section or a category group to pick
 individual entries. The default includes all on-budget accounts. **Select all**

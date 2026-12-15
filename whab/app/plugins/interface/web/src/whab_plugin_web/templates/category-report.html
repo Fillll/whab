@@ -1,0 +1,27 @@
+{% from 'spending-plot.html' import treemap, pie, legend with context %}
+{% set opts = overview_options %}
+{% if not opts.error %}
+  {% set plot = spending_plot(category_rows, expense_groups) %}
+  <section class="spending-breakdown" data-spending-chart="{{ opts.view }}" data-breakdown="{{ opts.group_by }}"
+           data-private-content="Chart and amounts hidden" aria-labelledby="breakdown-heading">
+    <div class="spending-caption">
+      <div>
+        <h2 id="breakdown-heading">Spending by {{ opts.group_by }}</h2>
+        <span class="subtle-label">{{ date_label(opts.start) }} – {{ date_label(opts.end) }} · {{ currency }}</span>
+      </div>
+      <div><span class="subtle-label">Net spending</span><strong>{{ exact_money(plot.net, currency) }}</strong></div>
+    </div>
+    {% if plot.rows %}
+      <div class="spending-layout{% if opts.view != 'linear' and plot.positive %} with-plot{% endif %}">
+        {% if plot.positive and opts.view == 'treemap' %}{{ treemap(plot) }}
+        {% elif plot.positive and opts.view == 'pie' %}{{ pie(plot) }}{% endif %}
+        {{ legend(plot, opts.view == 'linear') }}
+      </div>
+      {% if plot.total != plot.net %}
+        <p class="subtle-label">Shares use {{ exact_money(plot.total, currency) }} in positive spending. Net credits reduce the total and appear separately in the list.</p>
+      {% endif %}
+    {% else %}
+      <p class="empty-inline" role="status" data-report-empty>No net spending matches these filters.</p>
+    {% endif %}
+  </section>
+{% endif %}

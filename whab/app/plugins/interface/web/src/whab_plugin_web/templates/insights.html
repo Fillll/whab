@@ -33,7 +33,8 @@
 {% endmacro %}
 <section class="insight-page" data-insight-report="{{ selection.report }}" aria-labelledby="insight-report-title">
   {% if selection.report != 'gallery' %}
-    <a class="insight-back" data-insight-back href="{{ url('insights') }}">{{ icon('chevron-left', 14) }} All insights</a>
+    {% set return_filters = dict(overview_filters, return_report=selection.report, **tag_query) if selection.report == 'categories' and overview_filters is defined and (overview_filters or tag_query) else {} %}
+    <a class="insight-back" data-insight-back href="{{ url('insights', **return_filters) }}">{{ icon('chevron-left', 14) }} All insights</a>
   {% endif %}
   <div class="insight-page-heading">
     <h1 id="insight-report-title">{{ title }}</h1>

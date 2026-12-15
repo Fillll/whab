@@ -1,6 +1,7 @@
 {% macro tile(report, title, period, featured=false) -%}
+  {% set saved = dict(overview_filters|default({}), **tag_query) if request.query_params.get('return_report') == report else {} %}
   <a class="insight-tile{% if featured %} is-featured{% endif %}" data-insight-tile="{{ report }}"
-     href="{{ url('insights', insight_report=report) }}" aria-labelledby="insight-tile-{{ report }}">
+     href="{{ url('insights', insight_report=report, **saved) }}" aria-labelledby="insight-tile-{{ report }}">
     <div class="insight-tile-heading">
       <div>
         <h2 id="insight-tile-{{ report }}">{{ title }}</h2>
@@ -97,7 +98,21 @@
     </button>
   {% endif %}
   {% call tile('categories', builtins.categories, month_label(month)) %}
-    {% if spending or uncategorized %}
+    {% if category_rows is defined %}
+      {% from 'spending-plot.html' import treemap with context %}
+      {% set plot = spending_plot(category_rows, expense_groups) %}
+      {% if plot.positive %}
+        <div class="insight-preview" data-private-content="Chart and amounts hidden">
+          {{ treemap(plot, true) }}
+          <ul class="insight-preview-legend">
+            {% for row in plot.positive[:4] %}<li><i class="monthly-chart-swatch" style="--series-color:{{ row.color }}" aria-hidden="true"></i>{{ row.label }}</li>{% endfor %}
+            {% if plot.positive|length > 4 %}<li>+{{ plot.positive|length - 4 }} more</li>{% endif %}
+          </ul>
+        </div>
+      {% else %}
+        <p class="empty-inline insight-preview">No category spending for this period.</p>
+      {% endif %}
+    {% elif spending or uncategorized %}
       <ul class="insight-preview-rows insight-preview" data-private-content="Amounts hidden">
         {% for row in spending[:3] %}{{ ranked_row(category_names[row.category.id], row.spent) }}{% endfor %}
         {% if uncategorized and spending|length < 3 %}{{ ranked_row('Uncategorized', uncategorized) }}{% endif %}

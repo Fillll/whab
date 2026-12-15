@@ -46,6 +46,9 @@
   </svg></div>
 </section>
 {% endif %}
+{% elif selection.report == 'categories' and category_rows is defined %}
+  {% include 'overview-filters.html' %}
+  {% include 'category-report.html' %}
 {% elif selection.report == 'categories' %}
 <section class="insight-report-rows" data-private-content="Amounts hidden">
     <h2 class="sr-only">Category breakdown</h2>
