@@ -11,7 +11,6 @@ from whab.plugins import StoreError
 
 from .api import Subscriptions
 from .engine import Engine
-from .insight import project
 
 
 class Request(BaseModel):
@@ -63,27 +62,8 @@ def router(context):
         if body.action in {"configure", "classify", "start", "stop"} and jobs is None:
             raise StoreError("Enable AI subscription classification for model-based scans, or label payments manually.")
         if body.action == "insight":
-            if body.preview and (body.filters or body.tags):
-                raise StoreError("Preview uses all plans. Open the report to filter.")
-            with context.service.operation_lock:
-                engine = Engine(feature.budget(body.workspace))
-                # An unlabelled budget has no plan candidates. Opening Insights
-                # should not scan the entire register to display an empty tile.
-                if engine.saved["labels"]:
-                    snapshot, rows = feature.snapshot(body.workspace)
-                    accounts, categories = snapshot["data"]["accounts"], snapshot["data"]["categories"]
-                else:
-                    rows, accounts, categories = (), (), ()
-                revision = context.service.revision
-            report = engine.report(rows, accounts, categories, body.month, body.currency, insight=True)
-            if body.tags:
-                plans = report["subscriptions"]
-                ids = [charge["id"] for plan in plans for charge in plan["charges"]]
-                matched = set(context.service.tagged_subscriptions(body.workspace, body.tags, ids))
-                for plan in plans:
-                    plan["charges"] = [charge for charge in plan["charges"] if charge["id"] in matched]
-            return {"budgetId": context.budget_id, "revision": revision,
-                    "data": project(report, body.month, body.currency, body.filters, preview=body.preview)}
+            return feature.subscription_insight(body.workspace, body.month, body.currency,
+                                                body.filters, body.tags, preview=body.preview)
         if body.action == "job":
             return jobs.status(body.workspace) if jobs is not None else idle()
         if body.action == "start":

@@ -3,6 +3,8 @@
     <p role="status">Loading subscriptions…</p>
     <noscript>Enable JavaScript to review subscription classifications.</noscript>
   </div>
+{% elif household %}
+  <p role="status">Subscriptions is unavailable for this budget.</p>
 {% else %}
   <p>Enable the Subscriptions plugin in Settings → Plugins to review your subscriptions.</p>
 {% endif %}

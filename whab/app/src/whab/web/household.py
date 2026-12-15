@@ -15,7 +15,7 @@ from whab.web.routes.ledger import create_router as ledger_router
 from whab.web.routes.receipts import create_router as receipts_router
 
 _PAGE = re.compile(
-    r"(?:accounts|(?:(?:[a-z0-9]+(?:-[a-z0-9]+)*/)?transactions|budget|insights)"
+    r"(?:accounts|(?:(?:[a-z0-9]+(?:-[a-z0-9]+)*/)?transactions|budget|insights|subscriptions)"
     r"/(?:current-month|[0-9]{4}-[0-9]{2})(?:/[a-z]{3})?)"
 )
 

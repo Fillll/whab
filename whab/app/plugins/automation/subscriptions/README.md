@@ -52,9 +52,19 @@ See [CLI examples](../../interface/cli/README.md#insights-for-agents).
 
 AI receives bounded payee names, amounts, currencies, billing days, occurrence counts and up to 24 observed months, with request-local transaction numbers. Account IDs, full transaction dates, notes, categories, balances, receipts and bank credentials are excluded. Model responses are strictly validated before a batch is saved. Each result is revalidated against the current transaction fingerprint before saving. Materially edited, deleted, pending, newly transferred or explicitly Opening Balance transactions are skipped; note/category changes do not discard valid results. New imports wait for the next explicit scan. Successful earlier batches survive a later provider or persistence error. The plugin uses sanitized coherent portable ledger snapshots and its own namespaced files through public SDK contracts. The base plugin imports no AI package. Its optional companion uses declared public APIs; no private cross-plugin imports or state access.
 
-The plugin owns classification, caching, corrections and report arithmetic. Web owns the sidebar button, review dialog and display. The host only supplies local settings namespaces. This local transport keeps existing HTTPS/Host/origin guards; it introduces no remote protocol operation or new financial fields. Disabling the plugin retains its saved state.
+The plugin owns classification, caching, corrections and report arithmetic. Web owns the sidebar button, review dialog and display. The host supplies scoped ledger access and delegates the report and manual decisions to this plugin. This local transport keeps existing HTTPS/Host/origin guards; it introduces no remote protocol operation or new financial fields. Disabling the plugin retains its saved state.
 
 Run `.venv/bin/python -m pytest plugins/automation/subscriptions/tests` from `whab/app/`. Tests use fictional records and mocked providers.
+
+## Household reports
+
+WHAB 2.106+ and Web 1.87+ can show **Insights → Subscriptions** for the
+selected household budget. The scoped adapter method `subscription_insight`
+returns the same aggregate preview and filtered report as the local view.
+Payment review and corrections use the existing public `report` and
+`set_label` operations. They preserve saved configuration and classifications,
+require no AI companion, and never request provider settings or a scan. A
+running classification job still prevents concurrent corrections.
 
 ## Background jobs
 

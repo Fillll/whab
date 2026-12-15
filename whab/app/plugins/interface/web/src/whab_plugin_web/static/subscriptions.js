@@ -13,6 +13,7 @@ export function money(value, currency) {
 export function initSubscriptions() {
   const dialog = document.getElementById('subscriptions-workspace');
   if (!dialog) return;
+  const household = getContext().household === true;
   const cache = document.getElementById('subscriptions-workspace-cache');
   const active = () => dialog.parentElement?.hasAttribute('data-subscriptions-mount');
   const content = dialog.querySelector('[data-subscriptions-content]');
@@ -28,7 +29,7 @@ export function initSubscriptions() {
     return api('/plugin-settings/subscriptions', {workspace: context.workspace, currency: context.currency, month: context.month, action, ...values});
   };
   const scope = () => `${getContext().apiPrefix}|${getContext().workspace}`;
-  const jobs = createSubscriptionJobs({call, scope,
+  const jobs = household ? null : createSubscriptionJobs({call, scope,
     onChange(value) {
       job = value; renderSubscriptionProgress(progress, job); lock(busy);
       if (error.dataset.subscriptionProgressError) {error.hidden = true; delete error.dataset.subscriptionProgressError;}
@@ -37,7 +38,7 @@ export function initSubscriptions() {
     onComplete() {if (active()) void perform(refresh);},
     onError(failure) {if (active()) {error.dataset.subscriptionProgressError = 'true'; error.textContent = `Progress could not be refreshed. Classification may still be running. ${failure.message}`; error.hidden = false;}}
   });
-  stopButton.addEventListener('click', () => {void perform(() => jobs.stop());});
+  stopButton?.addEventListener('click', () => {void perform(() => jobs.stop());});
   const format = value => money(value, getContext().currency);
   const amount = (tag, text) => {const node = el(tag, text); node.dataset.privateAmount = ''; node.dataset.privateCurrency = getContext().currency; return node;};
   async function perform(work) {
@@ -51,6 +52,7 @@ export function initSubscriptions() {
     for (const node of content.querySelectorAll('button,input,select')) node.disabled = value ||
       classificationRunning(job) && Boolean(node.closest('[data-subscriptions-mutation]')) ||
       !jobSupported && Boolean(node.closest('[data-subscriptions-start]'));
+    if (!stopButton) return;
     stopButton.hidden = !classificationRunning(job);
     stopButton.disabled = value || job?.status === 'stopping';
   }
@@ -60,11 +62,13 @@ export function initSubscriptions() {
   }
   async function refresh() {
     const token = viewGeneration, owner = scope();
-    const data = await call('status');
+    const {month, currency} = getContext();
+    const result = household ? await api('/subscriptions/report', {month, currency}) : null;
+    const data = household ? {...result.data, revision: result.revision} : await call('status');
     if (!active() || token !== viewGeneration || owner !== scope()) return;
     refreshOnIdle = false; last = data; jobSupported = Boolean(data.job);
-    if (data.job) jobs.accept(data.job);
-    else {error.textContent = 'Update the Subscriptions plugin to 1.1.0 or newer for background classification.'; error.hidden = false;}
+    if (jobs && data.job) jobs.accept(data.job);
+    else if (jobs) {error.textContent = 'Update the Subscriptions plugin to 1.1.0 or newer for background classification.'; error.hidden = false;}
     const scroll = dialog.scrollTop; render(last); dialog.scrollTop = scroll;
     if (status.textContent === 'Loading subscriptions…') status.textContent = '';
   }
@@ -110,10 +114,19 @@ export function initSubscriptions() {
           option(choice, '', 'Choose…'); option(choice, 'no', 'Not a subscription');
           for (const cadence of ['monthly', 'annual', 'quarterly', 'weekly', 'unknown']) option(choice, cadence, `Subscription · ${cadence}`);
           choice.value = row.status === 'not-subscription' ? 'no' : row.status === 'subscription' ? row.cadence : '';
+          let pending;
           const save = button('Save label', async () => {
             if (!choice.value) throw new Error('Choose a subscription label and billing interval.');
-            await call('override', {transactionId: row.id, fingerprint: row.fingerprint,
-              decision: {isSubscription: choice.value !== 'no', cadence: choice.value === 'no' ? 'unknown' : choice.value, score: 1}});
+            const payment = {transactionId: row.id, fingerprint: row.fingerprint};
+            const decision = {isSubscription: choice.value !== 'no', cadence: choice.value === 'no' ? 'unknown' : choice.value};
+            if (household) {
+              if (pending?.cadence !== decision.cadence || pending.isSubscription !== decision.isSubscription) {
+                pending = {...payment, ...decision, requestId: crypto.randomUUID(), revision: data.revision};
+              }
+              await api('/subscriptions/label', pending);
+            } else {
+              await call('override', {...payment, decision: {...decision, score: 1}});
+            }
             status.textContent = 'Saved for this payment and matching payments in this account.'; await refresh();
           }); actions.append(save);
         }
@@ -152,17 +165,21 @@ export function initSubscriptions() {
   function render(data) {
     content.replaceChildren();
     const actions = el('div', '', 'subscription-toolbar');
-    const modeField = el('div'); modeField.dataset.subscriptionsMutation = ''; actions.append(modeField);
-    const mode = field(modeField, 'Classification', 'classification-mode', 'select');
-    const supportsManual = typeof data.classificationMode === 'string';
-    if (supportsManual) option(mode, 'manual', 'Manual (no model)');
-    if (data.aiAvailable || !supportsManual) option(mode, 'ai', 'AI assisted');
-    mode.value = supportsManual ? data.classificationMode : 'ai';
-    if (supportsManual) mode.addEventListener('change', () => perform(async () => {await call('set-mode', {mode: mode.value}); await refresh();}));
-    if (filter === null) filter = mode.value === 'manual' ? 'all' : 'subscriptions';
-    const start = button(['stopped','failed','interrupted'].includes(job?.status) ? 'Resume unchecked transactions' : 'Classify unchecked transactions', () => classify(), 'button primary'); start.dataset.subscriptionsMutation = ''; start.dataset.subscriptionsStart = '';
+    let assisted = false;
+    if (!household) {
+      const modeField = el('div'); modeField.dataset.subscriptionsMutation = ''; actions.append(modeField);
+      const mode = field(modeField, 'Classification', 'classification-mode', 'select');
+      const supportsManual = typeof data.classificationMode === 'string';
+      if (supportsManual) option(mode, 'manual', 'Manual (no model)');
+      if (data.aiAvailable || !supportsManual) option(mode, 'ai', 'AI assisted');
+      mode.value = supportsManual ? data.classificationMode : 'ai';
+      if (supportsManual) mode.addEventListener('change', () => perform(async () => {await call('set-mode', {mode: mode.value}); await refresh();}));
+      const start = button(['stopped','failed','interrupted'].includes(job?.status) ? 'Resume unchecked transactions' : 'Classify unchecked transactions', () => classify(), 'button primary'); start.dataset.subscriptionsMutation = ''; start.dataset.subscriptionsStart = '';
+      assisted = mode.value === 'ai';
+      if (assisted && data.config.consent) actions.append(start);
+    }
+    if (filter === null) filter = assisted ? 'subscriptions' : 'all';
     actions.append(button('Refresh', refresh));
-    if (mode.value === 'ai' && data.config.consent) actions.append(start);
     content.append(actions);
     const summary = el('div', '', 'subscription-summary');
     const active = data.subscriptions.filter(row => row.active);
@@ -187,11 +204,11 @@ export function initSubscriptions() {
     const costs = el('details', '', 'subscription-costs');
     costs.append(el('summary', 'Cost breakdown and history'), breakdowns, history);
     content.append(costs);
-    if (mode.value === 'ai') {
+    if (assisted) {
       const configuration = el('details', '', 'llm-disclosure'); configuration.open = !data.config.consent;
       configuration.append(el('summary', 'AI classification settings')); content.append(configuration);
       void settings(data, configuration).catch(failure => {error.textContent = failure.message; error.hidden = false;});
-    } else {
+    } else if (!household) {
       content.append(el('p', 'Label payments below to build your subscription reports. No model or AI account is required.', 'settings-notice'));
       if (!data.aiAvailable && data.config.consent) content.append(el('p', 'Your saved AI settings are preserved. Enable AI subscription classification in Settings → Plugins to use them again.', 'settings-notice'));
     }
@@ -208,8 +225,8 @@ export function initSubscriptions() {
     if (busy) {refreshOnIdle = true; return;}
     void perform(refresh);
   }
-  window.addEventListener('pagehide', () => jobs.dispose(), {once:true});
-  document.addEventListener('whab:page-ready', () => {mount(); if (!busy) void jobs.refresh();});
-  void jobs.refresh(); mount();
+  window.addEventListener('pagehide', () => jobs?.dispose(), {once:true});
+  document.addEventListener('whab:page-ready', () => {mount(); if (!busy) void jobs?.refresh();});
+  void jobs?.refresh(); mount();
   return {detach};
 }

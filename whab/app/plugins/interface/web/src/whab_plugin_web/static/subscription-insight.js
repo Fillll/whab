@@ -162,7 +162,7 @@ export function initSubscriptionInsight(root) {
     if (!root.querySelector('[data-subscriptions-mount]')) selected = {};
     return;
   }
-  const {apiPrefix, workspace, currency, month, tagSelections} = getContext();
+  const {apiPrefix, workspace, currency, month, tagSelections, household, budgetId} = getContext();
   const key = JSON.stringify([apiPrefix, workspace, currency]);
   if (!report || key !== scope) selected = {};
   scope = key;
@@ -176,10 +176,12 @@ export function initSubscriptionInsight(root) {
     status.textContent = 'Loading subscription costs…';
     target.setAttribute('aria-busy', 'true');
     try {
-      const {data} = await api('/plugin-settings/subscriptions', {
-        workspace, month, currency, action:'insight', preview:Boolean(preview), filters,
-        ...(report && tagSelections && Object.keys(tagSelections).length ? {tags:tagSelections} : {}),
-      });
+      const query = {month, currency, preview:Boolean(preview), filters};
+      if (report && tagSelections && Object.keys(tagSelections).length) query.tags = tagSelections;
+      const result = household ? await api('/subscriptions/insight', query)
+        : await api('/plugin-settings/subscriptions', {workspace, action:'insight', ...query});
+      if (household && result.budgetId !== budgetId) throw new Error();
+      const {data} = result;
       if (!target.isConnected || serial !== request) return;
       if (data?.month !== month || data.currency !== currency || data.report !== 'subscriptions') throw new Error();
       if (preview) {

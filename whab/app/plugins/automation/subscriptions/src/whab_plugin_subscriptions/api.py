@@ -18,6 +18,7 @@ from .engine import (
 from .engine import (
     Engine as LabelStore,
 )
+from .insight import project
 
 __all__ = ["CADENCES", "DEFAULTS", "LabelStore", "Subscriptions", "digest", "excluded",
            "fingerprint", "install_ai", "pattern", "valid_decision"]
@@ -113,6 +114,30 @@ class Subscriptions:
         if save:
             engine.write()
         return engine.saved.get("tagHistory", [])[start:]
+
+    def subscription_insight(self, workspace, month, currency, filters, tags, *, preview=False):
+        """Aggregate-only read for the local interface and the fixed household budget."""
+        if preview and (filters or tags):
+            raise StoreError("Preview uses all plans. Open the report to filter.")
+        with self.context.service.operation_lock:
+            engine = LabelStore(self.budget(workspace))
+            # An unlabelled budget has no plan candidates. Opening Insights
+            # should not scan the entire register to display an empty tile.
+            if engine.saved["labels"]:
+                snapshot, rows = self.snapshot(workspace)
+                accounts, categories = snapshot["data"]["accounts"], snapshot["data"]["categories"]
+            else:
+                rows, accounts, categories = (), (), ()
+            revision = self.context.service.revision
+        report = engine.report(rows, accounts, categories, month, currency, insight=True)
+        if tags:
+            plans = report["subscriptions"]
+            ids = [charge["id"] for plan in plans for charge in plan["charges"]]
+            matched = set(self.context.service.tagged_subscriptions(workspace, tags, ids))
+            for plan in plans:
+                plan["charges"] = [charge for charge in plan["charges"] if charge["id"] in matched]
+        return {"budgetId": self.context.budget_id, "revision": revision,
+                "data": project(report, month, currency, filters, preview=preview)}
 
     def query(self, workspace, action, parameters):
         if set(parameters) != {"month", "currency"}:

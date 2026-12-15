@@ -22,8 +22,8 @@ const data = {
   report: 'subscriptions', month: '2024-02', currency: 'USD', estimatedMonthly: 1000, actualMonth: 12000,
   activePlans: 1, unknownPlans: 0, asOfDate: '2024-02-29',
 };
-function mount(api) {
-  const context = {el:element, api, getContext:() => ({...data, workspace:'personal', apiPrefix:'/sample'}),
+function mount(api, extra = {}) {
+  const context = {el:element, api, getContext:() => ({...data, workspace:'personal', apiPrefix:'/sample', ...extra}),
     pageUrl:({month}) => 'subscriptions/' + month, money:value => '$' + value / 100};
   vm.runInNewContext(source, context);
   return context;
@@ -99,4 +99,22 @@ test('Apply sends the checked labels, an explicit empty list selects none and Re
   reset.listeners.click();
   assert.deepEqual(applied, ['{"payee":["Studio"]}', '{"payee":[]}', '{}']);
   assert.ok(options.every(input => input.checked));
+});
+
+test('household previews use the manual report and reject another budget response', async () => {
+  const calls = [];
+  const view = mount(async (path, body) => {
+    calls.push([path, body]);
+    return {budgetId: calls.length === 1 ? 'garden' : 'other', data};
+  }, {household:true, budgetId:'garden'});
+  const tile = element('div');
+  const root = {querySelector:selector => selector === '[data-subscription-preview]' ? tile : null};
+  view.initSubscriptionInsight(root);
+  await tick();
+  assert.equal(calls[0][0], '/subscriptions/insight');
+  assert.deepEqual(Object.keys(calls[0][1]).sort(), ['currency','filters','month','preview']);
+  assert.equal(tile.children[0].children[0].children[1].children[0].textContent, '$10');
+  view.initSubscriptionInsight(root);
+  await tick();
+  assert.match(tile.textContent, /unavailable/);
 });
