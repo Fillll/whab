@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.92.0 — 2026-12-15
+
+PR: [#263](https://github.com/Fillll/whab/pull/263)
+
+- Show a numbered Top payees pie and gray Other slice on both views, with independent gallery controls and retained date and account choices.
+
 ## 1.91.0 — 2026-12-14
 
 PR: [#262](https://github.com/Fillll/whab/pull/262)

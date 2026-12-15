@@ -321,7 +321,10 @@ export function initAccountNavigation({beginInsights = () => null, onReplace = (
         sidebar.scrollTop = position.top;
         sidebar.scrollLeft = position.left;
       }
+      const payeePreview = generic && action !== 'none' && !canonical.searchParams.has('insight_report') &&
+        canonical.searchParams.get('return_report') === 'payees' && fresh.querySelector('.payee-preview');
       let focusTarget = focus === 'heading' ? fresh.querySelector('h1') : focus && fresh.querySelector(focus);
+      if (payeePreview && focus === 'heading') focusTarget = payeePreview.querySelector('[data-insight-tile="payees"]');
       if (searchPicker) {
         const freshSearch = fresh.querySelector('[data-transaction-search-picker]');
         if (freshSearch) {
@@ -330,13 +333,14 @@ export function initAccountNavigation({beginInsights = () => null, onReplace = (
         }
       }
       if (focusTarget) {
-        if (focus === 'heading') focusTarget.setAttribute('tabindex', '-1');
+        if (focus === 'heading' && !payeePreview) focusTarget.setAttribute('tabindex', '-1');
         focusTarget.focus({preventScroll: true});
         if (caret) focusTarget.setSelectionRange(...caret);
       }
       if (!refresh && getContext().pageFragments === true && (generic || action === 'none')) {
         const position = action === 'none' ? scrollPositions.get(canonical.href) : null;
         window.scrollTo?.({left: position?.left || 0, top: position?.top || 0, behavior: 'instant'});
+        if (payeePreview) payeePreview.scrollIntoView({block: 'start', behavior: 'instant'});
         if (position?.register) fresh.querySelector('[data-transaction-register]')?.dispatchEvent(
           new CustomEvent('whab:restore-register', {detail: position.register}));
       }

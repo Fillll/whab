@@ -1901,6 +1901,24 @@ strong {
 .overview-filters .monthly-insight-filter-panel { inline-size: min(330px, calc(100vw - 40px)); }
 .overview-filters [data-spending-dates][hidden] { display: none; }
 .overview-filters .spending-period { flex-basis: 142px; }
+.payee-preview { grid-column: 1 / -1; scroll-margin-top: 66px; }
+.insight-gallery .payee-preview:hover { background: var(--surface); border-color: var(--line); }
+.payee-link { align-items: center; min-height: 42px; margin-bottom: 12px; }
+.payee-link > span { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.payee-link:hover > span { text-decoration: underline; }
+.payee-preview .payee-reference { flex-basis: 110px; max-width: 132px; }
+.payee-preview .payee-reference[hidden] { display: none; }
+.payee-preview .overview-filters { padding-bottom: 18px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
+.payee-preview .spending-caption h3 { font-size: 14px; margin: 0 0 4px; }
+.payee-preview .spending-caption strong { font-size: 21px; }
+.payee-report .spending-layout.with-plot { grid-template-columns: minmax(220px, 2fr) minmax(330px, 3fr); align-items: center; }
+.payee-preview .spending-pie { max-width: 230px; }
+.payee-scope { margin: 18px 0 0; line-height: 1.5; }
+@container insight-page (max-width: 760px) {
+  .payee-report .spending-layout.with-plot { grid-template-columns: minmax(0, 1fr); }
+  .payee-report .spending-label { gap: 6px; }
+  .payee-report .spending-key li { column-gap: 5px; }
+}
 .spending-breakdown { padding-block: 22px; border-block: 1px solid var(--line); }
 .spending-caption { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px; margin-bottom: 24px; }
 .spending-caption h2 { margin: 0 0 4px; font-size: 18px; letter-spacing: -.025em; }

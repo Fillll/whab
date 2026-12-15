@@ -1,0 +1,35 @@
+{% from 'spending-plot.html' import pie, legend with context %}
+{% set gallery = selection.report == 'gallery' %}
+{% set opts = payee_options %}
+{% set plot = spending_plot(payee_totals.rows, payees=true) %}
+{% set tags = tag_query if request.query_params.get('return_report') == 'payees' else {} %}
+<section class="payee-report{% if gallery %} insight-tile payee-preview{% endif %}" aria-label="Top payees">
+  {% if gallery %}
+    <a class="insight-tile-heading payee-link" data-insight-tile="payees"
+       href="{{ url('insights', month='current-month' if opts.period == 'current' else opts.anchor, insight_report='payees', **dict(payee_filters, **tags)) }}">
+      <h2>{{ builtins.payees }}</h2>
+      <span>Open report {{ icon('arrow-right', 15) }}</span>
+    </a>
+  {% endif %}
+  {% include 'overview-filters.html' %}
+  {% if not opts.error %}
+    <div class="spending-caption">
+      <div>
+        <h{{ 3 if gallery else 2 }}>Spending by payee</h{{ 3 if gallery else 2 }}>
+        <span class="subtle-label">{{ opts.start }} – {{ opts.end }} · {{ currency }}</span>
+      </div>
+      <div><span class="subtle-label">Net spending</span><strong data-private-amount>{{ exact_money(plot.total + payee_totals.credits, currency) }}</strong></div>
+    </div>
+    <div data-private-content="Chart and amounts hidden" data-payee-chart>
+      {% if plot.positive %}
+        <div class="spending-layout with-plot">{{ pie(plot) }}{{ legend(plot) }}</div>
+      {% else %}
+        <p class="empty-inline" role="status" data-payee-empty>No positive spending for these filters.</p>
+      {% endif %}
+      {% if payee_totals.credits %}
+        <p class="subtle-label">Shares use {{ exact_money(plot.total, currency) }} of positive spending. Net credits at other payees reduce the total by {{ exact_money(-payee_totals.credits, currency) }}.</p>
+      {% endif %}
+    </div>
+    <p class="subtle-label payee-scope">Posted purchases less categorized refunds. Transfers, card payments, opening balances and pending transactions are excluded.</p>
+  {% endif %}
+</section>

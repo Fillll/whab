@@ -197,8 +197,12 @@ def test_off_budget_transactions_remain_visible_and_marked_excluded(client):
     assert "Investment fee" in text
     assert "Off-budget · excluded from budget" in text
     insights = client.get("/budgets/home/insights/2026-10/usd", params={"insight_report": "payees"}).text
-    assert "Investment fee" not in insights
-    assert "Insights use on-budget accounts" in insights
+    assert "Investment fee" in insights and "All accounts" in insights
+    assert "Investment fee" not in client.get(
+        "/budgets/home/insights/2026-10/usd", params={"insight_report": "payees", "payee_account_none": "1"},
+    ).text
+    overview = client.get("/budgets/home/insights/2026-10/usd", params={"insight_report": "overview"}).text
+    assert "No net spending for these accounts" in overview
 
 
 def test_portable_budget_name_labels_personal_pages_and_preserves_demo(client):

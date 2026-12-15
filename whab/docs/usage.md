@@ -342,6 +342,14 @@ timelines, or use the legend's month menu. **Monthly breakdown** gives the
 exact amounts and shares. See the [Web guide](../app/plugins/interface/web/README.md)
 for grouping and refund handling.
 
+**Top payees** starts with this month and all accounts, including off-budget
+accounts, in the selected currency. On the gallery, use **Period** to pick a
+month and year, a preset or an inclusive custom range. Change accounts or
+categories and choose **Apply**. Only **Open report** opens the full view,
+where you can keep adjusting the same selection. The numbered pie shows the
+five largest payees after refunds. The gray **Other** slice combines the
+remaining positive payees and shows their count. Net credits appear separately.
+
 For JSON data, start with `whab Practice insights list` and
 `whab Practice insights overview --month 2024-02`. Replace Practice with
 your budget name. See [Insights for agents](../app/plugins/interface/cli/README.md#insights-for-agents)

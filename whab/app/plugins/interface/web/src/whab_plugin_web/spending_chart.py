@@ -1,5 +1,6 @@
 """Proportional layouts for a ranked breakdown of exact minor-unit totals."""
 
+from hashlib import sha256
 from itertools import accumulate
 
 # Use a separate categorical scale. The existing monthly series keep their own colors.
@@ -36,17 +37,28 @@ def _tiles(rows, total, x=0, y=0, width=100, height=100):
         _tiles(right, total - part, x, y + dy, width, height - dy)
 
 
-def spending_plot(values, groups=()):
+def _payee_colors(rows):
+    """Resolve collisions deterministically for the five named slices. Reserve gray for Other."""
+    colors = {"remainder": "#81848b"}
+    for key in sorted(row["id"] for row in rows if row["id"] != "remainder"):
+        start = sha256(key.encode()).digest()[0] % 8
+        colors[key] = next(_COLORS[(start + offset) % 8] for offset in range(8)
+                           if _COLORS[(start + offset) % 8] not in colors.values())
+    return colors
+
+
+def spending_plot(values, groups=(), *, payees=False):
     """Place signed totals in the legend, using only positive amounts for area and share."""
     rows = sorted((dict(row) for row in values if row["amount"]),
-                  key=lambda row: (-row["amount"], row["label"].casefold(), row["id"]))
-    colors = category_colors(groups)
+                  key=lambda row: (payees and row["id"] == "remainder", -row["amount"], row["label"].casefold(), row["id"]))
+    colors = _payee_colors(rows) if payees else category_colors(groups)
     for row in rows:
         row["color"] = colors.get(row["id"], "#74777f")
     positive = [row for row in rows if row["amount"] > 0]
     total = sum(row["amount"] for row in positive)
     if positive:
-        _tiles(positive, total)
+        if not payees:
+            _tiles(positive, total)
         cumulative = boundary = 0
         for row in positive:
             start = cumulative

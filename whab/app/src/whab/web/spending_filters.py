@@ -9,19 +9,19 @@ from whab.services.ledger import MAX_REPORT_MONTHS
 from whab.web.insight_options import compact_filters, spending_filter_choices
 
 
-def spending_filters(snapshot, query, *, all_accounts=False):
+def spending_filters(snapshot, query, *, prefix="overview", all_accounts=False):
     """A missing account filter defaults to on-budget unless a report opts into all."""
     choices = spending_filter_choices(snapshot, include_off_budget=True)
-    options, filters = compact_filters(choices, query, "overview")
+    options, filters = compact_filters(choices, query, prefix)
     options["account_groups"] = [
         {"name": name, "accounts": accounts} for name in ("On-budget", "Off-budget")
         if (accounts := [row for row in choices["accounts"] if row["group_id"] == name])
     ]
-    group_by = query.get("overview_group", "group")
+    group_by = query.get(prefix + "_group", "group")
     options["group_by"] = group_by
-    if group_by not in ("group", "category") or len(query.getlist("overview_group")) > 1:
+    if group_by not in ("group", "category") or len(query.getlist(prefix + "_group")) > 1:
         options["error"] = "Choose groups or categories."
-    explicit_all = query.getlist("overview_account_all")
+    explicit_all = query.getlist(prefix + "_account_all")
     if explicit_all and (explicit_all != ["1"] or "account_ids" in filters or options["account_none"]):
         options["error"] = "Choose all accounts or a selection."
     elif not all_accounts and not explicit_all and not options["account_none"] and "account_ids" not in filters:
@@ -34,9 +34,9 @@ def spending_filters(snapshot, query, *, all_accounts=False):
     return choices, options, filters
 
 
-def report_dates(options, query, month, *, default="month"):
+def report_dates(options, query, month, *, default="month", prefix="overview"):
     """Resolve calendar presets in household time, keeping the chosen month as an anchor."""
-    period = query.get("overview_period", default)
+    period = query.get(prefix + "_period", default)
     now = current_month()
     year = now[:4]
     previous = str(int(year) - 1)
@@ -53,9 +53,9 @@ def report_dates(options, query, month, *, default="month"):
     start = first + "-01"
     end = f"{last}-{monthrange(int(last[:4]), int(last[5:]))[1]:02d}"
     if period == "custom":
-        start, end = query.get("overview_from", ""), query.get("overview_to", "")
+        start, end = query.get(prefix + "_from", ""), query.get(prefix + "_to", "")
     options.update(period=period, start=start, end=end)
-    if any(len(query.getlist("overview_" + key)) > 1 for key in ("period", "from", "to")) or (
+    if any(len(query.getlist(prefix + "_" + key)) > 1 for key in ("period", "from", "to")) or (
         period != "custom" and period not in presets
     ):
         options["error"] = "Choose one date range."

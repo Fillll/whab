@@ -33,7 +33,7 @@
         </div>
         <div class="monthly-insight-filter-options">
           {% if groups is not none %}
-          {% set account_tree = name == 'overview_account' %}
+          {% set account_tree = name in ('overview_account', 'payee_account') %}
           {% for group in (groups if account_tree else groups|sort(attribute='name')) %}
           {% set group_key = name ~ '-group-' ~ loop.index %}
           <div class="pace-category-group" role="group" aria-labelledby="{{ group_key }}-label" data-pace-category-group>

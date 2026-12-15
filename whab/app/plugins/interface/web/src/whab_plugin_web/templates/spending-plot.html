@@ -22,7 +22,7 @@
   <ol class="spending-key{% if linear %} spending-linear{% endif %}">
     {% for row in plot.rows %}
       <li style="--series-color:{{ row.color }}">
-        <span class="spending-label"><i aria-hidden="true">{{ loop.index }}</i>{{ row.label }}</span>
+        <span class="spending-label"><i aria-hidden="true">{{ loop.index }}</i>{{ row.label }}{% if row.count is defined %} ({{ row.count }} {{ 'payee' if row.count == 1 else 'payees' }}){% endif %}</span>
         <strong>{{ exact_money(row.amount, currency) }}</strong>
         <span class="spending-share">{{ ('%.1f'|format(row.tenths / 10) ~ '%' if row.tenths else '<0.1%') if row.amount > 0 else 'Credit' }}</span>
         {% if linear and row.amount > 0 %}<div class="spending-track" aria-hidden="true"><span style="width:{{ row.length }}%"></span></div>{% endif %}
