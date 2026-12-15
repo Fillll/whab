@@ -5,7 +5,7 @@ from collections import defaultdict
 from whab.domain.budget import posted_expense_amount
 from whab.domain.dates import shift_month
 from whab.services.ledger import InsightRangeTooLarge
-from whab.web.insight_options import compact_filters, spending_filter_choices
+from whab.web.spending_filters import spending_filters
 
 
 def _series(months, spending, choices, group_by):
@@ -44,26 +44,7 @@ def _series(months, spending, choices, group_by):
 
 def spending_overview(snapshot, view, query, service):
     """Default to the budget scope. Only an explicit selection includes tracked accounts."""
-    choices = spending_filter_choices(snapshot, include_off_budget=True)
-    options, filters = compact_filters(choices, query, "overview")
-    options["account_groups"] = [
-        {"name": name, "accounts": accounts} for name in ("On-budget", "Off-budget")
-        if (accounts := [row for row in choices["accounts"] if row["group_id"] == name])
-    ]
-    group_by = query.get("overview_group", "group")
-    options["group_by"] = group_by
-    if group_by not in ("group", "category") or len(query.getlist("overview_group")) > 1:
-        options["error"] = "Choose groups or categories."
-    explicit_all = query.getlist("overview_account_all")
-    if explicit_all and (explicit_all != ["1"] or "account_ids" in filters or options["account_none"]):
-        options["error"] = "Choose all accounts or a selection."
-    elif not explicit_all and not options["account_none"] and "account_ids" not in filters:
-        options["account_ids"] = [a.id for a in snapshot.accounts if a.on_budget]
-        if options["account_ids"]:
-            filters["account_ids"] = tuple(options["account_ids"])
-        else:
-            filters["match_none"] = options["account_none"] = True
-
+    choices, options, filters = spending_filters(snapshot, query)
     if "error" in options:
         return options, None
     months = [m for i in range(-5, 1) if (m := shift_month(snapshot.month, i)) >= "1900-01"]

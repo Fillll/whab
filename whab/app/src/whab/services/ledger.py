@@ -32,6 +32,7 @@ from whab.domain.validation import validate_date, validate_label, validate_month
 
 _PRIVATE_FIELDS = frozenset({"token", "accesstoken", "encryptedtoken", "cursor", "encryptionkey", "items", "closedaccountcursors"})
 MAX_REGISTER_ACCOUNTS = 500
+MAX_REPORT_MONTHS = 120
 
 
 class RevisionConflict(StoreError):
@@ -1098,11 +1099,12 @@ class LedgerService:
 
     def insight_spending(self, workspace, start_month, end_month, currency, *,
                          account_ids=(), category_ids=(), group_ids=(), include_contributors=False,
-                         include_off_budget=False, tag_selection=None):
+                         include_off_budget=False, tag_selection=None, date_bounds=None):
         """Return aggregates for any selected value in each active filter."""
         rows, _ = self._insight_spending(workspace, start_month, end_month, currency, account_ids=account_ids,
                                          category_ids=category_ids, group_ids=group_ids, include_contributors=include_contributors,
-                                         include_off_budget=include_off_budget, tag_selection=tag_selection)
+                                         include_off_budget=include_off_budget, tag_selection=tag_selection,
+                                         date_bounds=date_bounds)
         return rows
 
     def insight_daily_spending(self, workspace, months, currency, through_date, *, account_ids=(), category_ids=(),
@@ -1136,7 +1138,7 @@ class LedgerService:
 
     def _insight_spending(self, workspace, start_month, end_month, currency, *, account_ids=(), category_ids=(),
                           group_ids=(), include_contributors=False, through_date=None, remaining=30_000,
-                          match_none=False, include_off_budget=False, tag_selection=None):
+                          match_none=False, include_off_budget=False, tag_selection=None, date_bounds=None):
         from whab.domain.accounts import is_on_budget
         from whab.domain.budget import posted_expense_amount
         from whab.domain.categories import category_group_id
@@ -1169,15 +1171,23 @@ class LedgerService:
         read_accounts = None if (through_date or include_off_budget) and len(selected_accounts) > MAX_REGISTER_ACCOUNTS else account_ids
         category_ids = set(selection(category_ids, allow_uncategorized=True))
         group_ids = set(selection(group_ids))
-        months = tuple(month for offset in range(MAX_INSIGHT_MONTHS)
+        limit = MAX_REPORT_MONTHS if date_bounds else MAX_INSIGHT_MONTHS
+        months = tuple(month for offset in range(limit)
                        if (month := shift_month(start_month, offset)) <= end_month)
         if not months or months[-1] != end_month:
-            raise StoreError(f"Choose up to {MAX_INSIGHT_MONTHS} consecutive months.")
+            raise StoreError(f"Choose up to {limit} consecutive months.")
         def dates(first, last):
             year, number = map(int, last.split("-"))
             return {"start_date": first + "-01", "end_date": f"{last}-{monthrange(year, number)[1]:02d}"}
 
         bounds = dates(start_month, end_month)
+        if date_bounds:
+            start_date, end_date = date_bounds
+            validate_date(start_date)
+            validate_date(end_date)
+            if start_date[:7] != start_month or end_date[:7] != end_month or start_date > end_date:
+                raise StoreError("Invalid report dates.")
+            bounds.update(start_date=start_date, end_date=end_date)
         if through_date:
             bounds["end_date"] = min(bounds["end_date"], through_date)
         totals = {month: defaultdict(int) for month in months}
@@ -1216,6 +1226,9 @@ class LedgerService:
                 if row["id"] in seen_ids:
                     raise StoreError("Transaction data changed while reading the report. Refresh Insights.")
                 seen_ids.add(row["id"])
+                # Legacy backends return whole months even for a partial first or last month.
+                if date_bounds and not bounds["start_date"] <= row["date"] <= bounds["end_date"]:
+                    continue
                 if tag_selection is not None and not tag_selection.matches(row):
                     continue
                 if row["accountId"] not in eligible:
