@@ -1,6 +1,6 @@
 [project]
 name = "whab_plugin_subscriptions"
-version = "1.7.0"
+version = "1.8.0"
 description = "Manual subscription labels and spend reports for WHAB"
 readme = "README.md"
 requires-python = ">=3.15,<3.16"

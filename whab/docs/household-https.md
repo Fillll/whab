@@ -127,9 +127,21 @@ account metadata. It does not include the logo cache or plugin configuration.
 
 The household gallery shows built-in reports and enabled plugins that render
 reports from the selected budget's snapshot. The same restriction applies to
-streamed previews and direct report links. Plugin exports and the Subscriptions
-dashboard depend on local plugin APIs and remain available through loopback.
-Enabling Subscriptions locally does not affect the household gallery.
+streamed previews and direct report links. Plugin exports remain on loopback.
+
+With Subscriptions 1.8+ enabled on this budget, open **Insights → Subscriptions**.
+The tile and Overview use the selected month and currency. Choose **Manage
+subscriptions** to review payments, select a label and billing frequency, and
+save. Like other budget edits, a correction is shared. It applies to matching
+payments in the same account. The next report uses the saved labels.
+
+The household serves only three subscription operations under its existing
+budget address. POST to `api/subscriptions/insight` for preview or filtered
+totals, `api/subscriptions/report` for the payment review and
+`api/subscriptions/label` to save a manual decision with its observed payment
+fingerprint, budget revision and request ID. These use the personal workspace
+of the startup budget. Enabling plugins, changing classification mode, provider
+connections, job controls and scans remain local. Stored settings are preserved.
 
 ## Acceptance and reversal
 

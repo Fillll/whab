@@ -49,7 +49,7 @@
           {% for key,label in nav %}<a class="nav-item {% if page==key %}active {% endif %}"
    href="{{ url(key) }}" aria-label="{{ label }}" title="{{ label }}"
    {% if page==key %}aria-current="page" {% endif %}>{{ icon(key,19) }}<span>{{ label }}</span>
-        {% if key=="insights" and plugins|selectattr('id','equalto','subscriptions')|list %}
+        {% if not household and key=="insights" and plugins|selectattr('id','equalto','subscriptions')|list %}
           <span class="subscription-job-badge" data-subscriptions-job-badge hidden title="Subscription classification running">Running</span>
         {% endif %}
         {% if key=="transactions" and to_review %}<span class="nav-count">{{ to_review }}</span>

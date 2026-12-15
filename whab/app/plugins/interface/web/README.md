@@ -512,6 +512,12 @@ from the tile, enable Subscriptions 1.5+ and restart WHAB. No AI setup is requir
 The tile loads full-month cost, charges so far and plan count independently of
 other reports. Use **Manage subscriptions** to label recurring payments.
 
+On the [household site](../../../../docs/household-https.md#insights), the same
+tile, Overview and Manage subscriptions appear when Subscriptions 1.8+ is
+enabled. The household uses manual labels only. **Save label** applies a
+decision to matching payments in this account. Refresh before retrying an edit
+if the budget changed. Plugin activation and AI controls stay with the owner.
+
 Choose a reporting month or select a bar in the 12-month chart. Hover or focus a
 bar to read its posted charges. The tables compare the monthly equivalent and
 posted charges by category and payee. Include multiple categories, payees,

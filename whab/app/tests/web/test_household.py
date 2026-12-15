@@ -108,6 +108,10 @@ def test_budget_admin_and_downloads(fixture):
     assert manifest["id"] != other
     assert "Practice wallet" in str(data) and "Other practice wallet" not in str(data)
     assert local.get("/api/budgets").status_code == 200
+    assert "data-subscription-preview" not in client.get(path + "/insights/current-month/usd").text
+    assert client.get(path + "/subscriptions/current-month/usd").status_code == 404
+    assert client.post(path + "/api/subscriptions/report", headers={"origin": ORIGIN},
+                       json={"currency": "USD", "month": "2024-02"}).status_code == 404
     with pytest.raises(ValueError):
         HouseholdAccess(app, replace(POLICY, budget_id=other))
 
@@ -130,8 +134,8 @@ def test_household_insights_with_saved_reporting_and_subscription_plugins(fixtur
         for private in (
             other, "Separate practice", "Other practice wallet", "15" * 32,
             'id="budgets-dialog"', "Plugin Marketplace", "Connect bank",
-            "data-subscriptions-job-badge", "data-subscriptions-mount",
-            "data-subscription-preview", "plugin-download", "/api/plugins/",
+            "data-subscriptions-job-badge", "data-subscriptions-stop", "data-subscriptions-progress",
+            "plugin-download", "/api/plugins/", "/api/plugin-settings/",
         ):
             assert private not in response.text
         return response.text
@@ -158,7 +162,19 @@ def test_household_insights_with_saved_reporting_and_subscription_plugins(fixtur
     assert len(frames) == 3
     assert all(frame.get("budgetId") == path.split("/")[-1] for frame in frames[:-1])
     assert 'data-insight-tile="plugin:monthly-spending"' in frames[-1]["html"]
-    for report in ("subscriptions", "plugin:subscriptions", "plugin:disabled"):
+    assert 'data-insight-tile="subscriptions"' in gallery and "data-subscription-preview" in gallery
+    assert 'data-insight-tile="subscriptions"' in frames[-1]["html"]
+    for name in ("accounts", "budget/current-month/usd", "transactions/current-month"):
+        initial = scoped(client.get(path + "/" + name))
+        assert 'data-preview-report="subscriptions"' in initial
+        assert 'id="subscriptions-workspace-cache"' in initial
+    for headers in ({}, {"X-WHAB-Page-Fragment": "1"}):
+        detail = scoped(client.get(url + "?insight_report=subscriptions", headers=headers))
+        assert "Manage subscriptions" in detail and "data-subscription-insight" in detail
+        manage = scoped(client.get(url + "?insight_report=subscriptions&subscription_view=manage", headers=headers))
+        assert "data-subscriptions-mount" in manage
+    assert "data-subscriptions-mount" in scoped(client.get(path + "/subscriptions/current-month/usd"))
+    for report in ("plugin:subscriptions", "plugin:disabled"):
         assert "report is unavailable" in scoped(client.get(url, params={"insight_report": report}))
     for denied in (
         f"/budgets/{other}/insights/current-month/usd",
@@ -568,3 +584,69 @@ def test_household_alias_does_not_expand_access(fixture):
         assert client.post(alias + "/api/budget/new", headers={"origin": ORIGIN},
                            json={"name": "Other"}).status_code in (403, 404, 405)
         assert page_context(client.get(saved + "/accounts"))["budgetUrl"] == alias
+
+
+@pytest.mark.parametrize("fixture", [("subscriptions",)], indirect=True)
+def test_manual_household_subscriptions_bind_reads_and_labels_to_startup_budget(fixture):
+    app, local, client, path, other = fixture
+    write = {"origin": ORIGIN}
+    period = {"currency": "USD", "month": "2024-02"}
+    api = path + "/api/subscriptions/"
+
+    def post(operation, body):
+        return client.post(api + operation, headers=write, json=body)
+
+    assert post("insight", {**period, "preview": True}).json()["data"]["activePlans"] == 0
+    account = client.post(path + "/api/accounts", headers=write, json={
+        "workspace": "personal", "name": "Practice card", "type": "depository", "balance": 10000,
+    }).json()["accountId"]
+    for month in ("01", "02"):
+        assert client.post(path + "/api/transactions", headers=write, json={
+            "workspace": "personal", "accountId": account, "date": f"2024-{month}-14",
+            "merchant": "Fictional garden club", "categoryId": None, "amount": 1200,
+        }).status_code == 200
+    report = post("report", period)
+    assert report.status_code == 200
+    for private in ("config", "connectionId", "consent", "provider", "model", "job", "Other practice wallet", other):
+        assert private not in report.text
+    row = report.json()["data"]["transactions"][0]
+    change = {
+        "requestId": str(uuid4()), "revision": report.json()["revision"],
+        "transactionId": row["id"], "fingerprint": row["fingerprint"],
+        "isSubscription": True, "cadence": "monthly",
+    }
+    for invalid in ({"fingerprint": "0" * 64}, {"transactionId": "other"}, {"revision": "stale"},
+                    {"isSubscription": 1}, {"cadence": "daily"}, {"config": {}}, {"workspace": "demo"},
+                    {"budgetId": other}, {"action": "start"}, {"score": 1}):
+        assert post("label", {**change, **invalid}).status_code == 400
+    assert client.post(api + "label", json=change).status_code == 403
+    assert client.post(api + "label", headers={"origin": BASE}, json=change).status_code == 403
+    assert post("report", period).json() == report.json()
+    save = post("label", change)
+    assert save.status_code == 200 and save.json()["data"]["saved"]
+    assert post("label", change).json() == save.json()
+    assert post("label", {**change, "requestId": str(uuid4())}).status_code == 400
+    assert post("label", {**change, "cadence": "annual"}).status_code == 400
+    assert post("insight", {**period, "preview": True}).json()["data"]["estimatedMonthly"] == 1200
+    assert post("insight", {**period, "filters": {"payee": []}}).json()["data"]["activePlans"] == 0
+    detail = post("insight", {**period, "tags": {"tag": ["subscription"]}}).json()
+    assert detail["budgetId"] == app.state.budget_session.id
+    assert detail["data"]["byPayee"][0]["actualMonth"] == 1200
+    assert post("insight", {**period, "currency": "EUR"}).json()["data"]["activePlans"] == 0
+    assert post("report", period).json()["data"]["subscriptions"][0]["occurrences"] == 2
+    local_api = path + "/api/plugin-settings/subscriptions"
+    status = {"workspace": "personal", "action": "status", **period}
+    assert local.post(local_api, json=status).json()["estimatedMonthly"] == 1200
+    demo = local.post("/budgets/demo/api/plugin-settings/subscriptions", json={**status, "workspace": "demo"})
+    assert demo.json()["estimatedMonthly"] == 0
+    for scope in ("home", "default", "demo", other, "separate-practice"):
+        assert client.post(f"/budgets/{scope}/api/subscriptions/report", headers=write, json=period).status_code == 403
+    for action in ("job", "start", "stop", "classify", "configure", "set-mode", "status", "override"):
+        assert post(action, period).status_code == 404
+        assert post("report", {**period, "action": action}).status_code == 400
+        assert client.post(local_api, headers=write, json={**status, "action": action}).status_code == 404
+    for invalid in ({"workspace": "demo"}, {"month": "2024-13"}, {"currency": "XXX"},
+                    {"tags": {"config": []}}, {"filters": {"provider": []}}, {"pluginId": "other"}):
+        assert post("insight", {**period, **invalid}).status_code == 400
+    assert client.post(api + "label?workspace=demo", headers=write, json=change).status_code == 403
+    assert local.post(api + "report", json=period).status_code == 404

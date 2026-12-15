@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.87.0 — 2026-12-14
+
+PR: [#258](https://github.com/Fillll/whab/pull/258)
+
+- Show the Subscriptions tile, Overview and Manage subscriptions on household pages. Save manual corrections without loading provider settings or polling background jobs.
+
 ## 1.86.1 — 2026-12-14
 
 PR: [#256](https://github.com/Fillll/whab/pull/256)

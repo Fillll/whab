@@ -19,6 +19,7 @@ from whab.services.ledger import LedgerService
 from whab.services.transaction_tags import FILTERS, filtered_insights
 from whab.web.daily_insight import daily_insight_snapshot
 from whab.web.household_logos import HouseholdLogos
+from whab.web.household_subscriptions import manual_subscriptions
 from whab.web.insight_options import insight_selections, visual_insight_snapshot
 from whab.web.navigation import PAGES, budget_key, page_url
 from whab.web.plugin_snapshot import build_snapshot, prior_calendar_previews
@@ -57,6 +58,9 @@ def create_router(
     service = service if service is not None else LedgerService(store, lock=getattr(store, "lock", None))
 
     if household:
+        subscriptions = manual_subscriptions(service)
+        if subscriptions is not None:
+            router.include_router(subscriptions)
         artwork = HouseholdLogos(service, plugins)
         router.add_api_route("/api/artwork/{token}", artwork.image, methods=["GET"])
 
@@ -119,6 +123,8 @@ def create_router(
     ):
         if not getattr(ui, "available", True):
             raise HTTPException(404, "A visual interface is unavailable.")
+        if household and page == "subscriptions" and subscriptions is None:
+            raise HTTPException(404, "Workspace page not found.")
         if page not in PAGES and page not in ui.workspace_pages:
             raise HTTPException(404, "Workspace page not found.")
         if any(name in request.query_params for name in ("page", "workspace", "month", "currency")):
@@ -353,9 +359,10 @@ def create_router(
             transaction_review_filter=review,
         )
         if household:
+            context["client_context"]["household"] = True
             context.update(
                 household=True, bank_panels=[], bank_source_ids=(), plugin_scripts=[], import_panels=[],
-                plugins=household_reports(plugins) if page == "insights" else (),
+                plugins=household_reports(plugins, subscriptions is not None),
                 account_logo_provider=None,
                 plugin_management={"plugins": [], "restart_required": False, "error": None},
             )
@@ -512,16 +519,17 @@ def gallery_response(service, load, identifier, workspace, month, currency, ui_g
     return StreamingResponse(frames(), media_type="application/x-ndjson", headers=headers)
 
 
-def household_reports(plugins):
-    """Expose only this budget's snapshot reports. Plugin APIs stay on loopback."""
+def household_reports(plugins, subscriptions):
+    """Every initial page needs the same navigation and permanent workspace mounts."""
     return tuple(
         PluginDescription(
             id=p.id, display_name=p.display_name, api_version=p.api_version,
-            has_insights=True, has_export=False, has_bank=False, has_storage=False,
+            has_insights=p.has_insights, has_export=False, has_bank=False, has_storage=False,
             has_ui=False, kinds=("reporting",),
-            capabilities=tuple(c for c in p.capabilities if c.name == "reporting.insights"),
+            capabilities=tuple(c for c in p.capabilities if c.name == "reporting.insights"
+                               or (p.id == "subscriptions" and subscriptions and c.name == "subscriptions.insight")),
         )
-        for p in plugins.describe() if p.has_insights
+        for p in plugins.describe() if p.has_insights or (subscriptions and p.id == "subscriptions")
     )
 
 

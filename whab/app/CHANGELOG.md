@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.106.0 — 2026-12-14
+
+PR: [#258](https://github.com/Fillll/whab/pull/258)
+
+- Serve manual Subscriptions under household Insights for the configured budget. Keep provider settings, classification jobs and plugin administration on loopback.
+
 ## 2.105.0 — 2026-12-14
 
 PR: [#257](https://github.com/Fillll/whab/pull/257)
