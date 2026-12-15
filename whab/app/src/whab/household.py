@@ -17,9 +17,16 @@ import uvicorn
 from cryptography import x509
 
 from whab.tls import validate_tls
+from whab.web.navigation import PAGES, name_slug
 
 _PRIVATE = tuple(ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
 _LABEL = re.compile("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+
+_RESERVED = PAGES | {
+    "home", "default", "my-budget", "demo", "demo-budget", "personal", "budget-name", "budgets",
+    "admin", "api", "local", "remote", "plugin", "plugins", "settings", "static", "ui",
+    "banks", "imports", "subscriptions",
+}
 
 
 def _unique(pairs):
@@ -36,6 +43,24 @@ class Household:
     budget_id: str
     certificate: str
     private_key: str
+    display_name: str | None = None
+
+    def __post_init__(self):
+        name = self.display_name
+        if name is None:
+            return
+        if (
+            type(name) is not str
+            or len(name) > 64
+            or not re.fullmatch(r"[A-Za-z0-9]+(?:[ -][A-Za-z0-9]+)*", name)
+            or self.alias in _RESERVED
+            or re.fullmatch(r"[0-9a-f]{32}", self.alias.replace("-", ""))
+        ):
+            raise ValueError("Invalid household display name.")
+
+    @property
+    def alias(self):
+        return name_slug(self.display_name) if self.display_name is not None else None
 
     @property
     def authority(self):
@@ -54,8 +79,9 @@ class Household:
                 or info.st_size > 16384
             ):
                 raise ValueError
-            value = cls(**json.loads(path.read_bytes(), object_pairs_hook=_unique))
-            if any(type(v) is not str for k, v in vars(value).items() if k != "port"):
+            fields = json.loads(path.read_bytes(), object_pairs_hook=_unique)
+            value = cls(**fields)
+            if any(type(v) is not str for k, v in fields.items() if k != "port"):
                 raise ValueError
             labels = value.hostname.split(".")
             if (

@@ -51,6 +51,7 @@ def main():
     parser.add_argument("--household-config", metavar="FILE", action="append",
                         help="Also serve one startup budget over private HTTPS. Use once with --serve, --home and --environment. "
                         "Owner-only JSON with hostname, address, port, budget_id, certificate and private_key. "
+                        "Optional display_name sets the household label and page address, e.g. Garden uses /budgets/garden/. "
                         "No login. Restrict network access before enabling.")
     args = parser.parse_args()
     household = None
