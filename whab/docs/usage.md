@@ -355,6 +355,28 @@ For JSON data, start with `whab Practice insights list` and
 your budget name. See [Insights for agents](../app/plugins/interface/cli/README.md#insights-for-agents)
 for monthly stacks, spending comparisons, calendar details and filters.
 
+### Cash flow
+
+Enable **Cash flow** in **Settings → Plugins** for this budget. The Insights
+tile shows the current month’s income, spending and difference. Open the
+tile to follow income sources into a shared total, then through each spending
+group to its categories. Wider flows represent larger amounts. Read the
+lists below for exact figures on any screen.
+
+Choose a reporting month, a preset, a full year or inclusive calendar dates.
+Start with on-budget accounts or select any combination of accounts, including
+off-budget accounts. Choose groups or individual categories and **Apply**.
+**Select none** in either filter clears the result. **All insights** preserves
+your choices on return. **Reset** restores this report’s defaults.
+
+A surplus or shortfall covers all posted activity in the selected accounts
+and dates. Filtering categories puts other spending in a separate branch.
+A $100 deposit and $70 in purchases leave $30 even if you hide $20 in
+purchases. Refunds reduce their category. Net credits, income reversals and
+uncategorized spending have separate labels. Transfers, credit card payments,
+opening balances and pending entries are omitted. No payment is attributed to
+a particular income source. See the [Cash flow guide](../app/plugins/insight/cash-flow/README.md).
+
 ### Subscriptions
 
 Enable **Subscriptions** in **Settings → Plugins**, then restart WHAB.

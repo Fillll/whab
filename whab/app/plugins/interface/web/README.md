@@ -28,6 +28,22 @@ Settings, where **Visual interface → Headless** previews and applies disabling
 through the existing browser coordination flow. Visual interfaces do not appear
 in the bank/report optional-selection form. CLI remains available when Web is off.
 
+## Cash flow
+
+Enable [Cash flow](../../insight/cash-flow/README.md) in the selected budget
+to see the current month’s Sankey in Insights. Open it for the same diagram
+with an exact, readable breakdown by payer, group and category. The receipt
+side includes any net refunds and shortfall. The spending side identifies any
+excluded spending, income reversals and surplus. Compact layouts put names
+and amounts in the lists below the chart. Hide amounts conceals the diagram
+and lists and masks the summary.
+
+Start with on-budget accounts. Select dates, whole account sections, individual
+accounts, groups or categories and choose **Apply**. A partial group shows
+a dash. **All insights** keeps the report selections when you reopen the tile.
+The miniature always uses this month. Web 1.94+ uses the host's version 6
+report contract. The same budget selection controls the household view.
+
 ## Transaction calendar
 
 When the [Transaction calendar report](../../insight/transaction-calendar/README.md) is enabled, Insights displays four mini calendars. Open a month and select a day to see its spending categories, payees, accounts and amounts. The day link opens the date-filtered register.

@@ -182,6 +182,12 @@ The household gallery shows built-in reports and enabled plugins that render
 reports from the selected budget's snapshot. The same restriction applies to
 streamed previews and direct report links. Plugin exports remain on loopback.
 
+When the owner enables [Cash flow](../app/plugins/insight/cash-flow/README.md)
+for this budget, **Insights → Cash flow** shows the current-month miniature
+and the filtered Sankey report under the ordinary Insights grant. Plugin
+selection stays private. Disable just this plugin to remove the report
+without changing stored transactions or any other budget’s selection.
+
 With Subscriptions 1.8+ enabled on this budget, open **Insights → Subscriptions**.
 The tile and Overview use the selected month and currency. Choose **Manage
 subscriptions** to review payments, select a label and billing frequency, and

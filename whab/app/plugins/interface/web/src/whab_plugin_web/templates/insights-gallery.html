@@ -157,7 +157,9 @@
     {% set result = plugin_insights|selectattr('plugin_id', 'equalto', plugin.id)|first|default(none) %}
     {% set preview = result.insights|selectattr('chart')|first|default(none) if result else none %}
     {% set calendar = result.insights|selectattr('calendar')|map(attribute='calendar')|first|default(none) if result else none %}
-    {% if calendar %}
+    {% if plugin.capabilities|selectattr('name', 'equalto', 'reporting.insights')|selectattr('version', 'equalto', 6)|list %}
+      {% include 'cash-flow.html' %}
+    {% elif calendar %}
       {% from 'transaction-calendar-preview.html' import calendar_tile with context %}
       {{ calendar_tile(plugin, calendar, (calendar_previews|default({})).get(plugin.id, [])) }}
     {% else %}

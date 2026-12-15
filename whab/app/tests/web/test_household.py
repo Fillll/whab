@@ -20,6 +20,7 @@ from tests.budgets.helpers import decode_budget
 from tests.web.test_budget_urls import BASE, page_context, settings
 from whab.app import create_app
 from whab.budgets.session import BudgetSession
+from whab.domain.dates import current_month
 from whab.household import Household
 from whab.plugins.bank_crypto import BankCipher
 from whab.services.bank_connections import BankConnections
@@ -108,7 +109,9 @@ def test_budget_admin_and_downloads(fixture):
     assert manifest["id"] != other
     assert "Practice wallet" in str(data) and "Other practice wallet" not in str(data)
     assert local.get("/api/budgets").status_code == 200
-    assert "data-subscription-preview" not in client.get(path + "/insights/current-month/usd").text
+    gallery = client.get(path + "/insights/current-month/usd").text
+    assert "data-subscription-preview" not in gallery and "plugin:cash-flow" not in gallery
+    assert "report is unavailable" in client.get(path + "/insights/current-month/usd?insight_report=plugin:cash-flow").text
     assert client.get(path + "/subscriptions/current-month/usd").status_code == 404
     assert client.post(path + "/api/subscriptions/report", headers={"origin": ORIGIN},
                        json={"currency": "USD", "month": "2024-02"}).status_code == 404
@@ -118,13 +121,18 @@ def test_budget_admin_and_downloads(fixture):
 
 @pytest.mark.parametrize(
     "fixture",
-    [("subscriptions", "monthly-spending", "spending-pace", "transaction-calendar", "example")],
+    [("subscriptions", "monthly-spending", "spending-pace", "transaction-calendar", "cash-flow", "example")],
     indirect=True,
 )
 def test_household_insights_with_saved_reporting_and_subscription_plugins(fixture):
     app, local, client, path, other = fixture
     url = path + "/insights/current-month/usd"
     assert app.state.budget_session.path.is_file()
+    service = app.state.ledger_service
+    account = service.add_account("personal", {"name": "Garden", "type": "depository", "balance": 0})
+    for payee, amount in (("Fictional <Paper>", -20000), ("Garden shop", 2750)):
+        service.add_transaction("personal", {"accountId": account, "merchant": payee, "amount": amount,
+                                             "date": current_month() + "-01", "categoryId": None})
     local_gallery = local.get(url)
     assert 'data-insight-tile="subscriptions"' in local_gallery.text
     assert 'data-subscriptions-job-badge' in local_gallery.text
@@ -146,6 +154,7 @@ def test_household_insights_with_saved_reporting_and_subscription_plugins(fixtur
         "plugin:monthly-spending": "data-monthly-chart",
         "plugin:spending-pace": "data-pace-controls",
         "plugin:transaction-calendar": "cash-calendar",
+        "plugin:cash-flow": "cash-report",
         "plugin:example": "plugin-metrics",
     }
     assert 'data-insight-report="gallery"' in gallery
@@ -164,6 +173,16 @@ def test_household_insights_with_saved_reporting_and_subscription_plugins(fixtur
     assert 'data-insight-tile="plugin:monthly-spending"' in frames[-1]["html"]
     assert 'data-insight-tile="subscriptions"' in gallery and "data-subscription-preview" in gallery
     assert 'data-insight-tile="subscriptions"' in frames[-1]["html"]
+    for page in (gallery, frames[-1]["html"], local_gallery.text):
+        assert 'data-insight-tile="plugin:cash-flow"' in page and 'class="cash-sankey"' in page
+    cash = scoped(client.get(url, params={"insight_report": "plugin:cash-flow"}, headers={"X-WHAB-Page-Fragment": "1"}))
+    assert 'data-private-content="Cash flow diagram and amounts hidden"' in cash
+    assert "Fictional &lt;Paper&gt;" in cash and "Fictional <Paper>" not in cash
+    assert "$172.50" in cash and "Surplus" in cash and "Uncategorized" in cash
+    assert "data-cash-empty" in scoped(client.get(url, params={
+        "insight_report": "plugin:cash-flow", "overview_category_none": "1",
+    }, headers={"X-WHAB-Page-Fragment": "1"}))
+    assert client.get(f"/budgets/{other}/insights/current-month/usd?insight_report=plugin:cash-flow").status_code == 403
     for name in ("accounts", "budget/current-month/usd", "transactions/current-month"):
         initial = scoped(client.get(path + "/" + name))
         assert 'data-preview-report="subscriptions"' in initial

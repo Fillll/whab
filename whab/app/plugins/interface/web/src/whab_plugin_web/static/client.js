@@ -53,6 +53,9 @@ export function pageUrl(overrides = {}) {
   url.pathname = pagePath(context.budgetUrl, page, month, currency, accountSlug);
   if (page === 'insights' && 'month' in overrides) {
     url.searchParams.delete('calendar_day');
+    if (url.searchParams.get('insight_report')?.startsWith('plugin:') && url.searchParams.get('overview_period') === 'current') {
+      url.searchParams.set('overview_period', 'month');
+    }
     if (url.searchParams.get('insight_report') === 'payees' && url.searchParams.get('payee_period') === 'current') {
       url.searchParams.set('payee_period', 'month');
     }

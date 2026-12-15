@@ -1,0 +1,97 @@
+{% set mini = selection.report == 'gallery' %}
+{% set result = result if mini else selection.result %}
+{% set flow = result.insights|selectattr('cash_flow')|map(attribute='cash_flow')|first|default(none) if result else none %}
+{% set plot = cash_plot(flow.lines, expense_groups, mini) if flow and not cash_options.error else none %}
+{% macro sankey(diagram) %}
+  <svg class="cash-sankey" viewBox="0 0 750 {{ diagram.height }}" aria-hidden="true" focusable="false">
+    {% for link in diagram.ribbons %}<path d="{{ link.path }}" fill="{{ link.color }}"/>{% endfor %}
+    {% for node in diagram.nodes %}
+      <rect x="{{ node.x }}" y="{{ node.y }}" width="12" height="{{ node.size }}" fill="{{ node.color }}"/>
+    {% endfor %}
+    {% if diagram.labels %}
+      {% for node in diagram.nodes %}
+        {% set right = node.side == 'category' or (node.side == 'group' and not diagram.branches) %}
+        {% set label = plot.pool if node.side == 'pool' else node.label %}
+        <g transform="translate({{ node.x + (22 if right else -10) }},{{ node.y + node.size / 2 }})" text-anchor="{{ 'start' if right else 'end' }}">
+          <text y="-2">{{ label|truncate(19, true, '…', 0) }}</text>
+          <text y="14">{{ exact_money(node.amount, currency) }}</text>
+        </g>
+      {% endfor %}
+    {% endif %}
+  </svg>
+{% endmacro %}
+{% macro metrics() %}
+  <dl class="cash-figures">
+    {% for label, value in [('Net income', plot.income), ('Net spending', plot.spending), ('Excluded spending', plot.excluded), ('Shortfall' if plot.balance < 0 else 'Surplus' if plot.balance > 0 else 'Balanced', plot.balance|abs)] %}
+      {% if loop.index != 3 or value %}
+        <div><dt>{{ label }}</dt><dd data-private-amount>{{ exact_money(value, currency) }}</dd></div>
+      {% endif %}
+    {% endfor %}
+  </dl>
+{% endmacro %}
+{% if mini %}
+  {% set report = 'plugin:' ~ plugin.id %}
+  {% set returning = request.query_params.get('return_report') == report %}
+  {% set saved = dict(overview_filters|default({}), **tag_query) if returning else {} %}
+  <a class="insight-tile cash-preview" data-insight-tile="{{ report }}"
+     href="{{ url('insights', month=month if returning else 'current-month', insight_report=report, **saved) }}">
+    <div class="insight-tile-heading">
+      <div><h2>{{ plugin.display_name }}</h2>
+        <span class="subtle-label">{{ month_label(cash_options.start[:7]) }} · On-budget · {{ currency }}</span>
+      </div>
+      <span class="insight-tile-arrow" aria-hidden="true">{{ icon('arrow-right', 15) }}</span>
+    </div>
+    {% if plot and plot.diagram %}
+      <div class="insight-preview" data-private-content="Cash flow hidden">{{ sankey(plot.diagram) }}</div>
+      {{ metrics() }}
+    {% else %}
+      <p class="empty-inline insight-preview">{{ cash_options.error or (result.error if result else '') or 'No net activity this month.' }}</p>
+    {% endif %}
+    {% if returning %}<span class="subtle-label">Reopen filtered report</span>{% endif %}
+  </a>
+{% else %}
+  {% set overview_options = cash_options %}
+  {% include 'overview-filters.html' %}
+  {% if plot %}
+    <section class="cash-report" aria-label="Cash flow by source and category">
+      <p class="subtle-label">{{ cash_options.start }} – {{ cash_options.end }} · {{ currency }} · Posted activity in selected accounts</p>
+      {% if plot.diagram %}
+        {{ metrics() }}
+        <div data-private-content="Cash flow diagram and amounts hidden" data-cash-flow>
+          <div class="cash-graphic{% if plot.diagram.labels %} with-labels{% endif %}">
+            <div class="cash-stages" aria-hidden="true"><span>Sources</span><span>{{ plot.pool }}</span>{% if plot.diagram.branches %}<span>Groups</span><span>Categories</span>{% else %}<span>Uses</span>{% endif %}</div>
+            {{ sankey(plot.diagram) }}
+          </div>
+          <p class="cash-note">Flow width represents the amount. {% if plot.shortfall %}The shortfall is the gap between spending and available inflows. No funding source is assumed.{% else %}Income is pooled before spending is grouped. No payer is linked to a particular purchase.{% endif %}{% if plot.diagram.condensed %} Smaller flows are combined in the diagram. All entries appear below.{% endif %}</p>
+          <div class="cash-lists">
+            {% for title, rows in [('Inflows and shortfall' if plot.shortfall else 'Inflows', plot.sources), ('Outflows and surplus' if plot.surplus else 'Outflows', plot.uses)] %}
+              <section>
+                <h2>{{ title }} <span>{{ exact_money(plot.total, currency) }}</span></h2>
+                <ul>
+                  {% for row in rows %}
+                    <li>
+                      <div><i style="background:{{ row.color }}" aria-hidden="true"></i><strong>{{ row.label }}</strong><span>{{ exact_money(row.amount, currency) }}</span></div>
+                      {% if row.children %}
+                        <ul>{% for child in row.children %}<li><div>{{ child.label }}<span>{{ exact_money(child.amount, currency) }}</span></div></li>{% endfor %}</ul>
+                      {% endif %}
+                    </li>
+                  {% endfor %}
+                </ul>
+              </section>
+            {% endfor %}
+          </div>
+        </div>
+      {% else %}
+        <p class="empty-inline" data-cash-empty role="status">No net activity for these filters.</p>
+      {% endif %}
+      <details class="cash-method">
+        <summary>How cash flow is calculated</summary>
+        <p>Account, date and tag filters set the scope. Category filters separate excluded spending from the surplus or shortfall. Selecting no accounts or categories clears the report.</p>
+        <p>Refunds reduce their category. Net credits and income reversals appear on the opposite side. Unclassified deposits count as income outside credit accounts. Each split posting counts once.</p>
+        <p>Opening balances, transfers, card payments and pending entries are omitted. Surplus and shortfall describe the period’s difference, independent of available balances.</p>
+      </details>
+    </section>
+  {% elif not cash_options.error %}
+    <p class="empty-inline" role="status">{{ result.error if result and result.error else 'Cash flow unavailable for this period.' }}</p>
+  {% endif %}
+{% endif %}
