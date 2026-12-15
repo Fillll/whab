@@ -13,6 +13,7 @@ from whab_plugin_sqlite.plugin import plugin
 from whab.domain.dates import current_month
 from whab.domain.errors import StoreError
 from whab.plugins import StorageContext
+from whab.plugins.storage_worker import StorageWorker
 from whab.storage.bank import BankStore
 
 
@@ -153,6 +154,39 @@ def test_storage_factory_reopens_previous_filename_and_preserves_ledger(
         reopened.close()
 
 
+def test_legacy_read_only_worker_sees_live_wal_then_reads_cleanly(tmp_path):
+    path = tmp_path / "data" / "previous-sandbox.sqlite"
+    context = StorageContext(tmp_path, "sandbox", {}, read_only=True)
+    with closing(Store(path)) as writer:
+        writer.add_account("personal", {"name": "Practice", "type": "depository", "balance": 123})
+        expected = writer.commit_evidence()
+        assert path.with_suffix(".sqlite-wal").stat().st_size > 0
+        with closing(StorageWorker("sqlite")) as worker:
+            assert worker.open(context) == expected
+
+    before = path.read_bytes()
+    with closing(StorageWorker("sqlite")) as worker:
+        assert worker.open(context) == expected
+        assert list(path.parent.iterdir()) == [path]
+    assert list(path.parent.iterdir()) == [path]
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("change", ["replace", "-wal", "-shm", "-journal"])
+def test_legacy_read_only_snapshot_refuses_change(tmp_path, change):
+    path = tmp_path / "data" / "previous-sandbox.sqlite"
+    Store(path).close()
+    with closing(plugin.storage(StorageContext(tmp_path, "sandbox", {}, read_only=True))) as reader:
+        if change == "replace":
+            replacement = tmp_path / "replacement"
+            replacement.write_bytes(path.read_bytes())
+            replacement.replace(path)
+        else:
+            path.with_name(path.name + change).touch()
+        with pytest.raises(StoreError, match="snapshot changed"):
+            reader.commit_evidence()
+
+
 def test_storage_environment_files_keep_households_isolated(tmp_path):
     previous_path = tmp_path / "data" / "previous-sandbox.sqlite"
     saved = Store(previous_path)
@@ -195,7 +229,8 @@ def test_storage_factory_refuses_ambiguous_ledgers_without_changing_files(
 
 
 @pytest.mark.parametrize("kind", ["corrupt", "foreign", "empty", "mismatched-columns"])
-def test_storage_factory_refuses_unrecognized_previous_file_without_mutation(tmp_path, kind):
+@pytest.mark.parametrize("read_only", [True, False])
+def test_storage_factory_refuses_unrecognized_previous_file_without_mutation(tmp_path, kind, read_only):
     directory = tmp_path / "data"
     directory.mkdir()
     previous_path = directory / "previous-sandbox.sqlite"
@@ -221,7 +256,7 @@ def test_storage_factory_refuses_unrecognized_previous_file_without_mutation(tmp
     before = {path.name: path.read_bytes() for path in directory.iterdir()}
 
     with pytest.raises(StoreError, match="existing SQLite file"):
-        plugin.storage(StorageContext(tmp_path, "sandbox", {}))
+        plugin.storage(StorageContext(tmp_path, "sandbox", {}, read_only=read_only))
 
     assert {path.name: path.read_bytes() for path in directory.iterdir()} == before
 
@@ -247,6 +282,10 @@ def test_storage_factory_requires_base_columns_before_opening_previous_file(
     with closing(sqlite3.connect(previous_path)) as db:
         db.execute(f"ALTER TABLE {table} DROP COLUMN {column}")
     before = {path.name: path.read_bytes() for path in directory.iterdir()}
+
+    with pytest.raises(StoreError, match="existing SQLite file"):
+        plugin.storage(StorageContext(tmp_path, "sandbox", {}, read_only=True))
+    assert {path.name: path.read_bytes() for path in directory.iterdir()} == before
 
     with pytest.raises(StoreError, match="existing SQLite file"):
         plugin.storage(StorageContext(tmp_path, "sandbox", {}))

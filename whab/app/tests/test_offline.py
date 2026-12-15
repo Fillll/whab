@@ -35,11 +35,11 @@ def filesystem(monkeypatch, volume):
         monkeypatch.setattr(module, "filesystem_identity", lambda fd: volume)
 
 
-def ledger(home, identifier="default"):
+def ledger(home, identifier="default", *, filename="whab-sandbox.sqlite"):
     directory = home / "data"
     directory.mkdir(mode=0o700, exist_ok=True, parents=True)
     return Store(
-        directory / "whab-sandbox.sqlite",
+        directory / filename,
         budget_id=identifier,
         environment="sandbox",
         month="2026-10",
@@ -386,7 +386,11 @@ def test_mixed_checkout_exact_export_and_restore(stopped, monkeypatch):
     archive.parent.mkdir(mode=0o700, parents=True)
     copy = home / "copies/fixture.whab"
     copy.parent.mkdir(mode=0o700)
-    with closing(ledger(session.storage_home, session.id)) as db:
+    # Exercise the installed SQLite worker's legacy schema probe during
+    # export, staged restore, and repeated verification alongside a standard ledger.
+    legacy = "previous-sandbox.sqlite"
+    with closing(ledger(session.storage_home, session.id, filename=legacy)) as db:
+        assert db.db.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
         session.bind(db)
         session.save_plugin_data("extra", settings={"mode": "fictional"})
         session.write_file("extra", "README.md", b"private payload")
@@ -467,6 +471,8 @@ def test_mixed_checkout_exact_export_and_restore(stopped, monkeypatch):
     assert target.stat().st_mode & 0o077 == 0
     after = inventory(target)
     assert before.keys() == after.keys()
+    native = str(session.storage_home.relative_to(home) / "data" / legacy)
+    assert before[native] == after[native]
     rebound = {
         ".env",
         "budgets/index-sandbox.json",
@@ -489,6 +495,16 @@ def test_mixed_checkout_exact_export_and_restore(stopped, monkeypatch):
     save(target / "README.md", b"unexpected")
     with pytest.raises(Refused, match="changed"):
         action(target, "verify")
+
+
+@pytest.mark.parametrize("suffix", ["-wal", "-shm", "-journal"])
+def test_offline_transfer_refuses_sidecars_even_when_empty(stopped, suffix):
+    sidecar = stopped / "data" / ("whab-sandbox.sqlite" + suffix)
+    save(sidecar, b"")
+    with pytest.raises(Refused, match="unclean_database"):
+        action(stopped, runtime_only=True)
+    assert sidecar.read_bytes() == b""
+    assert not (stopped.parent / "bundle").exists()
 
 
 def test_mixed_mode_guards(stopped):
