@@ -178,6 +178,14 @@ test('compound sorting survives register filters and is cleared outside transact
   assert.equal(navigate({page: 'budget'}).searchParams.has('sort'), false);
 });
 
+test('moving away from the current cash flow month keeps the account and category choices', () => {
+  const go = navigation('https://localhost:5173/budgets/home/insights/2026-10/usd?insight_report=plugin%3Acash-flow&overview_period=current&overview_account=oak&overview_category=a&overview_category=b', {page:'insights'});
+  const next = go({month:'2026-09'});
+  assert.equal(next.searchParams.get('overview_period'), 'month');
+  assert.equal(next.searchParams.get('overview_account'), 'oak');
+  assert.deepEqual(next.searchParams.getAll('overview_category'), ['a', 'b']);
+});
+
 test('report month navigation keeps the plugin and clears a stale calendar day', () => {
   const go = navigation('https://localhost:5173/budgets/home/insights/2026-10/usd?insight_report=plugin%3Atransaction-calendar&calendar_day=2026-10-31#calendar-day-detail', {page: 'insights'});
   const next = go({month: '2026-11'});

@@ -7,12 +7,14 @@
 {% set descriptor = plugins|selectattr('id', 'equalto', plugin_id)|first|default(none) %}
 {% set title = 'Subscriptions' if selection.report == 'subscriptions' else descriptor.display_name if descriptor else builtins.get(selection.report, 'Insights') %}
 {% set insight_options = insight_options|default({}) or {} %}
+{% set is_cash_flow = descriptor and descriptor.capabilities|selectattr('name', 'equalto', 'reporting.insights')|selectattr('version', 'equalto', 6)|list %}
 {% set is_calendar = descriptor and descriptor.capabilities|selectattr('name', 'equalto', 'reporting.insights')|selectattr('version', 'equalto', 5)|list %}
 {% set tag_query = {} %}
 {% for key in ['tag', 'exclude_tag', 'untagged'] %}{% if key in request.query_params %}{% set _ = tag_query.update({key: request.query_params.getlist(key)}) %}{% endif %}{% endfor %}
 {% macro report_month() %}
   {% set moving = dict(overview_filters|default({}), **tag_query) %}
   {% if selection.report == 'payees' and moving.get('payee_period') == ['current'] %}{% set _ = moving.update(payee_period=['month']) %}{% endif %}
+  {% if is_cash_flow and moving.get('overview_period') == ['current'] %}{% set _ = moving.update(overview_period=['month']) %}{% endif %}
   <div class="report-month" data-month-picker role="group" aria-label="Report period">
     {% if month > '1900-01' %}
       <a class="icon-button" aria-label="Previous month" href="{{ url('insights', month=shift_month(month, -1), insight_report=selection.report, subscription_view='manage' if manage_subscriptions else none, **moving) }}">{{ icon('chevron-left', 17) }}</a>
@@ -35,12 +37,12 @@
 {% endmacro %}
 <section class="insight-page" data-insight-report="{{ selection.report }}" aria-labelledby="insight-report-title">
   {% if selection.report != 'gallery' %}
-    {% set return_filters = dict(overview_filters, return_report=selection.report, **tag_query) if selection.report in ('categories', 'overview', 'payees') and overview_filters is defined and (overview_filters or tag_query) else {} %}
+    {% set return_filters = dict(overview_filters, return_report=selection.report, **tag_query) if (is_cash_flow or selection.report in ('categories', 'overview', 'payees')) and overview_filters is defined and (overview_filters or tag_query) else {} %}
     <a class="insight-back" data-insight-back href="{{ url('insights', **return_filters) }}">{{ icon('chevron-left', 14) }} All insights</a>
   {% endif %}
   <div class="insight-page-heading">
     <h1 id="insight-report-title">{{ title }}</h1>
-    <div class="insight-page-period">
+    <div class="insight-page-period"{% if is_cash_flow %} data-cash-period{% endif %}>
       <span class="subtle-label">{{ currency }}</span>
       {% if selection.report == 'subscriptions' or selection.report in builtins or (descriptor and not (selection.visual and (is_calendar or insight_options or daily_insight_options))) %}
         {{ report_month() }}
@@ -66,7 +68,9 @@
       {% include 'subscription-insight.html' %}
     {% endif %}
   {% elif descriptor %}
-    {% if is_calendar %}
+    {% if is_cash_flow %}
+      {% include 'cash-flow.html' %}
+    {% elif is_calendar %}
       {% include 'transaction-calendar.html' %}
     {% elif descriptor.capabilities|selectattr('name', 'equalto', 'reporting.insights')|selectattr('version', 'equalto', 4)|list %}
       {% include 'daily-insight.html' %}

@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.94.0 — 2026-12-15
+
+PR: [#265](https://github.com/Fillll/whab/pull/265)
+
+- Draw the Cash flow Sankey and current-month preview with account, category and date filters, exact amounts and an accessible breakdown.
+
 ## 1.93.0 — 2026-12-15
 
 PR: [#264](https://github.com/Fillll/whab/pull/264)

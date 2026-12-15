@@ -40,6 +40,7 @@ export function beginInsights(target, current, context, monthToken) {
   for (const link of preview.querySelectorAll('[data-preview-report]')) {
     const url = new URL(target);
     url.searchParams.set('insight_report', link.dataset.previewReport);
+    if ('previewCurrent' in link.dataset) url.searchParams.set('overview_period', 'current');
     if (link.dataset.previewReport === 'payees') url.searchParams.set('payee_period', 'current');
     link.href = url.href;
   }

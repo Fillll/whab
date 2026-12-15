@@ -17,6 +17,7 @@ from whab.plugins.on_demand import report_batch
 from whab.plugins.sdk import valid_merchant_logo_key
 from whab.services.ledger import LedgerService
 from whab.services.transaction_tags import FILTERS, filtered_insights
+from whab.web.cash_flow import cash_flow_snapshot, current_gallery_view
 from whab.web.category_spending import category_preview, category_spending
 from whab.web.daily_insight import daily_insight_snapshot
 from whab.web.household_logos import HouseholdLogos
@@ -317,7 +318,7 @@ def create_router(
             canonical_filters["sort"] = request.query_params.getlist("sort")
         if page == "insights":
             canonical_filters.update(insight_selections(request.query_params))
-            if not report and request.query_params.get("return_report") == "payees":
+            if not report and request.query_params.get("return_report"):
                 for name in FILTERS:
                     if name in request.query_params:
                         canonical_filters[name] = request.query_params.getlist(name)
@@ -551,7 +552,8 @@ def populate_insights(context, request, workspace, data, plugins, service):
     """Only build the projections and run the hooks required by the requested report."""
     selected_report = request.query_params.get("insight_report")
     query = request.query_params
-    if selected_report in ("overview", "categories") or (not selected_report and query.get("return_report") in ("overview", "categories")):
+    filter_report = selected_report or query.get("return_report")
+    if filter_report in ("overview", "categories") or (filter_report or "").startswith("plugin:"):
         context["overview_filters"] = {name: query.getlist(name) for name in query if name.startswith("overview_")}
     if selected_report == "categories":
         context["overview_options"], context["category_rows"] = category_spending(
@@ -568,12 +570,23 @@ def populate_insights(context, request, workspace, data, plugins, service):
     if not insight_plugins and selected_report and selected_report != "payees":
         return
     snapshot = build_snapshot(workspace, data)
+    versions = {capability.version for plugin in insight_plugins for capability in plugin.capabilities
+                if capability.name == "reporting.insights"}
+    current = data
+    if 6 in versions:
+        if not selected_report:
+            current = current_gallery_view(snapshot, data, service)
+        snapshot, options = cash_flow_snapshot(snapshot, current, query, service, gallery=not selected_report)
+        context["cash_options"] = options if selected_report else {
+            key: options[key] for key in ("start", "error") if key in options
+        }
     if not selected_report or selected_report == "payees":
-        view, reader = data, service
+        view = current if not selected_report and query.get("payee_period", "current") == "current" else data
+        reader = service
         if not selected_report and query.get("return_report") == "payees" and service.tags:
             selection = service.tags.index(workspace).select(query)
             if selection:
-                view, reader = filtered_insights(service, data, selection)
+                view, reader = filtered_insights(service, view, selection)
         options, totals = payee_spending(snapshot, view, query, reader, gallery=not selected_report)
         filters = {name: query.getlist(name) for name in query
                    if name.startswith("payee_") and name not in ("payee_month", "payee_year")}
@@ -582,8 +595,6 @@ def populate_insights(context, request, workspace, data, plugins, service):
         if selected_report:
             context["overview_filters"] = filters
             return
-    versions = {capability.version for plugin in insight_plugins for capability in plugin.capabilities
-                if capability.name == "reporting.insights"}
     if versions & {2, 3}:
         snapshot, context["insight_options"] = visual_insight_snapshot(
             snapshot, request.query_params, service, include_contributors=3 in versions,

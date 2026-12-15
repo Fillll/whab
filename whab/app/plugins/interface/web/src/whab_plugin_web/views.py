@@ -25,6 +25,7 @@ from whab.plugins import (
     uncategorized_spending as calculate_uncategorized,
 )
 
+from .cash_flow import cash_plot
 from .icons import category_icon, icon
 from .insight_selection import insight_selection
 from .monthly_chart import daily_spending_plot, overview_plot, series_color, stacked_monthly_plot
@@ -362,6 +363,7 @@ def build_context(data, status, items, *, workspace, page, month, selected=None)
         "series_color": series_color,
         "spending_plot": spending_plot,
         "category_colors": category_colors,
+        "cash_plot": cash_plot,
         "overview_plot": overview_plot,
         "daily_spending_plot": daily_spending_plot,
         "stacked_monthly_plot": stacked_monthly_plot,

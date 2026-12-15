@@ -18,6 +18,8 @@ from .sdk import (
     AccountSnapshot,
     BudgetSnapshot,
     CalendarDay,
+    CashFlowChart,
+    CashFlowLine,
     CategorySnapshot,
     ChartSeries,
     DailyComparisonChart,
@@ -58,7 +60,7 @@ def _copy_record(value: object, record_type: type):
     return record_type(**{field.name: getattr(value, field.name) for field in fields(record_type)})
 
 
-def copy_snapshot(snapshot: BudgetSnapshot, *, include_spending: bool = False, include_contributors: bool = False, include_daily: bool = False) -> BudgetSnapshot:
+def copy_snapshot(snapshot: BudgetSnapshot, *, include_spending: bool = False, include_contributors: bool = False, include_daily: bool = False, include_cash: bool = False) -> BudgetSnapshot:
     """Copy the single-month records and any opted-in monthly spending aggregates."""
     if type(snapshot) is not BudgetSnapshot:
         raise ValueError("Plugin snapshot must be a BudgetSnapshot.")
@@ -67,7 +69,8 @@ def copy_snapshot(snapshot: BudgetSnapshot, *, include_spending: bool = False, i
         month=snapshot.month,
         accounts=tuple(_copy_record(row, AccountSnapshot) for row in snapshot.accounts),
         categories=tuple(_copy_record(row, CategorySnapshot) for row in snapshot.categories),
-        transactions=tuple(_copy_record(row, TransactionSnapshot) for row in snapshot.transactions),
+        transactions=() if include_cash else tuple(_copy_record(row, TransactionSnapshot) for row in snapshot.transactions),
+        cash_activity=tuple(_copy_record(row, CashFlowLine) for row in snapshot.cash_activity) if include_cash else (),
         currency=snapshot.currency,
         spending=tuple(SpendingMonth(
             row.month, row.uncategorized_cents,
@@ -83,8 +86,14 @@ def copy_snapshot(snapshot: BudgetSnapshot, *, include_spending: bool = False, i
     )
 
 
-def _copy_insight(value, *, include_chart=False, include_contributors=False, include_daily=False, include_calendar=False):
+def _copy_insight(value, *, include_chart=False, include_contributors=False, include_daily=False, include_calendar=False, include_cash=False):
     insight = _copy_record(value, Insight)
+    if insight.cash_flow is not None:
+        if not include_cash:
+            raise ValueError("Cash flow charts require reporting.insights version 6.")
+        return Insight(insight.title, insight.value, insight.detail, cash_flow=CashFlowChart(
+            insight.cash_flow.currency, tuple(_copy_record(row, CashFlowLine) for row in insight.cash_flow.lines),
+        ))
     if insight.calendar is not None:
         if not include_calendar:
             raise ValueError("Transaction calendars require reporting.insights version 5.")
@@ -109,6 +118,25 @@ def _copy_insight(value, *, include_chart=False, include_contributors=False, inc
     return Insight(insight.title, insight.value, insight.detail, StackedMonthlyChart(
         chart.currency, chart.months, tuple(_copy_record(row, ChartSeries) for row in chart.series),
     ))
+
+
+def _validate_cash_flow(snapshot, chart):
+    """A report may net and order its inputs but cannot introduce other sources or categories."""
+    if chart.currency != snapshot.currency:
+        raise ValueError("Cash flow currency must match the snapshot.")
+    expected = {}
+    for line in snapshot.cash_activity:
+        key = line.kind, line.key
+        expected[key] = expected.get(key, 0) + line.amount_cents
+    negatives = {"refund": "expense", "reversal": "income", "excluded_refund": "excluded"}
+    for line in chart.lines:
+        if line.kind in ("surplus", "shortfall"):
+            continue
+        key = negatives.get(line.kind, line.kind), line.key
+        if expected.pop(key, None) != (-line.amount_cents if line.kind in negatives else line.amount_cents):
+            raise ValueError("Cash flow must match the activity in this snapshot.")
+    if any(expected.values()) or {"surplus", "shortfall"} <= {row.kind for row in chart.lines}:
+        raise ValueError("Cash flow must reconcile all activity.")
 
 
 class PluginRegistry:
@@ -468,13 +496,17 @@ class PluginRegistry:
                 visual = bool(versions & {2, 3})
                 contributors = 3 in versions
                 daily = 4 in versions
-                output = plugin.insights(copy_snapshot(snapshot, include_spending=visual, include_contributors=contributors, include_daily=daily))
+                output = plugin.insights(copy_snapshot(snapshot, include_spending=visual, include_contributors=contributors,
+                                                       include_daily=daily, include_cash=6 in versions))
                 if type(output) is not tuple or len(output) > 50:
                     raise ValueError("Insight output must be a tuple of at most 50 records.")
-                insights = tuple(_copy_insight(row, include_chart=visual, include_contributors=contributors, include_daily=daily, include_calendar=5 in versions) for row in output)
-                if sum(row.chart is not None or row.daily_chart is not None or row.calendar is not None for row in insights) > 1:
+                insights = tuple(_copy_insight(row, include_chart=visual, include_contributors=contributors, include_daily=daily, include_calendar=5 in versions,
+                                               include_cash=6 in versions) for row in output)
+                if sum(row.chart is not None or row.daily_chart is not None or row.calendar is not None or row.cash_flow is not None for row in insights) > 1:
                     raise ValueError("Each Insights plugin may return at most one chart.")
                 for row in insights:
+                    if row.cash_flow:
+                        _validate_cash_flow(snapshot, row.cash_flow)
                     if row.calendar:
                         calendar = row.calendar
                         if calendar.month != snapshot.month or calendar.currency != snapshot.currency:

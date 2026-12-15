@@ -26,7 +26,7 @@ from .categorization_worker import CategorizationDispatcher
 from .contracts import contract_for, host_accepts_capability_version
 from .effect_store import decode, encode
 from .https_transport import broker, command, deliver
-from .insight_wire import insight_data, read_insight
+from .insight_wire import insight_data, read_cash_lines, read_insight
 from .process_environment import process_environment
 from .provider_worker import MAX_PROVIDER_BYTES, ProviderDispatcher, read_provider_result
 from .remote_client_adapter import supports_remote_client
@@ -83,13 +83,17 @@ def _error(code, plugin_id):
 
 def _snapshot(value):
     fields = {"workspace", "month", "currency", "accounts", "categories", "transactions"}
-    if type(value) is not dict or set(value) not in (fields, fields | {"spending", "spending_by"}, fields | {"daily_spending"}):
+    if type(value) is not dict or set(value) not in (fields, fields | {"spending", "spending_by"}, fields | {"daily_spending"}, fields | {"cash_activity"}):
         raise WireError()
     values = dict(value)
     for name, record in (("accounts", AccountSnapshot), ("categories", CategorySnapshot), ("transactions", TransactionSnapshot)):
         if type(values[name]) is not list or any(type(row) is not dict for row in values[name]):
             raise WireError()
         values[name] = tuple(record(**row) for row in values[name])
+    if "cash_activity" in values:
+        if values["transactions"]:
+            raise WireError()
+        values["cash_activity"] = read_cash_lines(values["cash_activity"], 30000)
     if "daily_spending" in values:
         daily = values["daily_spending"]
         if type(daily) is not dict or daily.keys() != {"focus", "references", "label", "individual"} or type(daily["references"]) is not list or len(daily["references"]) > MAX_INSIGHT_MONTHS:
@@ -120,12 +124,14 @@ def _snapshot(value):
     return BudgetSnapshot(**values)
 
 
-def _snapshot_data(snapshot, *, include_spending=False, include_contributors=False, include_daily=False):
+def _snapshot_data(snapshot, *, include_spending=False, include_contributors=False, include_daily=False, include_cash=False):
     if type(snapshot) is not BudgetSnapshot:
         raise WireError()
     value = {"workspace": snapshot.workspace, "month": snapshot.month, "currency": snapshot.currency}
     for name in ("accounts", "categories", "transactions"):
-        value[name] = [asdict(row) for row in getattr(snapshot, name)]
+        value[name] = [] if include_cash and name == "transactions" else [asdict(row) for row in getattr(snapshot, name)]
+    if include_cash:
+        value["cash_activity"] = [asdict(row) for row in snapshot.cash_activity]
     if include_spending:
         value.update(spending_by=snapshot.spending_by, spending=[{
             "month": row.month, "uncategorized_cents": row.uncategorized_cents,
@@ -467,6 +473,7 @@ class ReportWorker:
                     request["snapshot"] = (_snapshot_data(
                         snapshot, include_spending=operation == "insights" and self._insight_version in (2, 3),
                         include_daily=operation == "insights" and self._insight_version == 4,
+                        include_cash=operation == "insights" and self._insight_version == 6,
                         include_contributors=self._insight_version == 3,
                     ) if snapshot is not None else None)
                     if snapshot is not None and Version(self.info['host']) < Version('2.79'):
@@ -477,7 +484,7 @@ class ReportWorker:
                 try:
                     raw = Frame(request, payload).encode()
                 except FrameMetadataTooLarge:
-                    if operation == "insights" and self._insight_version == 3:
+                    if operation == "insights" and self._insight_version in (3, 6):
                         raise _error("insight_range_too_large", self.plugin_id) from None
                     raise
                 payload_limit = {"bank.fetch": 128 * 1024, "merchant.fetch": 128 * 1024,
@@ -524,6 +531,7 @@ class ReportWorker:
             return tuple(read_insight(
                 row, include_chart=self._insight_version in (2, 3), include_contributors=self._insight_version == 3,
                 include_daily=self._insight_version == 4, include_calendar=self._insight_version == 5,
+                include_cash=self._insight_version == 6,
             ) for row in value)
         except Exception:
             self._stop()

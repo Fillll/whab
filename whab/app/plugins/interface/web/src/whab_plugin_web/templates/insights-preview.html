@@ -1,6 +1,6 @@
 {% set builtins = {'overview': 'Spending overview', 'categories': 'By category', 'payees': 'Top payees'} %}
-{% macro report_link(report, label) -%}
-  <a class="insight-tile" data-preview-report="{{ report }}">
+{% macro report_link(report, label, current=false) -%}
+  <a class="insight-tile" data-preview-report="{{ report }}"{% if current %} data-preview-current{% endif %}>
     <div class="insight-tile-heading">
       <h2>{{ label }}</h2>
       <span class="insight-tile-arrow" aria-hidden="true">{{ icon('arrow-right', 15) }}</span>
@@ -33,7 +33,7 @@
           </div>
         </a>
         {% for plugin in plugins if plugin.has_insights %}
-          {{ report_link('plugin:' ~ plugin.id, plugin.display_name) }}
+          {{ report_link('plugin:' ~ plugin.id, plugin.display_name, plugin.capabilities|selectattr('name', 'equalto', 'reporting.insights')|selectattr('version', 'equalto', 6)|list) }}
         {% endfor %}
         {% set subscriptions = plugins|selectattr('id', 'equalto', 'subscriptions')|first %}
         {% if subscriptions and subscriptions.capabilities|selectattr('name', 'equalto', 'subscriptions.insight')|list %}

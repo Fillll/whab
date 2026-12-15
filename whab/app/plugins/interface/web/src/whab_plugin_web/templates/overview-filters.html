@@ -43,11 +43,11 @@
       {% endfor %}
     </div>
   {% endif %}
-  {{ monthly_multiselect('Spending accounts', prefix ~ '_account', opts.accounts, opts.account_ids,
+  {{ monthly_multiselect('Accounts' if is_cash_flow else 'Spending accounts', prefix ~ '_account', opts.accounts, opts.account_ids,
                          'All accounts', true, opts.account_none, true, opts.account_groups) }}
   {{ monthly_multiselect('Categories', prefix ~ '_category', opts.categories, opts.category_ids,
                          'All categories', true, opts.category_none, true, expense_groups) }}
-  {% if not payee %}
+  {% if not payee and not is_cash_flow %}
   <fieldset class="monthly-insight-mode">
     <legend>Show by</legend>
     <div>

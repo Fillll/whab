@@ -1,0 +1,263 @@
+{
+  "schema_version": 1,
+  "plugin_id": "cash-flow",
+  "summary": "Follow posted income, spending, corrections and the remaining surplus or shortfall in one currency.",
+  "delegates": [
+    "core"
+  ],
+  "operations": [
+    {
+      "name": "insights",
+      "kind": "sdk",
+      "summary": "Net each source and category and balance the inflows and outflows.",
+      "input": {
+        "type": "object",
+        "required": [
+          "snapshot"
+        ],
+        "properties": {
+          "snapshot": {
+            "type": "object",
+            "required": [
+              "workspace",
+              "month",
+              "currency",
+              "accounts",
+              "categories",
+              "transactions",
+              "cash_activity"
+            ],
+            "properties": {
+              "workspace": {
+                "enum": [
+                  "demo",
+                  "personal"
+                ],
+                "description": "One named budget workspace."
+              },
+              "month": {
+                "$ref": "#/$defs/month",
+                "description": "Calendar month in YYYY-MM format."
+              },
+              "currency": {
+                "$ref": "#/$defs/currency",
+                "description": "Currency of every amount in this snapshot."
+              },
+              "accounts": {
+                "type": "array",
+                "description": "Account records with on-budget scope."
+              },
+              "categories": {
+                "type": "array",
+                "description": "Category records with classification kinds."
+              },
+              "transactions": {
+                "type": "array",
+                "description": "Individual register rows are omitted.",
+                "maxItems": 0
+              },
+              "cash_activity": {
+                "type": "array",
+                "maxItems": 30000,
+                "description": "Posted totals grouped by kind, key and sign.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "income",
+                        "expense",
+                        "excluded"
+                      ],
+                      "description": "Activity or balancing role."
+                    },
+                    "key": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Payer for income and reversals, expense category ID for purchases and refunds, otherwise null."
+                    },
+                    "amount_cents": {
+                      "type": "integer",
+                      "description": "Currency minor units. Negative input amounts represent refunds or reversals."
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "key",
+                    "amount_cents"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "description": "Read-only selection with aggregate cash activity."
+          }
+        },
+        "description": "A reporting snapshot supplied by the host.",
+        "$defs": {
+          "month": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          }
+        }
+      },
+      "output": {
+        "type": "array",
+        "maxItems": 1,
+        "items": {
+          "type": "object",
+          "required": [
+            "title",
+            "value",
+            "detail",
+            "cash_flow"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "Report heading."
+            },
+            "value": {
+              "type": "string",
+              "description": "Empty for visual-only reports."
+            },
+            "detail": {
+              "type": "string",
+              "description": "Optional plain-text detail."
+            },
+            "cash_flow": {
+              "type": "object",
+              "description": "Positive flows in the selected currency.",
+              "required": [
+                "currency",
+                "lines"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "currency": {
+                  "$ref": "#/$defs/currency",
+                  "description": "Selected currency."
+                },
+                "lines": {
+                  "type": "array",
+                  "maxItems": 30001,
+                  "description": "Bounded, reconciled flows.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "enum": [
+                          "income",
+                          "expense",
+                          "excluded",
+                          "refund",
+                          "reversal",
+                          "excluded_refund",
+                          "shortfall",
+                          "surplus"
+                        ],
+                        "description": "Activity or balancing role."
+                      },
+                      "key": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "Payer for income and reversals, expense category ID for purchases and refunds, otherwise null."
+                      },
+                      "amount_cents": {
+                        "type": "integer",
+                        "description": "Positive amount in currency minor units.",
+                        "minimum": 1
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "key",
+                      "amount_cents"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        "description": "One balanced cash flow chart.",
+        "$defs": {
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          }
+        }
+      },
+      "examples": [
+        {
+          "input": {
+            "snapshot": {
+              "workspace": "demo",
+              "month": "2025-02",
+              "currency": "EUR",
+              "accounts": [],
+              "categories": [],
+              "transactions": [],
+              "cash_activity": [
+                {
+                  "kind": "income",
+                  "key": "Paper workshop",
+                  "amount_cents": 13000
+                },
+                {
+                  "kind": "expense",
+                  "key": null,
+                  "amount_cents": 6000
+                }
+              ]
+            }
+          },
+          "output": [
+            {
+              "title": "Cash flow",
+              "value": "",
+              "detail": "",
+              "cash_flow": {
+                "currency": "EUR",
+                "lines": [
+                  {
+                    "kind": "income",
+                    "key": "Paper workshop",
+                    "amount_cents": 13000
+                  },
+                  {
+                    "kind": "expense",
+                    "key": null,
+                    "amount_cents": 6000
+                  },
+                  {
+                    "kind": "surplus",
+                    "key": null,
+                    "amount_cents": 7000
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "side_effects": "Read-only calculation in memory.",
+      "permissions": "Enabled reporting.insights version 6 callback.",
+      "scope": "One selected budget, currency and inclusive date range per read.",
+      "errors": [
+        "Invalid kinds, out-of-scope categories, unsafe amounts and unbalanced results are rejected."
+      ],
+      "retry": "Repeat a read with a smaller range if needed.",
+      "availability": "WHAB 2.113 or later with Cash flow enabled. Web 1.94 or later draws the Sankey diagram."
+    }
+  ]
+}

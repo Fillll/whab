@@ -6,6 +6,8 @@ from .sdk import (
     MAX_CHART_SERIES,
     MAX_INSIGHT_CONTRIBUTORS,
     CalendarDay,
+    CashFlowChart,
+    CashFlowLine,
     ChartSeries,
     DailyComparisonChart,
     DailyComparisonLine,
@@ -19,6 +21,9 @@ from .wire import WireError
 
 def insight_data(insight):
     value = {"title": insight.title, "value": insight.value, "detail": insight.detail}
+    if insight.cash_flow is not None:
+        value["cash_flow"] = {"currency": insight.cash_flow.currency,
+                              "lines": [asdict(row) for row in insight.cash_flow.lines]}
     if insight.daily_chart is not None:
         daily = insight.daily_chart
         value["daily_chart"] = {"month": daily.month, "currency": daily.currency, "focus": list(daily.focus),
@@ -41,15 +46,31 @@ def insight_data(insight):
     return value
 
 
-def read_insight(value, *, include_chart=False, include_contributors=False, include_daily=False, include_calendar=False):
+def read_cash_lines(rows, limit):
+    if (type(rows) is not list or len(rows) > limit or
+            any(type(row) is not dict or row.keys() != {"kind", "key", "amount_cents"} for row in rows)):
+        raise WireError()
+    return tuple(CashFlowLine(**row) for row in rows)
+
+
+def read_insight(value, *, include_chart=False, include_contributors=False, include_daily=False, include_calendar=False, include_cash=False):
     required = {"title", "value"}
     allowed = required | ({"detail", "chart"} if include_chart else {"detail"})
+    if include_cash:
+        allowed.add("cash_flow")
     if include_calendar:
         allowed.add("calendar")
     if include_daily:
         allowed.add("daily_chart")
     if type(value) is not dict or not required <= value.keys() <= allowed:
         raise WireError()
+    if "cash_flow" in value:
+        flow = value["cash_flow"]
+        if (type(flow) is not dict or flow.keys() != {"currency", "lines"}
+                or {"chart", "daily_chart", "calendar"}.intersection(value)):
+            raise WireError()
+        return Insight(value["title"], value["value"], value.get("detail", ""),
+                       cash_flow=CashFlowChart(flow["currency"], read_cash_lines(flow["lines"], 30001)))
     if "calendar" in value:
         calendar = value["calendar"]
         if (type(calendar) is not dict or calendar.keys() != {"currency", "month", "days"}

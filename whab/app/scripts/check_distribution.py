@@ -324,7 +324,7 @@ with TestClient(create_app(settings=json_settings), base_url="https://127.0.0.1:
     assert account["id"] == account_id and account["balance"] == 12220
 assert (json_settings.home / "data" / "whab-sandbox.json").is_file()
 assert not tuple(json_settings.home.rglob("*.sqlite"))
-chart_settings = replace(json_settings, home=settings.home / "monthly-insight", plugins=("monthly-spending",))
+chart_settings = replace(json_settings, home=settings.home / "monthly-insight", plugins=("monthly-spending", "cash-flow"))
 with TestClient(create_app(settings=chart_settings), base_url="https://127.0.0.1:5173") as client:
     account = client.post("/api/accounts", json={
         "workspace": "personal", "name": "Fictional checking", "type": "depository", "balance": 25000,
@@ -361,6 +361,10 @@ with TestClient(create_app(settings=chart_settings), base_url="https://127.0.0.1
     gallery = client.get(route)
     assert gallery.status_code == 200 and "data-insight-gallery" in gallery.text
     assert "insight_report=plugin%3amonthly-spending" in gallery.text and "data-insight-preview-chart" in gallery.text
+    assert 'data-insight-tile="plugin:cash-flow"' in gallery.text
+    flow = client.get(route, params={"insight_report": "plugin:cash-flow", "overview_period": "last3"})
+    assert flow.status_code == 200 and 'class="cash-sankey"' in flow.text
+    assert "Shortfall" in flow.text and "$316.00" in flow.text
     options = {"insight_from": "2026-02", "insight_to": "2026-03", "insight_group": "category"}
     all_spending = client.get(route, params=options)
     assert all_spending.status_code == 200 and "February 2026 · Net spending $316" in all_spending.text
@@ -492,7 +496,7 @@ def main():
                 "module": entrypoint.split(":", 1)[0].split(".", 1)[0],
             }
         teaching = {"example", "example-api", "example-ui", "example-bank", "example-remote-client", "example-storage", "example-branding", "example-file-import", "example-categorization"}
-        assert set(expected) == {"whab", "web", "sqlite", "json", "plaid", "bank-logos", "ynab", "server", "client", "random-forest-categorization", "llm-categorization", "ai-credentials", "subscriptions", "subscriptions-ai", "cli", "monthly-spending", "spending-pace", "transaction-calendar", *teaching}
+        assert set(expected) == {"whab", "web", "sqlite", "json", "plaid", "bank-logos", "ynab", "server", "client", "random-forest-categorization", "llm-categorization", "ai-credentials", "subscriptions", "subscriptions-ai", "cli", "monthly-spending", "spending-pace", "transaction-calendar", "cash-flow", *teaching}
         optional = project_metadata(source)["optional-dependencies"]["bundled"]
         assert set(optional) == {
             f'{record["distribution"]}>={record["version"]},<{int(record["version"].split(".")[0]) + 1}'
