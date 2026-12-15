@@ -107,7 +107,8 @@ def install_middleware(app, port, webhook_paths=(), file_import_paths=(), remote
         remote_request = (request.url.path == "/remote/v1" or request.url.path.startswith("/remote/v1/")) and (remote() if callable(remote) else remote)
         if household_authority is not None:
             from whab.web.household import permitted
-            if not permitted(request.scope, household_authority) or request.scope.get("whab.workspace") != "personal":
+            demo = request.scope.get("whab.workspace") == "demo" and request.scope.get("whab.read_only")
+            if not permitted(request.scope, household_authority) or not (demo or request.scope.get("whab.workspace") == "personal"):
                 return JSONResponse({"error": "Unavailable"}, status_code=403)
         elif not webhook and not remote_request:
             try:

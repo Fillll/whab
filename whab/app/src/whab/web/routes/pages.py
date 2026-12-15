@@ -30,7 +30,7 @@ from whab.web.transaction_filters import transaction_period
 
 def create_router(
     store, banks, bank_stores, plugins, templates, environment, ui, plugin_manager=None,
-    budget_name="My budget", service=None, preferences=None, household=False,
+    budget_name="My budget", service=None, preferences=None, household=False, household_demo=False,
 ):
     router = APIRouter()
 
@@ -58,7 +58,7 @@ def create_router(
     service = service if service is not None else LedgerService(store, lock=getattr(store, "lock", None))
 
     if household:
-        subscriptions = manual_subscriptions(service)
+        subscriptions = None if household_demo else manual_subscriptions(service)
         if subscriptions is not None:
             router.include_router(subscriptions)
         artwork = HouseholdLogos(service, plugins)
@@ -334,8 +334,8 @@ def create_router(
             startDate=transaction_range.start if transaction_range else None,
             endDate=transaction_range.end if transaction_range else None,
             reviewFilter=review,
-            bulkReview=service.supports_bulk_review,
-            transactionDetails=service.supports_transaction_details,
+            bulkReview=service.supports_bulk_review and not request.scope.get("whab.read_only"),
+            transactionDetails=service.supports_transaction_details and not request.scope.get("whab.read_only"),
             receiptIndexScoped=True,
             canonicalUrl=canonical_url,
             personalBudgetKey=personal_key, monthToken=month_token, page=page,
@@ -360,6 +360,8 @@ def create_router(
         )
         if household:
             context["client_context"]["household"] = True
+            context["client_context"]["readOnly"] = bool(request.scope.get("whab.read_only"))
+            context.update(access_mode="household", read_only=request.scope.get("whab.read_only", False))
             context.update(
                 household=True, bank_panels=[], bank_source_ids=(), plugin_scripts=[], import_panels=[],
                 plugins=household_reports(plugins, subscriptions is not None),
@@ -367,6 +369,9 @@ def create_router(
                 plugin_management={"plugins": [], "restart_required": False, "error": None},
             )
         else:
+            if (workspace == "personal" and getattr(routing, "household_accounts", None)
+                    and service.budget_id == routing.default_id):
+                context["access_mode"] = "local"
             populate_settings(context, plugins, workspace, request_bank_items, asset_prefix)
 
         def logo_url(kind, provider, key, month=None):
@@ -375,7 +380,10 @@ def create_router(
             return f"{api_prefix}/plugins/{provider}/{kind}-logos/{key}"
 
         transactions = data["transactions"] if not household or page == "transactions" else ()
-        populate_logos(context, plugins, all_accounts, transactions, logo_url)
+        if household_demo:
+            context.update(account_logos={}, merchant_logos={})
+        else:
+            populate_logos(context, plugins, all_accounts, transactions, logo_url)
         if page == "insights":
             populate_insights(context, request, workspace, data, plugins, insight_reader)
         context.setdefault("plugin_insights", ())

@@ -137,7 +137,7 @@ export function syncBudgetGroups(root) {
 
 export function initBudgetEdits({readForm, onDraft = () => {}}) {
   let planner = document.querySelector('.budget-planner');
-  if (!planner) return {flush: async () => true, navigate: () => false, dispose: () => true};
+  if (!planner || getContext()?.readOnly) return {flush: async () => true, navigate: () => false, dispose: () => true};
   const displayedUrl = location.href;
   const states = new Map();
   const listeners = [];

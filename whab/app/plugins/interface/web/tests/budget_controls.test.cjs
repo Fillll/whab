@@ -848,3 +848,11 @@ test('explicitly reverting to the acknowledged value while a save is in flight q
   assert.equal(state.calls.length, 2);
   assert.equal(input.value, '300');
 });
+
+test('leaving a view-only budget never queues disabled assignments as changes', async () => {
+  const runtime = {document: {querySelector: () => ({})}, getContext: () => ({readOnly: true})};
+  vm.runInNewContext(source.replace(/^import .*$/m, '').replaceAll('export function ', 'function '), runtime);
+  const controller = runtime.initBudgetEdits({readForm() {throw new Error('A viewer cannot save.');}});
+  assert.equal(await controller.flush(), true);
+  assert.equal(controller.dispose(), true);
+});

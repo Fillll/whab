@@ -6009,3 +6009,24 @@ dialog.audit-panel {
   .audit-change { grid-template-columns:1fr auto 1fr; gap:4px 8px; }
   .audit-change > :first-child { grid-column:1/-1; font-weight:600; }
 }
+
+/* Passkeys and signed-in budget selection stay inside the one Settings window. */
+[data-access] { overflow-wrap: anywhere; }
+[data-access] > .settings-notice, [data-access] .budget-section > h3 { margin: 12px 0; }
+.access-actions, .access-row, .access-trust { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.access-row { justify-content: space-between; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.access-row > span { min-width: 0; flex: 1 1 170px; }
+.access-row strong, .access-trust { font-size: 14px; }
+.access-row small, .access-plugin small { display: block; margin-top: 4px; font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+.access-trust { margin: 22px 0; flex-wrap: nowrap; line-height: 1.5; }
+.access-trust input { accent-color: var(--action); flex: none; width: 18px; height: 18px; }
+.access-open { margin-bottom: 12px; }
+.access-open :is(select, input), [data-access-code] { width: 100%; min-width: 0; min-height: 44px; }
+[data-access-issued] { margin-top: 20px; padding: 16px; background: var(--yellow-surface); border-radius: 8px; }
+[data-access-code] { margin: 8px 0; font-family: monospace; }
+[data-access-grants] .access-grant { display: grid; grid-template-columns: minmax(0, 1fr) minmax(130px, 40%); align-items: center; gap: 12px; padding: 8px 0; }
+.access-plugin { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.access-plugin > span { flex: 1; }
+.access-plugin > small { max-width: 70px; }
+[data-access] .button { min-height: 40px; white-space: normal; }
+[data-access] .field-error { position: sticky; bottom: 0; background: var(--page); padding: 10px 0; }

@@ -1,6 +1,6 @@
 # WHAB
 
-[Private household HTTPS](../docs/household-https.md) is opt-in with `python -m whab --serve --household-config FILE` and explicit home and environment. Anyone who can reach that socket can administer the chosen budget without a login. Restrict network access first. Local administration stays on loopback.
+[Private household HTTPS](../docs/household-https.md) is opt-in with `python -m whab --serve --household-config FILE` and explicit home and environment. Anyone who can reach that socket can edit the shared budget without a login. Restrict network access first. Optional [passkeys](../docs/household-https.md#private-access-with-passkeys) grant additional budget permissions. Enrollment invitations and recovery stay on loopback.
 
 **We Have A Budget**
 
@@ -65,7 +65,7 @@ Installing a plugin does not enable it. Settings selects installed optional plug
 - **Category suggestions:** the optional [Random Forest plugin](plugins/automation/random-forest-categorization/README.md) trains on reviewed, categorized records from its own budget. Suggestions remain provisional until manual review. Models and training state remain budget-local.
 - **Compatibility:** category groups have two levels; children receive transactions; Expense children receive targets and assignments, while explicit Income children fund eligible inflows without expense envelopes. Review is explicit and requires Expense, Income or Transfer classification. There is no currency conversion. The CLI can split an amount into ordinary records in one balance-preserving edit/create batch; linked split records, payment categories, manual/import reconciliation, merchant rules, recurring bills and goals editing are not implemented.
 - **Performance:** paged register reads and atomic edits bound routine work. SQLite reuses verified state and stores audited changes incrementally, while every acknowledged edit remains in a complete durable budget file. Cold opening, compaction and physical archive writes still grow with budget size. See [performance verification](../docs/development.md#performance-changes).
-- **Access:** every route requires HTTPS. Ordinary routes retain loopback Host/origin checks; explicitly enabled remote operations require bearer authorization and bank webhooks require signatures. HTTPS does not provide a household login system.
+- **Access:** every route requires HTTPS. Ordinary routes retain loopback Host/origin checks; explicitly enabled remote operations require bearer authorization and bank webhooks require signatures. Private household permissions require a verified passkey session.
 - **Private files:** keep configuration, databases, saved budgets, caches, work directories and keys out of Git. Back up the whole runtime securely; portable exports omit bank connections and encryption/TLS keys. An optional password-protected remote-credential export does not encrypt every financial record. See [portable budgets](../docs/usage.md#portable-budgets) and [backup guidance](../docs/usage.md#local-access-and-private-files).
 
 ## Development

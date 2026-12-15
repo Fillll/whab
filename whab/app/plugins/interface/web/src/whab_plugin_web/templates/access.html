@@ -1,0 +1,41 @@
+<article data-settings-page hidden id="access-page" aria-label="{{ 'People' if access_mode=='local' else 'Access' }}" data-access="{{ access_mode }}">
+  {% if access_mode=='local' %}
+  {{ heading('People', 'Manage private access on the household site.', false) }}
+  <p class="settings-notice">Everyone who can reach the household site can still edit its shared budget. Invitations grant additional access.</p>
+  <section class="budget-section">
+    <h3>Passkey invitations</h3>
+    <form class="modal-form" data-access-invite>
+      <label>Person’s name<input name="person" maxlength="64" required autocomplete="off"></label>
+      <label>Access<select name="role"><option value="member">Selected budgets</option><option value="owner">Owner · all budgets and plugin controls</option></select></label>
+      <div data-access-grants></div>
+      <p class="settings-notice" data-access-recovery hidden>Completing recovery replaces the previous passkey and signs out every session for this person.</p>
+      <div class="access-actions"><button class="button primary" type="submit">Create invitation</button><button class="button secondary" type="reset" hidden>Cancel recovery</button></div>
+    </form>
+    <section data-access-issued hidden>
+      <label>One-time invitation<input readonly autocomplete="off" spellcheck="false" data-access-code></label>
+      <p class="settings-notice">Share privately with this person. Enter it under Settings → Access on the household site within ten minutes. Starting enrollment consumes the code.</p>
+      <button type="button" class="button secondary" data-access-dismiss>Hide code</button>
+    </section>
+  </section>
+  <section class="budget-section"><h3>People with passkeys</h3><div data-access-people></div></section>
+  {% else %}
+  {{ heading('Access', 'Use your passkey on this device.', false) }}
+  <section data-access-guest hidden>
+    <p class="settings-notice">You can keep using the shared budget without signing in. Sign in to open private budgets.</p>
+    <label class="access-trust"><input type="checkbox" data-access-trust>Stay signed in for 30 days on this trusted browser</label>
+    <button class="button primary" type="button" data-access-login>Sign in with a passkey</button>
+    <details class="budget-advanced" data-access-registration>
+      <summary>Use an invitation or recover access</summary>
+      <form class="modal-form" data-access-register>
+        <p class="settings-notice">Get a one-time invitation from the installation owner. Create a passkey here, then verify it to finish.</p>
+        <label>Invitation code<input name="code" required type="password" maxlength="128" autocapitalize="none" spellcheck="false" autocomplete="off"></label>
+        <button type="submit" class="button primary">Create passkey</button>
+      </form>
+    </details>
+    <button class="button primary" type="button" data-access-verify hidden>Verify new passkey</button>
+  </section>
+  <section data-access-member hidden></section>
+  {% endif %}
+  <p class="settings-notice" role="status" aria-live="polite" data-access-status></p>
+  <p class="field-error" role="alert" data-access-error hidden></p>
+</article>

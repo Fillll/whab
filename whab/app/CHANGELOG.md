@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.108.0 — 2026-12-14
+
+PR: [#260](https://github.com/Fillll/whab/pull/260)
+
+- Add optional passkey accounts, locally issued invitations and recovery, private budget grants, and revocable browser sessions. Keep the shared startup budget available and authorize additional access per request.
+
 ## 2.107.0 — 2026-12-14
 
 PR: [#259](https://github.com/Fillll/whab/pull/259)

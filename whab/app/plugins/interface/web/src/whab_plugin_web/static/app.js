@@ -1,6 +1,7 @@
 /* WHAB controls. Business rules live in Python; bank UI is loaded by enabled plugins. */
 import {initPluginFilter, initPluginSelection} from './plugin-filter.js';
 import {api, apiUrl, getContext, notify, pageUrl} from './client.js';
+import {initHouseholdAccess} from './household-access.js';
 import {initBudgetHistory} from './budget-history.js';
 import {initAudit} from './audit.js';
 import {initBudgetEdits, syncBudgetGroups} from './budget-edits.js';
@@ -187,6 +188,7 @@ initBudgetHistory({api, getContext, beforeChange: requireSavedEdits, onChanged: 
 document.getElementById('settings-dialog').addEventListener('close', () => {if (historyChanged) location.reload();});
 const settingsNavigation = initSettingsNavigation({beforeOpen: () => accountNavigation.cancelPending()});
 initAudit({api, getContext, pageUrl, settingsNavigation});
+initHouseholdAccess({api, getContext, settingsNavigation, requireSavedEdits, budgetPasswordHeaders});
 
 document.addEventListener('click', event => {
   const button = event.target.closest('[data-dialog]');
