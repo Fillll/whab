@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.111.0 — 2026-12-15
+
+PR: [#263](https://github.com/Fillll/whab/pull/263)
+
+- Rank the five largest payees after date, category and account filters, with all accounts included by default for Web Top payees.
+
 ## 2.110.0 — 2026-12-14
 
 PR: [#262](https://github.com/Fillll/whab/pull/262)
