@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tests.web.test_budget_urls import BASE, settings
-from tests.web.test_household import ORIGIN, POLICY
+from tests.web.test_household import ORIGIN, POLICY, sign_in_editor
 from whab import hosting
 from whab.app import create_app
 from whab.budgets.session import BudgetSession
@@ -53,6 +53,7 @@ def test_named_owner_local_builtin_and_fixed_household(tmp_path, monkeypatch, st
     private = HouseholdAccess(app, replace(POLICY, budget_id=identifier))
     shared = f"/budgets/{identifier}"
     with TestClient(app, base_url=BASE) as local, closing(TestClient(private, base_url=ORIGIN)) as lan:
+        sign_in_editor(lan)
         def isolated():
             for path in (CATALOG, QUERY, "/budgets/home/api/workspace", "/budgets/default/api/workspace",
                          shared + CATALOG, shared + "/api/budgets"):
@@ -149,6 +150,7 @@ def test_owner_catalog_opens_original_and_demo_without_changing_shared_startup(t
     shared = f"/budgets/{identifier}"
     private = HouseholdAccess(app, replace(POLICY, budget_id=identifier))
     with TestClient(app, base_url=BASE) as local, closing(TestClient(private, base_url=ORIGIN)) as lan:
+        sign_in_editor(lan)
         def entries(key):
             response = local.get(f"/budgets/{key}/api/budgets")
             assert response.status_code == 200

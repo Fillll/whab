@@ -3,7 +3,7 @@
 import json
 import re
 import ssl
-from contextlib import closing
+from contextlib import closing, contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from html import unescape
@@ -30,8 +30,21 @@ ORIGIN = "https://house.example.test:9443"
 POLICY = Household("house.example.test", "192.168.10.15", 9443, "default", "unused", "unused")
 
 
+def sign_in_editor(client):
+    from tests.web.test_household_access import enroll
+
+    enroll(client, client.app.accounts.invite("Practice editor", client.app.identifier, "edit", "Garden"))
+
+
 @pytest.fixture
 def fixture(tmp_path, request):
+    with household_fixture(tmp_path, request) as values:
+        sign_in_editor(values[2])
+        yield values
+
+
+@contextmanager
+def household_fixture(tmp_path, request):
     session = BudgetSession.create(
         tmp_path, "sandbox", "Practice household", plugins=getattr(request, "param", ())
     )
@@ -427,14 +440,14 @@ def test_loopback_tls_lifecycle(tmp_path):
 
     policy = replace(certificate_fixture(tmp_path), budget_id="default")
 
-    async def get(port, name, authority):
+    async def get(port, name, authority, path="/budgets/home/api/workspace"):
         trust = ssl.create_default_context(cafile=policy.certificate)
         reader, writer = await asyncio.open_connection(
             "127.0.0.1", port, ssl=trust, server_hostname=name
         )
         try:
             writer.write(
-                f"GET /budgets/home/api/workspace HTTP/1.1\r\nHost: {authority}\r\nConnection: close\r\n\r\n".encode()
+                f"GET {path} HTTP/1.1\r\nHost: {authority}\r\nConnection: close\r\n\r\n".encode()
             )
             await writer.drain()
             status = (await reader.readline()).split()[1]
@@ -467,7 +480,8 @@ def test_loopback_tls_lifecycle(tmp_path):
                     while not server.secondary.started:
                         assert not task.done()
                         await asyncio.sleep(0.02)
-                    assert await get(current.port, current.hostname, current.authority) == b"200"
+                    assert await get(current.port, current.hostname, current.authority, "/access") == b"200"
+                    assert await get(current.port, current.hostname, current.authority) == b"403"
                     assert await get(current.port, current.hostname, "localhost:5173") == b"403"
                     assert (
                         await get(local.getsockname()[1], current.hostname, current.authority)
@@ -493,6 +507,7 @@ def test_named_household_preserves_builtin_home_bookmarks(tmp_path):
     with TestClient(app, base_url=BASE) as local, closing(
         TestClient(HouseholdAccess(app, policy), base_url=ORIGIN)
     ) as client:
+        sign_in_editor(client)
         for key in ("home", "garden-club"):
             page = client.get(f"/budgets/{key}/accounts")
             context = page_context(page)
@@ -525,6 +540,7 @@ def test_household_name_keeps_bookmarks_fragments_and_ledger_scope(fixture, monk
         for name in ("_budget_aliases", "route_key", "budget_route_keys", "resolve_key", "activate", "list"):
             guard.setattr(app.state.host, name, blocked)
         with closing(TestClient(HouseholdAccess(app, policy), base_url=ORIGIN)) as client:
+            sign_in_editor(client)
             client.cookies.set("whab-budget", other)
             landing = client.get("/", follow_redirects=False)
             assert landing.status_code == 303
@@ -594,6 +610,7 @@ def test_household_alias_does_not_expand_access(fixture):
     policy = replace(POLICY, budget_id=app.state.budget_session.id, display_name="Garden Club")
     alias = "/budgets/garden-club"
     with closing(TestClient(HouseholdAccess(app, policy), base_url=ORIGIN)) as client:
+        sign_in_editor(client)
         assert client.get("/").url.path == alias + "/budget/current-month/usd"
         for key in ("demo", "home", "default", other, "practice-household", "separate-practice",
                     "Garden-Club", "garden-club-2", "garden-club%2Fdemo", "garden-club%252fother"):

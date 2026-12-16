@@ -24,8 +24,8 @@ _COOKIE = {"httponly": True, "secure": True, "samesite": "strict", "path": "/"}
 
 class Invite(Body):
     name: str = Field(min_length=1, max_length=64)
-    owner: bool = False
-    grants: dict[Id, Literal["view", "edit"]] = Field(default_factory=dict, max_length=1000)
+    budgetId: Id
+    role: Literal["view", "edit", "owner"]
     replaceId: Id | None = None
 
 
@@ -75,14 +75,21 @@ def local_router(host):
             raise HTTPException(403)
         return host.household_accounts
 
+    async def choices():
+        rows = (await host.local_catalog())["budgets"]
+        name = host.household_accounts.startup_name
+        return [
+            {**row, "name": name} if name and row["id"] == host.default_id else row for row in rows
+        ] + [{"id": "demo", "name": "Fictional Demo", "active": False}]
+
     @router.get("")
     async def people(request: Request):
         accounts = management(request)
-        catalog = await host.local_catalog()
         return _private(
             {
                 "people": await run_in_threadpool(accounts.people),
-                "budgets": [row for row in catalog["budgets"] if row["id"] != host.default_id],
+                "budgets": await choices(),
+                "policy": "single-budget",
             }
         )
 
@@ -90,14 +97,14 @@ def local_router(host):
     async def invite(request: Request, body: Invite):
         accounts = management(request)
         name = body.name.strip()
-        if not name or not name.isprintable() or (body.owner and body.grants):
-            raise HTTPException(400, "Check the name and budget permissions.")
-        allowed = {row["id"] for row in (await host.local_catalog())["budgets"]} - {host.default_id}
-        if not body.grants.keys() <= allowed:
-            raise HTTPException(400, "Choose available budgets only.")
+        if not name or not name.isprintable() or (body.budgetId == "demo" and body.role != "view"):
+            raise HTTPException(400, "Check the name and budget permission.")
+        selected = next((row for row in await choices() if row["id"] == body.budgetId), None)
+        if selected is None:
+            raise HTTPException(400, "Choose an available budget.")
         try:
             code = await run_in_threadpool(
-                accounts.invite, name, body.owner, body.grants, replace_id=body.replaceId
+                accounts.invite, name, body.budgetId, body.role, selected["name"], replace_id=body.replaceId
             )
         except ValueError:
             raise HTTPException(
@@ -126,7 +133,7 @@ def resolve(accounts, scope):
     try:
         return accounts.resolve(Request(scope).cookies.get(_SESSION))
     except Exception:
-        # Access-store downtime must never grant private rights or block the shared budget.
+        # An unavailable access store has exactly the same rights as a signed-out browser.
         return None
 
 
@@ -148,7 +155,10 @@ def browser_app(host, accounts, policy, shared_key):
     @app.post("/api/access/finish")
     def finish(request: Request, body: Finish):
         try:
-            result, value = accounts.finish(request.cookies.get(_CHALLENGE, ""), body.credential)
+            result, value = accounts.finish(
+                request.cookies.get(_CHALLENGE, ""), body.credential,
+                previous=request.scope.get("whab.identity"),
+            )
         except Exception:
             # Untrusted authenticator data and backend failures have one public diagnostic.
             raise HTTPException(403, "Passkey verification failed. Start again.") from None
@@ -167,39 +177,34 @@ def browser_app(host, accounts, policy, shared_key):
         user = request.scope.get("whab.identity")
         if user is None:
             return _private({"signedIn": False})
-        shared = policy.budget_id
-        if user.owner:
-            rows = (await host.local_catalog())["budgets"]
-            rows.append({"id": "demo", "name": "Demo budget"})
+        identifier = user.budget_id
+        if identifier == "demo":
+            name = "Fictional Demo"
+        elif identifier == policy.budget_id and policy.display_name:
+            name = policy.display_name
+        elif identifier == "default":
+            name = "My budget"
         else:
-            rows = [{"id": shared, "name": "Shared budget"}]
-            for key in user.grants:
-                if key == "default" or key in host.recent:
-                    rows.append(
-                        {
-                            "id": key,
-                            "name": "My budget" if key == "default" else host.recent[key]["name"],
-                        }
-                    )
-        budgets = [
-            {
-                "id": row["id"],
-                "name": (policy.display_name or "Shared budget")
-                if row["id"] == shared
-                else row["name"],
-                "mode": "shared" if row["id"] == shared else user.permission(row["id"]),
-            }
-            for row in rows
-        ]
+            name = host.recent.get(identifier, {}).get("name", "Selected budget")
         return _private(
             {
                 "signedIn": True,
                 "name": user.name,
                 "owner": user.owner,
-                "budgets": budgets,
+                "budget": {
+                    "id": identifier,
+                    "key": shared_key if identifier == policy.budget_id else budget_key(identifier),
+                    "name": name,
+                    "mode": user.permission(identifier),
+                },
                 "sessions": await run_in_threadpool(accounts.sessions, user),
             }
         )
+
+    @app.get("/api/access/status")
+    def status(request: Request):
+        user = request.scope.get("whab.identity")
+        return _private({"session": user.session_id if user else None})
 
     @app.post("/api/access/sign-out")
     def sign_out(request: Request, body: Target):
@@ -208,15 +213,17 @@ def browser_app(host, accounts, policy, shared_key):
         response = _private({"current": user.session_id == body.id})
         if user.session_id == body.id:
             response.delete_cookie(_SESSION, **_COOKIE)
+            response.delete_cookie(_CHALLENGE, **_COOKIE)
+            response.headers["Clear-Site-Data"] = '"cache"'
         return response
 
     @app.post("/api/access/open")
     async def open_budget(request: Request, body: Target):
         person = _account(request)
-        if body.id == policy.budget_id:
-            return _private({"url": page_url(shared_key)})
         if not person.permission(body.id):
             raise HTTPException(403)
+        if body.id == policy.budget_id:
+            return _private({"url": page_url(shared_key)})
         if body.id == "demo":
             return _private({"url": page_url("demo")})
         try:
@@ -229,7 +236,7 @@ def browser_app(host, accounts, policy, shared_key):
             state = host.applications[body.id][0].state
             if state.storage_plugin not in ("sqlite", "json") or state.ui_plugin != "web":
                 raise ValueError
-        except ValueError, OSError, HTTPException, PluginError:
+        except ValueError, OSError, HTTPException, PluginError, StoreError:
             raise HTTPException(
                 409, "Cannot open this budget. Check its password and local availability."
             ) from None
@@ -243,7 +250,9 @@ def private_plugins(manager):
     router = APIRouter(prefix="/api/access/plugins")
 
     def selection(request):
-        if not _account(request).owner or request.scope["whab.workspace"] != "personal":
+        user = _account(request)
+        if (not user.owner or request.scope["whab.workspace"] != "personal"
+                or user.budget_id != request.scope["whab.budget_id"]):
             raise HTTPException(403)
         state = manager.projection()
         rows = []

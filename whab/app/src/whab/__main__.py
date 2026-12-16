@@ -49,11 +49,23 @@ def main():
         "--reload", action="store_true", help="Reload Python files during development"
     )
     parser.add_argument("--household-config", metavar="FILE", action="append",
-                        help="Also serve one startup budget over private HTTPS. Use once with --serve, --home and --environment. "
+                        help="Serve a private household site over HTTPS with one configured startup budget. Use once with --serve, --home and --environment. "
                         "Owner-only JSON with hostname, address, port, budget_id, certificate and private_key. "
                         "Optional display_name sets the household label and page address, e.g. Garden uses /budgets/garden/. "
-                        "No login. Restrict network access before enabling.")
+                        "Each budget, including Demo, requires its own passkey. Restrict network access before enabling.")
+    parser.add_argument("--household-access", choices=("check", "invite-owner", "recover-owner", "invite-member", "recover-member", "remove-key"),
+                        help="Use local People on the running household host from a private interactive terminal. Requires --home and --environment.")
     args = parser.parse_args()
+    if args.household_access:
+        allowed = {"home", "environment", "household_access"}
+        if (not args.home or not args.environment or not os.path.isabs(args.home)
+                or any(value not in (None, False, []) for key, value in vars(args).items() if key not in allowed)):
+            parser.error("Use --household-access only with an absolute --home and explicit --environment.")
+        from whab.household_operator import operate
+        try:
+            return operate(args.home, args.environment, args.household_access)
+        except ValueError as error:
+            parser.error(str(error))
     household = None
     if args.household_config:
         if (len(args.household_config) != 1 or not args.home or not args.environment or not args.serve

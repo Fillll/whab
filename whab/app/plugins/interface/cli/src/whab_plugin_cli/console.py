@@ -80,7 +80,7 @@ ROOT_COMMANDS = {"budget", "plugin", "runtime", "api", "BUDGET"}
 _ROOT_HELP = {
     "budget": "Create and list saved budgets",
     "plugin": "Discover, review and install marketplace plugins; manage activation and settings under a budget name",
-    "runtime": "Offline runtime maintenance and journal identity recovery",
+    "runtime": "Household access and offline journal recovery",
     "BUDGET": "Address a saved budget by its name or permanent ID",
     "api": "Advanced local operations; use whab api --help",
 }
@@ -449,6 +449,8 @@ def main(argv=None):
         args = parser(options, remaining).parse_args(remaining, namespace=global_args)
         if args.scope == "runtime":
             result = execute_runtime(args, CommandError)
+            if args.command == "household-access":
+                return 0
         elif args.scope == "plugin" and args.market_action in {None, "list"}:
             result = describe(installed_catalog())
         else:

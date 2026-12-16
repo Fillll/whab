@@ -18,7 +18,7 @@ export function initBudgetHistory({api, getContext, beforeChange, onChanged = ()
   const workspace = () => getContext().workspace;
   const storageKey = () => `whab-history-intent:${getContext().budgetUrl}:${workspace()}`;
   try {
-    const saved = JSON.parse(sessionStorage.getItem(storageKey()) || 'null');
+    const saved = !getContext().household && JSON.parse(sessionStorage.getItem(storageKey()) || 'null');
     if (saved && saved.workspace === workspace() && ['undo','redo','restore','snapshot'].includes(saved.action) &&
         typeof saved.fingerprint === 'string' && /^[a-f0-9]{64}$/.test(saved.fingerprint) &&
         typeof saved.requestId === 'string' && typeof saved.revision === 'string') intent = saved;
@@ -131,7 +131,7 @@ export function initBudgetHistory({api, getContext, beforeChange, onChanged = ()
       await beforeChange();
       if (!original) {
         intent = {...current, requestId:crypto.randomUUID()};
-        sessionStorage.setItem(storageKey(), JSON.stringify(intent));
+        if (!getContext().household) sessionStorage.setItem(storageKey(), JSON.stringify(intent));
       }
       await api('/history/apply', intent);
       sessionStorage.removeItem(storageKey()); intent = null; current = null;

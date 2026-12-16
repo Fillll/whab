@@ -1,10 +1,15 @@
-"""Offline runtime maintenance through the public SDK, before host connection."""
+"""Explicitly scoped runtime maintenance through the public SDK."""
 
 import argparse
 
 lazy from whab.plugins import JournalRecoveryError, recover_journal_locks
+lazy from whab.plugins.local import household_access
 
-RUNTIME_HELP = """Recover a stopped runtime after a macOS mount identity change:
+RUNTIME_HELP = """Use a private terminal with the running household host:
+  whab --home /private/fictional-runtime --environment sandbox runtime household-access check
+  Use check to verify readiness without changing access. Setup codes appear only in the operator terminal.
+
+Recover a stopped runtime after a macOS mount identity change:
   whab runtime recover-journal-locks --home /private/fictional-runtime --environment sandbox
   whab runtime recover-journal-locks --home /private/fictional-runtime --environment sandbox --apply FINGERPRINT
 
@@ -13,7 +18,7 @@ saved journals. Preview may create the private host ownership lock to exclude a
 concurrent startup. Stop WHAB and all CLI jobs first. Review the preview, then use its
 exact fingerprint to back up and repair only legacy journal lock identities.
 Runtime maintenance requires explicit --home and --environment, even when a
-profile or WHAB_HOME is configured. It never connects to or starts the host.
+profile or WHAB_HOME is configured. Journal recovery never connects to or starts the host.
 """
 
 RECOVERY_HELP = RUNTIME_HELP + """
@@ -40,11 +45,21 @@ a connection for this command. Help works offline without a profile or runtime.
 
 def add_runtime_parser(groups):
     runtime = groups.add_parser(
-        "runtime", help="Offline runtime maintenance and journal identity recovery",
+        "runtime", help="Household access and offline journal recovery",
         description="Inspect or recover private runtime metadata without starting WHAB.",
         epilog=RUNTIME_HELP, formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     commands = runtime.add_subparsers(dest="command", required=True)
+    household = commands.add_parser(
+        "household-access", help="Check local People or issue a private one-time setup code",
+        description="Use an unrecorded interactive terminal, explicit absolute --home and --environment. "
+                    "Requires the running household host. Use check to verify readiness without changing access. "
+                    "Select one budget by number for each key. Demo is view only. remove-key revokes the selected credential.",
+    )
+    household.add_argument(
+        "action", choices=("check", "invite-owner", "recover-owner", "invite-member", "recover-member", "remove-key"),
+        help="Check readiness without issuing a code, invite an owner or member, recover one passkey or remove it.",
+    )
     recovery = commands.add_parser(
         "recover-journal-locks", help="Preview or apply backed-up, identity-only recovery on a stopped runtime",
         description="Recover legacy journal lock identities after a macOS reboot/remount.",
@@ -58,7 +73,12 @@ def add_runtime_parser(groups):
 
 def execute_runtime(args, error):
     if not args.home or not args.environment:
-        raise error("Runtime recovery requires explicit --home PATH and --environment sandbox|production; profiles and environment variables are not used.")
+        raise error("Runtime maintenance requires explicit --home PATH and --environment sandbox|production; profiles and environment variables are not used.")
+    if args.command == "household-access":
+        try:
+            return household_access(args.home, args.environment, args.action)
+        except ValueError as failure:
+            raise error(str(failure)) from None
     try:
         return recover_journal_locks(args.home, args.environment, apply=args.apply)
     except JournalRecoveryError as failure:

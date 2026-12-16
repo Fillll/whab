@@ -1,5 +1,12 @@
 # Web interface plugin changelog
 
+## 1.96.0 — 2026-12-15
+
+PR: [#267](https://github.com/Fillll/whab/pull/267)
+
+- Require sign-in or private invitation setup before opening a household budget. Restore authorized bookmarks, offer **Switch budget** on mismatches and clear stale views after session changes.
+- Choose one budget per passkey in local People. Label the startup key with its household display name, keep Demo read-only and show plugin controls only to the current budget’s owner.
+
 ## 1.95.0 — 2026-12-15
 
 PR: [#266](https://github.com/Fillll/whab/pull/266)

@@ -354,7 +354,7 @@ def create_router(
         context.update(
             data=data, status=status, workspace=workspace, page=page, month=month,
             version=__version__,
-            budget_name=budget_name, budget_id=service.budget_id,
+            budget_name="Demo budget" if household_demo else budget_name, budget_id=identifier if household_demo else service.budget_id,
             selected_account=selected_account if page == "transactions" else None,
             transaction_all_dates=transaction_all_dates,
             selected_account_ids=selected_ids or [],
@@ -368,6 +368,8 @@ def create_router(
         if household:
             context["client_context"]["household"] = True
             context["client_context"]["readOnly"] = bool(request.scope.get("whab.read_only"))
+            identity = request.scope["whab.identity"]
+            context["client_context"].update(householdSession=identity.session_id, sessionExpires=identity.expires)
             context.update(access_mode="household", read_only=request.scope.get("whab.read_only", False))
             context.update(
                 household=True, bank_panels=[], bank_source_ids=(), plugin_scripts=[], import_panels=[],

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.36.0 — 2026-12-15
+
+PR: [#267](https://github.com/Fillll/whab/pull/267)
+
+- Add `runtime household-access` for private terminal checks, one-budget invitations, key recovery and removal. Choose a budget by number and keep setup codes out of arguments and command output.
+
 ## 2.35.0 — 2026-12-13
 
 PR: [#249](https://github.com/Fillll/whab/pull/249)

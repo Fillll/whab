@@ -1,4 +1,4 @@
-"""Fixed shared ledger and separately authorized household browser routes."""
+"""Passkey-authorized household browser routes."""
 
 import re
 from urllib.parse import parse_qsl, urlencode
@@ -6,14 +6,16 @@ from urllib.parse import parse_qsl, urlencode
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import MutableHeaders
 
 from whab.budgets.container import encode_container
 from whab.budgets.document import new_manifest
+from whab.budgets.runtime import RuntimeTransitionError
 from whab.household_accounts import Accounts
 from whab.web.errors import install_error_handlers
 from whab.web.household_access import browser_app, private_plugins, resolve
 from whab.web.middleware import install_middleware
-from whab.web.navigation import budget_key, page_url
+from whab.web.navigation import budget_key, page_url, valid_route_key
 from whab.web.routes.ledger import create_router as ledger_router
 from whab.web.routes.receipts import create_router as receipts_router
 
@@ -105,6 +107,28 @@ def _surface(state, policy, *, shared=True, demo=False):
     return app
 
 
+# Only the packaged Web sign-in document and its fixed dependencies are public.
+_ENTRY = {
+    "/access": ("templates/household-entry.html", "text/html"),
+    "/access/entry.css": ("static/household-entry.css", "text/css"),
+    "/access/entry.js": ("static/household-entry.js", "text/javascript"),
+    "/access/household-auth.js": ("static/household-auth.js", "text/javascript"),
+    "/access/household-session.js": ("static/household-session.js", "text/javascript"),
+    "/access/logo.svg": ("static/logo.svg", "image/svg+xml"),
+}
+
+
+def _bookmark(scope, tail):
+    """Only full browser navigations may show sign-in in place of the requested page."""
+    headers = dict(scope["headers"])
+    return (
+        scope["method"] == "GET"
+        and b"text/html" in headers.get(b"accept", b"")
+        and not any(k.startswith(b"x-whab-") for k in headers)
+        and _PAGE.fullmatch(tail)
+    )
+
+
 class HouseholdAccess:
     """Externally reachable only via the separate, SNI-checked TLS socket."""
 
@@ -129,6 +153,16 @@ class HouseholdAccess:
         self.state.host.household_accounts = self.accounts
         self.access = browser_app(self.state.host, self.accounts, policy, self.key)
         self.private = {}
+        with self.state.budget_runtime.lease() as lease:
+            files = lease.service("visual").bundle.resources.files
+            if any(name not in files for name, _ in _ENTRY.values()):
+                raise ValueError("Install the matching Web plugin for household sign-in.")
+            self.entry = {
+                path: Response(files[name], media_type=mime, headers={
+                    "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+                })
+                for path, (name, mime) in _ENTRY.items()
+            }
 
     def route(self, scope, generation, *, routing=None, identifier=None, key=None):
         routing = routing or self.routing
@@ -222,46 +256,52 @@ class HouseholdAccess:
             "whab.workspace": workspace,
             "whab.budget_key": key,
             "whab.budget_id": identifier,
-            "whab.personal_key": self.key if workspace == "demo" else key,
+            "whab.personal_key": key,
             "whab.routing": routing,
         }
 
-    async def _private_budget(self, scope, receive, send, user, key):
-        """Only an already opened, explicitly authorized ledger can supply these routes."""
-        identifier = "default" if key == "home" else key
-        if (
-            not user
-            or not user.permission(identifier)
-            or key == "default"
-            or identifier == self.identifier
-        ):
+    async def _budget(self, scope, receive, send, key, user):
+        """Resolve only the session's ledger. A URL can never select a different one."""
+        if not user:
             return False
+        identifier = user.budget_id
         demo = identifier == "demo"
-        entry = self.state.host.applications.get(self.identifier if demo else identifier)
-        if entry is None:
+        startup = identifier == self.identifier
+        permission = user.permission(identifier)
+        routing = self.routing if startup else _Routing(self.state.host, (budget_key(identifier),))
+        if not permission or key not in routing.keys:
             return False
-        state = entry[0].state
-        if state.storage_plugin not in ("sqlite", "json") or state.ledger_service.budget_id != (
-            self.identifier if demo else identifier
-        ):
-            return False
-        scope = {**scope, "whab.read_only": user.permission(identifier) == "view"}
+        if startup or demo:
+            state = self.state
+        else:
+            entry = self.state.host.applications.get(identifier)
+            if not entry:
+                return False
+            state = entry[0].state
+        scope = {**scope, "whab.read_only": permission == "view"}
         async with state.budget_runtime.request() as lease:
             visual = lease.service("visual")
-            if visual.plugin_id != "web":
-                return False
+            if (
+                visual.plugin_id != "web"
+                or self.state.host.default_id != self.identifier
+                or state.storage_plugin not in ("sqlite", "json")
+                or state.ledger_service.budget_id != (self.identifier if demo else identifier)
+            ):
+                raise RuntimeTransitionError("invalid_runtime")
             target = self.route(
-                scope,
-                visual.generation,
-                routing=_Routing(self.state.host, (key,)),
-                identifier=identifier,
-                key=key,
+                scope, visual.generation, routing=routing, identifier=identifier,
+                key=self.key if startup else key,
             )
             if target is None:
-                return False
-            if identifier not in self.private:
-                self.private[identifier] = _surface(state, self.policy, shared=False, demo=demo)
-            await self.private[identifier](target, receive, send)
+                await JSONResponse({"error": "Unavailable"}, status_code=403)(scope, receive, send)
+                return True
+            if startup:
+                app = self.app
+            else:
+                if identifier not in self.private:
+                    self.private[identifier] = _surface(state, self.policy, shared=False, demo=demo)
+                app = self.private[identifier]
+            await app(target, receive, send)
             return True
 
     async def __call__(self, scope, receive, send):
@@ -269,57 +309,43 @@ class HouseholdAccess:
             if scope["type"] == "websocket":
                 await send({"type": "websocket.close", "code": 1008})
             return
-        response = JSONResponse(
-            {"error": "Unavailable"}, status_code=403, headers={"Cache-Control": "no-store"}
-        )
-        if permitted(scope, self.policy.authority):
-            runtime = self.state.budget_runtime
-            from whab.budgets.host import RuntimeTransitionError
 
-            try:
-                async with runtime.request() as lease:
-                    if (
-                        lease.service("visual").plugin_id != "web"
-                        or self.state.ledger_service.budget_id != self.identifier
-                        or self.state.host.default_id != self.identifier
-                    ):
-                        await response(scope, receive, send)
+        async def private_send(message):
+            if message["type"] == "http.response.start":
+                message = {**message, "headers": list(message.get("headers", ()))}
+                headers = MutableHeaders(scope=message)
+                headers["Cache-Control"] = "no-store"
+                headers["Referrer-Policy"] = "no-referrer"
+                headers["X-Content-Type-Options"] = "nosniff"
+                headers["X-Frame-Options"] = "DENY"
+            await send(message)
+
+        response = JSONResponse({"error": "Unavailable"}, status_code=403)
+        if permitted(scope, self.policy.authority):
+            path = scope["path"]
+            key, _, tail = path.removeprefix("/budgets/").partition("/")
+            user = None
+            if any(k.lower() == b"cookie" for k, _ in scope["headers"]):
+                user = await run_in_threadpool(resolve, self.accounts, scope)
+            scope = {**scope, "whab.identity": user}
+            if path.startswith("/api/access/"):
+                await self.access({**scope, "whab.workspace": "personal"}, receive, private_send)
+                return
+            if scope["method"] == "GET" and path in self.entry:
+                response = self.entry[path]
+            elif path == "/" and scope["method"] == "GET" and not scope.get("query_string"):
+                if user and user.permission(user.budget_id):
+                    key = self.key if user.budget_id == self.identifier else budget_key(user.budget_id)
+                    response = RedirectResponse(page_url(key), status_code=303)
+                else:
+                    response = self.entry["/access"]
+            elif path.startswith("/budgets/") and valid_route_key(key):
+                try:
+                    if await self._budget(scope, receive, private_send, key, user):
                         return
-                    user = (
-                        await run_in_threadpool(resolve, self.accounts, scope)
-                        if any(k.lower() == b"cookie" for k, _ in scope["headers"])
-                        else None
-                    )
-                    scope = {**scope, "whab.identity": user}
-                    if scope["path"].startswith("/api/access/"):
-                        await self.access({**scope, "whab.workspace": "personal"}, receive, send)
-                        return
-                    key = (
-                        scope["path"].split("/")[2]
-                        if scope["path"].startswith("/budgets/")
-                        else None
-                    )
-                    if key and key not in self.routing.keys:
-                        if await self._private_budget(scope, receive, send, user, key):
-                            return
-                        await response(scope, receive, send)
-                        return
-                    visual = lease.service("visual")
-                    if (
-                        scope["path"] == "/"
-                        and scope["method"] == "GET"
-                        and not scope.get("query_string")
-                    ):
-                        response = RedirectResponse(
-                            page_url(self.key),
-                            status_code=303,
-                            headers={"Cache-Control": "no-store"},
-                        )
-                    else:
-                        target = self.route(scope, visual.generation)
-                        if target is not None:
-                            await self.app(target, receive, send)
-                            return
-            except RuntimeTransitionError:
-                pass
-        await response(scope, receive, send)
+                except RuntimeTransitionError:
+                    await response(scope, receive, private_send)
+                    return
+                if _bookmark(scope, tail):
+                    response = self.entry["/access"]
+        await response(scope, receive, private_send)

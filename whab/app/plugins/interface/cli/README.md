@@ -907,6 +907,25 @@ change the primary backend. Web is optional; enabling/disabling it uses the dura
 visual-interface transition and preserves ledger access and saved data. An
 already-applied optional choice succeeds without starting another transition.
 
+## Household operator terminal
+
+In a private, unrecorded interactive terminal as the installation user, first check
+the active household host. This example uses a fictional Sandbox home.
+
+```sh
+whab --home /private/fictional-runtime --environment sandbox runtime household-access check
+```
+
+Use **invite-owner** instead of **check** to select one numbered budget and
+issue a ten-minute code. Repeat for another budget. **invite-member** grants
+view or edit access to one budget. Demo requires a view-only key. Use
+**recover-owner** or **recover-member** to replace one key after verification.
+**remove-key** revokes the selected key and sessions immediately after confirmation.
+Only **check** is suitable for a non-issuing readiness check. Profiles and
+environment defaults cannot supply scope. The host must already be running.
+Keep codes out of command lines, recordings, URLs and logs. The terminal
+operation has no JSON output. See [first setup and recovery](../../../../docs/household-https.md#private-access-with-passkeys).
+
 ## Local operation
 
 A fresh runtime needs only the host, CLI and storage packages. No AI account, Web

@@ -123,6 +123,7 @@ export async function api(path, body, method = 'POST') {
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
+    if (context.household && response.status === 403) window.dispatchEvent(new Event('whab:access-check'));
     const failure = new Error(result.error || 'The request could not be completed.');
     failure.code = result.code;
     throw failure;
