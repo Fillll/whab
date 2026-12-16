@@ -41,7 +41,10 @@ export function beginInsights(target, current, context, monthToken) {
     const url = new URL(target);
     url.searchParams.set('insight_report', link.dataset.previewReport);
     if ('previewCurrent' in link.dataset) url.searchParams.set('overview_period', 'current');
-    if (link.dataset.previewReport === 'payees') url.searchParams.set('payee_period', 'current');
+    if (link.dataset.previewReport === 'payees') {
+      url.pathname = url.pathname.replace(/\/insights\/[^/]+\//, '/insights/current-month/');
+      url.search = '?insight_report=payees&payee_period=current';
+    }
     link.href = url.href;
   }
   // A matching planner already owns these two totals. Refresh them from the

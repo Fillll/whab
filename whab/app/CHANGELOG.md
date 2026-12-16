@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.114.0 — 2026-12-15
+
+PR: [#266](https://github.com/Fillll/whab/pull/266)
+
+- Keep the Top payees preview on this calendar month across all accounts and categories, independent of saved report filters. Accept month and year choices within spending reports.
+
 ## 2.113.0 — 2026-12-15
 
 PR: [#265](https://github.com/Fillll/whab/pull/265)

@@ -151,6 +151,8 @@ def test_household_insights_with_saved_reporting_and_subscription_plugins(fixtur
     gallery = scoped(client.get(url))
     reports = {
         "overview": "insights-summary",
+        "payees": "data-payee-form",
+        "categories": "overview_view",
         "plugin:monthly-spending": "data-monthly-chart",
         "plugin:spending-pace": "data-pace-controls",
         "plugin:transaction-calendar": "cash-calendar",
@@ -163,6 +165,11 @@ def test_household_insights_with_saved_reporting_and_subscription_plugins(fixtur
         detail = scoped(client.get(url, params={"insight_report": report}))
         assert f'data-insight-report="{report}"' in detail
         assert marker in detail
+        heading = detail.split('class="insight-page-heading">')[1].split("</div>")[0]
+        assert "USD" in heading and "<select" not in heading and 'aria-label="Previous month"' not in detail
+        assert detail.count("data-month-picker") == int(report in ("plugin:example", "plugin:transaction-calendar"))
+        if report in ("overview", "categories", "payees", "plugin:cash-flow"):
+            assert detail.count("data-spending-month") == detail.count("data-spending-year") == 1
 
     stream = scoped(client.get(url, headers={
         "X-WHAB-Page-Fragment": "1", "X-WHAB-Insights-Stream": "1",
@@ -175,6 +182,9 @@ def test_household_insights_with_saved_reporting_and_subscription_plugins(fixtur
     assert 'data-insight-tile="subscriptions"' in frames[-1]["html"]
     for page in (gallery, frames[-1]["html"], local_gallery.text):
         assert 'data-insight-tile="plugin:cash-flow"' in page and 'class="cash-sankey"' in page
+        tile = page.split('data-insight-tile="payees"')[1].split("</a>")[0]
+        assert "Garden shop" in tile and "payee-figure" in tile and "<form" not in tile
+        assert 'data-private-content="Payees and amounts hidden"' in tile
     cash = scoped(client.get(url, params={"insight_report": "plugin:cash-flow"}, headers={"X-WHAB-Page-Fragment": "1"}))
     assert 'data-private-content="Cash flow diagram and amounts hidden"' in cash
     assert "Fictional &lt;Paper&gt;" in cash and "Fictional <Paper>" not in cash

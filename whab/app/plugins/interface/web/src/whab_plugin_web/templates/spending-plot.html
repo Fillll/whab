@@ -8,8 +8,12 @@
   </div>
 {%- endmacro %}
 
+{% macro pie_fill(plot) -%}
+  conic-gradient({% for row in plot.positive %}{{ row.color }} {{ row.start }}% {{ row.end }}%{{ ',' if not loop.last }}{% endfor %})
+{%- endmacro %}
+
 {% macro pie(plot) -%}
-  <div class="spending-pie" aria-hidden="true" style="background:conic-gradient({% for row in plot.positive %}{{ row.color }} {{ row.start }}% {{ row.end }}%{{ ',' if not loop.last }}{% endfor %})">
+  <div class="spending-pie" aria-hidden="true" style="background:{{ pie_fill(plot) }}">
     {% for row in plot.positive %}
       <span style="--edge:{{ row.start * 3.6 }}deg;--angle:{{ (row.start + row.end) * 1.8 }}deg">
         {% if row.tenths >= 55 %}<b>{{ loop.index }}</b>{% endif %}

@@ -1,42 +1,22 @@
-{% from 'insight-filter.html' import monthly_multiselect with context %}
-{% set payee = selection.report in ('gallery', 'payees') %}
-{% set gallery = selection.report == 'gallery' %}
+{% from 'insight-filter.html' import monthly_multiselect, reference_month with context %}
+{% set payee = selection.report == 'payees' %}
 {% set prefix = 'payee' if payee else 'overview' %}
 {% set opts = payee_options if payee else overview_options %}
-{% set tags = tag_query if not gallery or request.query_params.get('return_report') == 'payees' else {} %}
 <form class="monthly-insight-filters overview-filters" data-{{ prefix }}-form method="get" action="{{ request.url.path }}"
       data-monthly-filter-max-fields="{{ opts.max_fields }}">
-  {% for key, values in tags|default({})|items %}{% for value in values %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}{% endfor %}
-  {% if gallery %}
-    <input type="hidden" name="return_report" value="payees">
-  {% else %}
-    <input type="hidden" name="insight_report" value="{{ selection.report }}">
-  {% endif %}
+  {% for key, values in tag_query|default({})|items %}{% for value in values %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}{% endfor %}
+  <input type="hidden" name="insight_report" value="{{ selection.report }}">
   {% if opts.period is defined %}
     <label class="monthly-insight-select spending-period">Period
       <select name="{{ prefix }}_period">
         {% for key, name in [('month', 'Selected month'), ('current', 'This month'), ('last3', 'Last 3 months'),
           ('last6', 'Last 6 months'), ('year', 'This year'), ('previous', 'Previous year'),
-          ('selected', 'Selected year' if gallery else 'Full year · ' ~ month[:4]), ('custom', 'Custom dates')] %}
+          ('selected', 'Full selected year'), ('custom', 'Custom dates')] %}
           <option value="{{ key }}"{% if opts.period == key %} selected{% endif %}>{{ name }}</option>
         {% endfor %}
       </select>
     </label>
-    {% if gallery %}
-      <label class="monthly-insight-select payee-reference" data-payee-month>Month
-        <select name="payee_month">
-          {% for n in range(1, 13) %}
-            {% set mm = '%02d'|format(n) %}
-            <option value="{{ mm }}"{% if mm == opts.anchor[5:] %} selected{% endif %}>{{ month_label(opts.anchor[:5] ~ mm).split(' ')[0] }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label class="monthly-insight-select payee-reference" data-payee-year>Year
-        <select name="payee_year">
-          {% for year in range(2200, 1899, -1) %}<option{% if year == opts.anchor[:4]|int %} selected{% endif %}>{{ year }}</option>{% endfor %}
-        </select>
-      </label>
-    {% endif %}
+    {{ reference_month(opts.anchor|default(month), prefix) }}
     <div class="monthly-insight-dates" data-spending-dates>
       {% for key, name, value in [('from', 'Start date', opts.start), ('to', 'End date', opts.end)] %}
         <label>{{ name }}<input type="date" name="{{ prefix }}_{{ key }}" min="1900-01-01" max="2200-12-31" value="{{ value }}"></label>
@@ -70,7 +50,7 @@
     </fieldset>
   {% endif %}
   <button class="button secondary" type="submit" data-overview-apply>Apply</button>
-  <a class="text-link" href="{{ url('insights', payee_period='current', return_report='payees') if gallery else url('insights', insight_report=selection.report, payee_period='current' if payee else none) }}">Reset</a>
+  <a class="text-link" href="{{ url('insights', insight_report=selection.report, payee_period='current' if payee else none) }}">Reset</a>
   <p class="field-error monthly-insight-filter-limit" data-monthly-filter-limit-error role="alert" hidden>
     Too many filters. Select fewer accounts or categories.
   </p>

@@ -159,10 +159,13 @@ def test_range_and_group_filters_preserve_useful_fallbacks(store, tmp_path, clie
         assert overview.status_code == 200
         for name in ("overview", "categories", "payees"):
             detail = client.get(route, params={"insight_report": name}).text
-            assert detail.count('aria-label="Insights month"') == detail.count('aria-label="Insights year"') == 1
+            prefix = "payee" if name == "payees" else "overview"
+            assert 'data-month-picker' not in detail and 'aria-label="Previous month"' not in detail
+            assert 'aria-label="Next month"' not in detail
+            assert detail.count(f'name="{prefix}_month"') == detail.count(f'name="{prefix}_year"') == 1
             assert '<option value="11" selected>November</option>' in detail and '<option selected>2026</option>' in detail
-            assert f'/insights/2026-10/usd?insight_report={name}' in detail
-            assert f'/insights/2026-12/usd?insight_report={name}' in detail
+            heading = detail.split('class="insight-page-heading">')[1].split('</div>')[0]
+            assert "USD" in heading and "<select" not in heading
         report = client.get(route, params={"insight_report": "plugin:fictional-chart"})
         assert report.status_code == 200 and 'data-insight-back' in report.text
         assert 'name="insight_report" value="plugin:fictional-chart"' in report.text

@@ -24,6 +24,21 @@ def test_whole_calendar_presets(monkeypatch, preset, start, end):
     assert options == {"period": preset, "start": start, "end": end}
 
 
+@pytest.mark.parametrize("prefix", ["overview", "payee"])
+@pytest.mark.parametrize(("preset", "start", "end"), [
+    ("month", "2024-02-01", "2024-02-29"), ("last3", "2023-12-01", "2024-02-29"),
+    ("last6", "2023-09-01", "2024-02-29"), ("selected", "2024-01-01", "2024-12-31"),
+])
+def test_explicit_reference_dates_on_native_form_submission(prefix, preset, start, end):
+    fields = {prefix + "_period": preset, prefix + "_year": "2024"}
+    if preset != "selected":
+        fields[prefix + "_month"] = "02"
+    options = {}
+    report_dates(options, QueryParams(fields), "2026-12", prefix=prefix)
+    assert (options["start"], options["end"]) == (start, end)
+    assert options["anchor"] == ("2024-12" if preset == "selected" else "2024-02")
+
+
 def test_period_totals_are_scoped_signed_and_inclusive(store, monkeypatch):
     service = LedgerService(store)
     wallet = service.add_account("personal", {"name": "Purse", "type": "depository", "balance": 0})

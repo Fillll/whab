@@ -659,7 +659,7 @@ function initPageControls(root = document) {
   initTagFilters(root, getContext(), url => accountNavigation.navigate(url, {focus: '[data-tag-filter]'}));
   initInsightMonths(root);
   initPaceControls(root);
-  initMonthlyInsights({root, navigate: (url, focus = '[data-monthly-insight-filters] button[type="submit"]') =>
+  initMonthlyInsights({root, monthUrl: month => pageUrl({month}), navigate: (url, focus = '[data-monthly-insight-filters] button[type="submit"]') =>
     accountNavigation.navigate(url, {focus})});
   initSubscriptionInsight(root);
   currentAccounts = initAccountList({root, api, updateFields: updateAccountFields, onDraft: () => accountNavigation.cancelPending()});

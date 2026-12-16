@@ -133,12 +133,9 @@ function harness({page = 'budget', href = address(page), initial = {}, flush = a
         fresh.heading = heading;
         const count = {content: {querySelector: () => null}};
         fresh.payeeLink = element();
-        fresh.payeePreview = {
-          querySelector: () => fresh.payeeLink,
-          scrollIntoView(options) {this.scroll = options;},
-        };
+        fresh.payeeLink.scrollIntoView = function(options) {this.scroll = options;};
         fresh.querySelector = selector => selector === 'h1' ? heading :
-          selector === '.payee-preview' ? fresh.payeePreview :
+          selector === '[data-insight-tile="payees"]' ? fresh.payeeLink :
           selector === 'template[data-transaction-navigation-count]' ? count : null;
         const accounts = payload.accounts ? {content: {cloneNode: () => ({kind: 'accounts'})}} : null;
         const fields = {
@@ -645,13 +642,13 @@ test('bookmarked subscription workspace becomes the same month in Insights', () 
   assert.equal(changed.location.href, href);
 });
 
-test('returning to Top payees reveals the independent controls and keeps the report link tabbable', async () => {
+test('returning to Top payees focuses the compact report link and keeps it tabbable', async () => {
   const state = harness({page: 'insights'});
   const next = state.controller.navigate(address('insights', '2026-11', '?return_report=payees&payee_period=last6'));
   await tick();
   state.respond(0);
   await next;
-  assert.equal(state.content().payeePreview.scroll.block, 'start');
+  assert.equal(state.content().payeeLink.scroll.block, 'start');
   assert.ok(state.content().payeeLink.focused);
   assert.equal(state.content().payeeLink.hasAttribute('tabindex'), false);
   assert.deepEqual(state.fallbacks, []);

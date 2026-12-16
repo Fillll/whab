@@ -504,33 +504,60 @@ test('overview timelines scroll together and the month picker reveals the matchi
   assert.ok(panels.every(panel => panel.scrollLeft === 502));
 });
 
-test('Top payees has independent reference controls and stays in the gallery on apply', async () => {
+test('Period anchors use the canonical month path and retain repeated selections and tags', async () => {
   const {initMonthlyInsights} = harness();
-  const period = {value:'current', addEventListener(_, fn) {this.change = fn;}};
-  const month = {querySelector() {return this;}}, year = {querySelector() {return this;}};
-  const dates = {querySelectorAll: () => []};
-  const children = {'[data-payee-month]': month, '[data-payee-year]': year, '[data-spending-dates]': dates};
-  const form = {
-    action: 'https://localhost:5173/budgets/fictional/insights/2026-07/usd',
-    hasAttribute: key => key === 'data-payee-form',
-    elements: {namedItem: name => name === 'payee_period' ? period : null},
-    querySelector: key => children[key], querySelectorAll: () => [],
-    addEventListener(event, fn) {this[event] = fn;},
-    fields: [['return_report', 'payees'], ['payee_period','selected'], ['payee_year','2024']],
-  };
-  const requests = [];
-  initMonthlyInsights({
-    root: {querySelector: name => name === '[data-payee-form]' ? form : null},
-    navigate: async (url, focus) => { requests.push([url, focus]); return true; },
-  });
-  assert.ok(month.disabled && year.disabled && dates.hidden);
-  period.value = 'month';
-  period.change();
-  assert.ok(!month.disabled && !year.disabled);
-  period.value = 'selected';
-  period.change();
-  assert.ok(month.disabled && !year.disabled);
-  await form.submit({preventDefault() {}});
-  assert.equal(requests[0][1], '[data-overview-apply]');
-  assert.equal(requests[0][0].search, '?return_report=payees&payee_period=selected&payee_year=2024');
+  for (const prefix of ['payee', 'overview']) {
+    const period = {value:'current', addEventListener(_, fn) {this.change = fn;}};
+    const month = {value:'02', querySelector() {return this;}}, year = {querySelector() {return this;}};
+    const dates = {querySelectorAll: () => []};
+    const children = {'[data-spending-month]': month, '[data-spending-month] select': month,
+      '[data-spending-year]': year, '[data-spending-dates]': dates};
+    const form = {
+      action: 'https://localhost/budgets/garden/insights/2026-07/eur',
+      hasAttribute: key => key === 'data-' + prefix + '-form',
+      elements: {namedItem: name => name === prefix + '_period' ? period : null},
+      querySelector: key => children[key], querySelectorAll: () => [],
+      addEventListener(event, fn) {this[event] = fn;},
+    };
+    const requests = [];
+    initMonthlyInsights({
+      root: {querySelector: name => name === '[data-' + prefix + '-form]' ? form : null},
+      monthUrl: month => new URL(form.action.replace('2026-07', month)),
+      navigate: async (url, focus) => {requests.push([url, focus]); return true;},
+    });
+    for (const preset of ['month', 'last3', 'last6', 'selected', 'year', 'previous', 'current', 'custom']) {
+      period.value = preset;
+      period.change();
+      const anchored = ['month', 'last3', 'last6'].includes(preset);
+      assert.equal(month.disabled, !anchored);
+      assert.equal(year.disabled, !(anchored || preset === 'selected'));
+      assert.equal(dates.hidden, preset !== 'custom');
+      form.fields = [['insight_report', prefix === 'payee' ? 'payees' : 'categories'],
+        [prefix + '_period', preset], ['tag', 'A'], ['tag', 'B'], [prefix + '_category_none','1']];
+      if (!year.disabled) form.fields.push([prefix + '_year', '2024']);
+      if (!month.disabled) form.fields.push([prefix + '_month', '02']);
+      await form.submit({preventDefault() {}});
+      const [url, focus] = requests.at(-1);
+      const anchor = !year.disabled ? '2024-02' : preset === 'current' ? 'current-month' : '2026-07';
+      assert.equal(url.pathname, '/budgets/garden/insights/' + anchor + '/eur');
+      assert.equal(focus, '[data-overview-apply]');
+      assert.deepEqual([...url.searchParams], form.fields.slice(0, 5));
+    }
+  }
+});
+
+test('payee labels fit real names and retain distinct endings for shared long prefixes', () => {
+  const {payeeLabel, insideSlice} = harness();
+  const measure = text => [...text].length;
+  assert.equal(payeeLabel('Ivy', [], measure, 5), 'Ivy');
+  assert.equal(payeeLabel('Maple House', [], measure, 6), 'Maple\nHouse');
+  const names = ['Northside Grocery East', 'Northside Grocery West'];
+  const labels = names.map((name, i) => payeeLabel(name, [names[1-i]], measure, 7));
+  assert.ok(labels[0].endsWith('East') && labels[1].endsWith('West'));
+  assert.ok(labels.every(text => text.split('\n').every(line => line.length <= 7)));
+  assert.ok(insideSlice(0, 100, 80, 130, 32));
+  assert.ok(insideSlice(0, 36, 80, 43, 32));
+  assert.ok(insideSlice(82, 100, 80, 33, 15));
+  assert.equal(insideSlice(99.999, 100, 80, 20, 15), null);
+  assert.equal(insideSlice(0, 50, 60, 130, 20), null);
 });

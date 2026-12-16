@@ -140,19 +140,7 @@
       <p class="empty-inline insight-preview">No category spending for this period.</p>
     {% endif %}
   {% endcall %}
-  {% if payee_options is defined %}
-    {% include 'payee-report.html' %}
-  {% else %}
-  {% call tile('payees', builtins.payees, month_label(month)) %}
-    {% if payees %}
-      <ul class="insight-preview-rows insight-preview" data-private-content="Amounts hidden">
-        {% for name, amount in payees[:3] %}{{ ranked_row(name, amount) }}{% endfor %}
-      </ul>
-    {% else %}
-      <p class="empty-inline insight-preview">No payees for this period.</p>
-    {% endif %}
-  {% endcall %}
-  {% endif %}
+  {% include 'payee-preview.html' %}
   {% for plugin in plugins if plugin.has_insights and (not lead.plugin or plugin.id != lead.plugin.id) %}
     {% set result = plugin_insights|selectattr('plugin_id', 'equalto', plugin.id)|first|default(none) %}
     {% set preview = result.insights|selectattr('chart')|first|default(none) if result else none %}

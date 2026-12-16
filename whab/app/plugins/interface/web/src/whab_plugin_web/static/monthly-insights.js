@@ -324,12 +324,112 @@ export function initMonthlyFilter(picker) {
   };
 }
 
+// Fit the actual font to the slice. The server-rendered leaders remain the fallback.
+let payeeResize;
+
+function payeeLabel(name, others, measure, available, wrap = false) {
+  if (!wrap && measure(name) <= available) return name;
+  const words = name.split(/\s+/);
+  let best, width = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const lines = [words.slice(0, i).join(' '), words.slice(i).join(' ')];
+    const size = Math.max(...lines.map(measure));
+    if (size < width) {best = lines; width = size;}
+  }
+  if (width <= available) return best.join('\n');
+  // Preserve a distinguishing suffix when several merchants share a long prefix.
+  const shared = others.some(other => other.slice(0, 5).toLowerCase() === name.slice(0, 5).toLowerCase());
+  const shorten = (text, tail) => {
+    if (measure(text) <= available) return text;
+    const chars = Array.from(text);
+    let length = 0, limit = chars.length;
+    const cut = n => tail ? '…' + chars.slice(chars.length - n).join('') : chars.slice(0, n).join('') + '…';
+    while (length + 1 < limit) {
+      const mid = Math.floor((length + limit) / 2);
+      if (measure(cut(mid)) <= available) length = mid;
+      else limit = mid;
+    }
+    return cut(length);
+  };
+  if (!best) return shorten(name, shared);
+  return shorten(best[0], false) + '\n' + shorten(best[1], shared);
+}
+
+function insideSlice(start, end, radius, width, height) {
+  const angle = (start + end) * Math.PI / 100;
+  const dx = Math.sin(angle), dy = -Math.cos(angle);
+  const half = Math.min(Math.PI / 2, (end - start) * Math.PI / 100);
+  // Keep every corner inside the circle and the two radial edges, even for narrow wedges.
+  const distances = end - start > 80 ? [.3, .4, .5, .6] : [.6, .5, .7, .4, .8, .3];
+  for (const distance of end - start === 100 ? [0] : distances) {
+    const x = radius * distance * dx, y = radius * distance * dy;
+    const fits = [x - width / 2, x + width / 2].every(u =>
+      [y - height / 2, y + height / 2].every(v => Math.hypot(u, v) <= radius &&
+        (!distance || u * dx + v * dy >= Math.hypot(u, v) * Math.cos(half))));
+    if (fits) return {x, y};
+  }
+  return null;
+}
+
+function initPayeePreview(figure) {
+  payeeResize?.disconnect();
+  payeeResize = null;
+  if (!figure || typeof ResizeObserver === 'undefined') return;
+  const labels = [...figure.querySelectorAll('.payee-name')];
+  const leaders = figure.querySelectorAll('svg g');
+  const names = labels.map(label => label.textContent);
+  const pen = document.createElement('canvas').getContext('2d');
+  if (!pen) return;
+  payeeResize = new ResizeObserver(([entry]) => {
+    const {width} = entry.contentRect;
+    if (!width) return;
+    const style = getComputedStyle(labels[0]);
+    pen.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+    const measure = text => pen.measureText(text).width;
+    const height = parseFloat(style.lineHeight);
+    const radius = width / 4;
+    const outside = [];
+    labels.forEach((label, index) => {
+      const others = names.filter((_, i) => i !== index);
+      const name = names[index];
+      const {start, end} = label.dataset;
+      const candidates = [name, payeeLabel(name, others, measure, radius * 1.22, true)];
+      const first = name.split(/\s+/)[0];
+      if (first.length >= 4 && !others.some(other => other.startsWith(first))) candidates.push(first);
+      let at, text;
+      for (text of candidates) {
+        const lines = text.split('\n');
+        at = insideSlice(Number(start), Number(end), radius, Math.max(...lines.map(measure)) + 5, lines.length * height + 4);
+        if (at) break;
+      }
+      label.classList.toggle('inside', !!at);
+      leaders[index].style.display = at ? 'none' : '';
+      if (at) {
+        label.style.setProperty('--x', at.x + 'px');
+        label.style.setProperty('--y', at.y + 'px');
+        label.textContent = text;
+      } else {
+        outside.push({label, name, others});
+      }
+    });
+    // When only one side needs callouts, give those names some of the unused space.
+    const left = outside.some(item => item.label.classList.contains('left'));
+    const right = outside.some(item => item.label.classList.contains('right'));
+    const offset = left === right ? 0 : width * .08;
+    figure.style.setProperty('--shift', (left ? offset : -offset) + 'px');
+    for (const {label, name, others} of outside) {
+      label.textContent = payeeLabel(name, others, measure, width * .19 + offset - 1);
+    }
+  });
+  payeeResize.observe(figure);
+}
+
 function initSpendingPeriod(form) {
   const period = form.elements?.namedItem('overview_period') || form.elements?.namedItem('payee_period');
   if (!period) return;
   const dates = form.querySelector('[data-spending-dates]');
-  const month = form.querySelector('[data-payee-month]');
-  const year = form.querySelector('[data-payee-year]');
+  const month = form.querySelector('[data-spending-month]');
+  const year = form.querySelector('[data-spending-year]');
   function sync() {
     if (month && year) {
       month.hidden = !['month', 'last3', 'last6'].includes(period.value);
@@ -351,9 +451,22 @@ function initSpendingPeriod(form) {
   }
 }
 
-export function initMonthlyInsights({root, navigate}) {
+function spendingTarget(form, filters, monthUrl) {
+  const prefix = form.hasAttribute('data-payee-form') ? 'payee' : 'overview';
+  const period = filters.get(prefix + '_period');
+  const year = filters.get(prefix + '_year');
+  const month = form.querySelector('[data-spending-month] select');
+  // Keep the existing bookmark format and the displayed budget month in sync.
+  filters.delete(prefix + '_year');
+  filters.delete(prefix + '_month');
+  if (period === 'current') return monthUrl('current-month');
+  return year && month ? monthUrl(year + '-' + month.value) : new URL(form.action);
+}
+
+export function initMonthlyInsights({root, navigate, monthUrl}) {
   dismissPreview?.();
   dismissFilter?.();
+  initPayeePreview(root.querySelector('.payee-figure'));
   const report = root.querySelector('[data-monthly-chart]');
   const form = report ? report.querySelector('[data-monthly-insight-filters]')
     : root.querySelector('[data-pace-controls][data-monthly-filter-max-fields]') || root.querySelector('[data-overview-form]')
@@ -372,11 +485,11 @@ export function initMonthlyInsights({root, navigate}) {
       event.preventDefault();
       const filters = new URLSearchParams(new FormData(form));
       for (const writeSelection of writeSelections) writeSelection(filters);
+      const url = spendingForm ? spendingTarget(form, filters, monthUrl) : new URL(form.action);
       if (limitError) {
         limitError.hidden = filters.size <= maxFields;
         if (!limitError.hidden) return;
       }
-      const url = new URL(form.action);
       url.search = filters;
       const selectedRadio = form.elements?.namedItem('overview_period') && form.querySelector('input[type="radio"]:focus');
       const focus = selectedRadio ? `input[name="${selectedRadio.name}"]:checked`
