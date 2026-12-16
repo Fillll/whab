@@ -56,7 +56,10 @@ def add_runtime_parser(groups):
                     "Requires the running household host. Use check to verify readiness without changing access. "
                     "Select one budget by number for each key. Demo is view only. remove-key revokes the selected credential.",
     )
-    household.add_argument("action", choices=("check", "invite-owner", "recover-owner", "invite-member", "recover-member", "remove-key"))
+    household.add_argument(
+        "action", choices=("check", "invite-owner", "recover-owner", "invite-member", "recover-member", "remove-key"),
+        help="Check readiness without issuing a code, invite an owner or member, recover one passkey or remove it.",
+    )
     recovery = commands.add_parser(
         "recover-journal-locks", help="Preview or apply backed-up, identity-only recovery on a stopped runtime",
         description="Recover legacy journal lock identities after a macOS reboot/remount.",
