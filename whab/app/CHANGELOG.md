@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.116.0 — 2026-12-15
+
+PR: [#268](https://github.com/Fillll/whab/pull/268)
+
+- Let a first owner or member request passkey setup in their browser. A local operator can approve one person, one budget and one role. Only the requesting browser can redeem that approval, and access starts after passkey verification. Existing keys and private recovery stay intact.
+
 ## 2.115.0 — 2026-12-15
 
 PR: [#267](https://github.com/Fillll/whab/pull/267)

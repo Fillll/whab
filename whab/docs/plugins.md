@@ -968,6 +968,13 @@ running owner. Actions are `check`, `invite-owner`, `invite-member`,
 verified local HTTPS and returns no invitation data to the caller. Invalid
 scope, missing terminal or unavailable host raises a sanitized `ValueError`.
 
+WHAB 2.116 adds `check-approval` and `approve-request` to the same adapter for
+[operator approval in the requesting browser](household-https.md#local-approval).
+These two actions support protected, noninteractive operator use. The latter
+reads one bounded JSON decision on stdin. They print only `ready` or `approved`
+on success and return no invitation data. They use the authenticated loopback
+host, never launch a service and do not change the TTY checks for manual codes.
+
 WHAB 2.56 exposes `whab.plugins.local.local_connection(home, environment="sandbox",
 *, ca=None)` as the context-managed local transport adapter. It yields an
 HTTPS client with a temporary host lease, verified runtime CA and ephemeral

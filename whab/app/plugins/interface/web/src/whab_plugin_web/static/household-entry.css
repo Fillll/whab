@@ -30,6 +30,20 @@ label { display: block; font-size: .93rem; margin-bottom: .35rem; }
 input[type=password], select { margin-bottom: 1rem; }
 .trust { display: flex; align-items: center; gap: .65rem; padding: .85rem 0 .45rem; cursor: pointer; }
 .trust input { width: 1.15rem; height: 1.15rem; flex-shrink: 0; accent-color: var(--button); margin: 0; }
+#request, .reference, dl { border: 1px solid var(--line); border-radius: .75rem; margin-top: 1rem; }
+#request { color: var(--accent); background: transparent; margin-top: 0; }
+.request-option { margin-top: 1rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.request-option .hint { margin: .65rem 0 .35rem; }
+.reference, dl { padding: .9rem; background: var(--wash); }
+.reference { text-align: center; }
+#reference { width: 100%; background: transparent; border: 0; color: var(--ink); text-align: center; font: 700 clamp(1rem, 5vw, 1.4rem)/1.5 ui-monospace, monospace; letter-spacing: .035em; }
+#copy { background: var(--paper); border: 1px solid var(--line); }
+.hint { font-size: .9rem; margin: .85rem 0 1rem; }
+#remaining { margin-bottom: 0; text-align: center; font-variant-numeric: tabular-nums; }
+dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .6rem 1rem; margin-bottom: .1rem; }
+dt { color: var(--muted); }
+dd { margin: 0; font-weight: 650; }
+#confirm { margin-top: .6rem; }
 #status, #error { margin: .85rem 0 0; }
 #error { color: var(--accent); }
 [hidden], p:empty { display: none !important; }

@@ -13,6 +13,7 @@ from whab.domain.errors import StoreError
 from whab.household_accounts import CHALLENGE_SECONDS, TRUST_SECONDS, digest
 from whab.plugins import PluginError
 from whab.web.errors import install_error_handlers
+from whab.web.household_setup import SETUP_COOKIE, browser_router
 from whab.web.middleware import install_middleware
 from whab.web.navigation import budget_key, page_url
 from whab.web.schemas import Body, Id
@@ -142,6 +143,8 @@ def browser_app(host, accounts, policy, shared_key):
     install_middleware(app, None, household_authority=policy.authority)
     install_error_handlers(app)
 
+    app.include_router(browser_router(accounts, _COOKIE, _CHALLENGE, CHALLENGE_SECONDS))
+
     @app.post("/api/access/begin")
     def begin(body: Begin):
         try:
@@ -158,6 +161,7 @@ def browser_app(host, accounts, policy, shared_key):
             result, value = accounts.finish(
                 request.cookies.get(_CHALLENGE, ""), body.credential,
                 previous=request.scope.get("whab.identity"),
+                setup_secret=request.cookies.get(SETUP_COOKIE),
             )
         except Exception:
             # Untrusted authenticator data and backend failures have one public diagnostic.
@@ -165,6 +169,8 @@ def browser_app(host, accounts, policy, shared_key):
         response = _private(result)
         if result.get("signedIn"):
             response.delete_cookie(_CHALLENGE, **_COOKIE)
+            if SETUP_COOKIE in request.cookies:
+                response.delete_cookie(SETUP_COOKIE, **_COOKIE)
             response.set_cookie(
                 _SESSION, value, max_age=TRUST_SECONDS if result["remember"] else None, **_COOKIE
             )

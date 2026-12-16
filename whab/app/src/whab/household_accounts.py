@@ -20,6 +20,8 @@ from fido2.webauthn import (
     UserVerificationRequirement,
 )
 
+from whab.household_setup import Setups
+
 TRUST_SECONDS = 30 * 24 * 3600
 CHALLENGE_SECONDS = 120
 _VERIFY = UserVerificationRequirement.REQUIRED
@@ -70,6 +72,7 @@ class Accounts:
             timeout=CHALLENGE_SECONDS * 1000,
         )
         self.lock = RLock()
+        self.setups = Setups(self.lock)
         self.invites = {}
         self.challenges = {}
 
@@ -126,6 +129,15 @@ class Accounts:
                 )
             ]
 
+    @staticmethod
+    def _identity(name, budget_id, role, budget_name, replace_id=None):
+        user_id = replace_id or secrets.token_hex(24)
+        # Put the budget first so even a truncated picker label is useful.
+        budget = budget_name.encode()[:26].decode(errors="ignore")
+        person = name.encode()[:16].decode(errors="ignore")
+        label = f"{budget} · {person} · {role} {user_id[:6]}"
+        return Identity(user_id, name, budget_id, role, label=label)
+
     def invite(self, name, budget_id, role, budget_name, *, replace_id=None):
         if not budget_id or role not in ("owner", "view", "edit") or (budget_id == "demo" and role != "view"):
             raise ValueError("Invalid budget permission")
@@ -138,13 +150,7 @@ class Accounts:
                 (replace_id, budget_id, name, role),
             ).fetchone():
                 raise ValueError("Recovery must match the existing budget key")
-            user_id = replace_id or secrets.token_hex(24)
-            # Passkey managers may truncate long labels. Put the budget first
-            # and distinguish repeated names without revealing a ledger ID.
-            budget = budget_name.encode()[:26].decode(errors="ignore")
-            person = name.encode()[:16].decode(errors="ignore")
-            label = f"{budget} · {person} · {role} {user_id[:6]}"
-            identity = Identity(user_id, name, budget_id, role, label=label)
+            identity = self._identity(name, budget_id, role, budget_name, replace_id)
             self._cancel(identity.user_id)
             code = secrets.token_urlsafe(24)
             self.invites[digest(code)] = (time.monotonic() + 600, identity, bool(replace_id))
@@ -163,29 +169,41 @@ class Accounts:
             if remove:
                 db.execute("DELETE FROM people WHERE id=?", (user_id,))
 
+    def confirm_setup(self, ref, secret, expected, remember):
+        """Redeem once in the original browser. Never replace a credential."""
+        with self.lock:
+            self._room_for_challenge()
+            grant = self.setups.redeem(ref, secret, expected)
+            identity = self._identity(grant.name, grant.budget_id, grant.role, grant.budget)
+            return self._register(identity, False, remember, ref=ref)
+
+    def _room_for_challenge(self):
+        self._prune()
+        if len(self.challenges) >= 256:
+            raise ValueError("Too many pending requests")
+
     def begin(self, code, remember):
         with self.lock:
-            self._prune()
-            if len(self.challenges) >= 256:
-                raise ValueError("Too many pending requests")
-            identity = None
-            replace = False
+            self._room_for_challenge()
             if code is not None:
                 _, identity, replace = self.invites.pop(digest(code))
-                options, state = self.server.register_begin(
-                    PublicKeyCredentialUserEntity(
-                        id=bytes.fromhex(identity.user_id),
-                        name=identity.label,
-                        display_name=identity.label,
-                    ),
-                    resident_key_requirement=ResidentKeyRequirement.REQUIRED,
-                    user_verification=_VERIFY,
-                )
-            else:
-                options, state = self.server.authenticate_begin(user_verification=_VERIFY)
-            return self._challenge(options, state, identity, replace, remember)
+                return self._register(identity, replace, remember)
+            options, state = self.server.authenticate_begin(user_verification=_VERIFY)
+            return self._challenge(options, state, None, False, remember)
 
-    def _challenge(self, options, state, identity, replace, remember, candidate=None):
+    def _register(self, identity, replace, remember, ref=None):
+        options, state = self.server.register_begin(
+            PublicKeyCredentialUserEntity(
+                id=bytes.fromhex(identity.user_id),
+                name=identity.label,
+                display_name=identity.label,
+            ),
+            resident_key_requirement=ResidentKeyRequirement.REQUIRED,
+            user_verification=_VERIFY,
+        )
+        return self._challenge(options, state, identity, replace, remember, ref=ref)
+
+    def _challenge(self, options, state, identity, replace, remember, candidate=None, ref=None):
         nonce = secrets.token_urlsafe(32)
         self.challenges[digest(nonce)] = (
             time.monotonic() + CHALLENGE_SECONDS,
@@ -194,17 +212,22 @@ class Accounts:
             replace,
             remember,
             candidate,
+            ref,
         )
         return {
             "create": identity is not None and candidate is None,
             "options": dict(options)["publicKey"],
         }, nonce
 
-    def finish(self, nonce, data, *, previous=None):
+    def finish(self, nonce, data, *, previous=None, setup_secret=None):
         """Always require a signed assertion before granting access or replacing a key."""
         with self.lock:
             self._prune()
-            _, identity, state, replace, remember, candidate = self.challenges.pop(digest(nonce))
+            _, identity, state, replace, remember, candidate, ref = self.challenges.pop(digest(nonce))
+            if ref:
+                if previous:
+                    raise ValueError("Sign out before setup")
+                self.setups.verify(ref, setup_secret)
             if identity and not candidate:
                 response = RegistrationResponse.from_dict(data)
                 candidate = self.server.register_complete(state, response).credential_data
@@ -213,7 +236,7 @@ class Accounts:
                 options, state = self.server.authenticate_begin(
                     [candidate], user_verification=_VERIFY
                 )
-                return self._challenge(options, state, identity, replace, remember, candidate)
+                return self._challenge(options, state, identity, replace, remember, candidate, ref)
             response = AuthenticationResponse.from_dict(data)
             handle = response.response.user_handle
             with self._database() as db:
@@ -271,6 +294,7 @@ class Accounts:
                         now + lifetime,
                     ),
                 )
+                self.setups.discard(setup_secret)
                 return {"signedIn": True, "remember": remember}, token
 
     def resolve(self, token):

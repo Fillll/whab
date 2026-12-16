@@ -64,7 +64,10 @@ class CreateBudgetBody(BaseModel):
 
 
 def create_router(app, preferences):
+    from whab.web.household_setup import operator_router
+
     router = APIRouter(prefix=PREFIX)
+    router.include_router(operator_router(app.state.host))
 
     def binding():
         owner = current_owner()

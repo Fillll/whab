@@ -1,4 +1,5 @@
 import {access, budgetPasswordHeaders, matchesBudgetKey, publicKeyOptions, publicKeyReply, signOutHere} from './household-auth.js';
+import {setupRequests} from './household-setup.js';
 import {watchSession} from './household-session.js';
 
 const byId = id => document.getElementById(id);
@@ -7,6 +8,7 @@ const guest = byId('guest'), member = byId('member'), prove = byId('prove');
 const login = byId('login'), setup = byId('setup');
 const status = byId('status'), error = byId('error');
 let pending, session, budget, bookmark, busy = false;
+const pairing = setupRequests({run, promptFor});
 
 // Remove identifiers saved by earlier versions on this dedicated household origin.
 for (const [kind, prefix] of [['localStorage', 'whab.sidebar-order.v1:'], ['sessionStorage', 'whab-history-intent:']]) {
@@ -26,6 +28,7 @@ function run(work) {
     try {await work();}
     catch (failure) {
       pending = null;
+      if (pairing.active()) pairing.clear();
       prove.hidden = true;
       byId('start').hidden = false;
       error.textContent = failure.name === 'NotAllowedError' ?
@@ -52,9 +55,11 @@ async function load(afterLogin = false) {
   const user = await access('session');
   if (!user.signedIn) {
     if (afterLogin) throw new Error('This browser needs cookies to stay signed in.');
-    login.disabled = setup.querySelector('button').disabled = false;
+    login.disabled = byId('request').disabled = setup.querySelector('button').disabled = false;
+    pairing.resume();
     return;
   }
+  if (!afterLogin) pairing.clear();
   guest.hidden = true;
   member.hidden = false;
   session = user.sessions.find(item => item.current);
@@ -92,10 +97,12 @@ async function authenticate(challenge) {
   const credential = challenge.create ? await navigator.credentials.create({publicKey}) : await navigator.credentials.get({publicKey});
   const result = await access('finish', {credential: publicKeyReply(credential)});
   if (result.signedIn) {
+    pairing.clear();
     try {new BroadcastChannel('whab-access').postMessage('signed-in');} catch {}
     await load(true);
   } else {
-    promptFor(result, 'Verify new passkey', 'Verify once with your new passkey to finish setup.');
+    promptFor(result, pairing.active() ? 'Verify and open budget' : 'Verify new passkey',
+      'Verify once with your new passkey to finish setup.');
   }
 }
 

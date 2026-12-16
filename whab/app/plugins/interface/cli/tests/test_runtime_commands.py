@@ -8,7 +8,7 @@ from whab_plugin_cli import console, runtime_commands
 from whab.plugins import JournalRecoveryError
 
 
-@pytest.mark.parametrize("action", ["check", "invite-owner", "recover-owner", "invite-member", "recover-member", "remove-key"])
+@pytest.mark.parametrize("action", ["check", "invite-owner", "recover-owner", "invite-member", "recover-member", "remove-key", "check-approval", "approve-request"])
 def test_household_terminal_uses_explicit_scope_and_no_json_output(offline, capsys, monkeypatch, action):
     calls = []
     monkeypatch.setattr(runtime_commands, "household_access", lambda *args: calls.append(args))

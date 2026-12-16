@@ -921,10 +921,31 @@ issue a ten-minute code. Repeat for another budget. **invite-member** grants
 view or edit access to one budget. Demo requires a view-only key. Use
 **recover-owner** or **recover-member** to replace one key after verification.
 **remove-key** revokes the selected key and sessions immediately after confirmation.
-Only **check** is suitable for a non-issuing readiness check. Profiles and
+Use **check** for a non-issuing terminal readiness check. Profiles and
 environment defaults cannot supply scope. The host must already be running.
 Keep codes out of command lines, recordings, URLs and logs. The terminal
 operation has no JSON output. See [first setup and recovery](../../../../docs/household-https.md#private-access-with-passkeys).
+
+### Approve a browser setup request
+
+Only the installation owner or their authorized agent may use these actions
+on the installation's protected local operator account. Require a specific
+owner request for each approval. Always confirm the reference came directly
+from the intended person's own browser. Never accept a forwarded reference.
+Check the [full operator instructions](../../../../docs/household-https.md#local-approval)
+before issuing anything. A fictional, non-issuing check follows.
+
+```sh
+whab --home /private/fictional-runtime --environment sandbox runtime household-access check-approval
+```
+
+Expect `ready`. For an authorized decision, change the final action to
+`approve-request` and supply one JSON object on standard input followed by EOF.
+Use `reference`, `name`, `role` (view, edit or owner), and `target` (startup,
+demo or named). Only the named target takes `budgetName`, an exact unique
+name. Demo requires view. Success prints `approved`. No code or list of
+budgets is returned. Never retry approval automatically. Private terminal
+actions still require a TTY.
 
 ## Local operation
 

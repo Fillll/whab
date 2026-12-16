@@ -1,6 +1,7 @@
-"""Private terminal front end to the running owner's existing People controls."""
+"""Same-user operator for manual invitations and browser-bound approvals."""
 
 import io
+import json
 import os
 import re
 import ssl
@@ -99,26 +100,62 @@ def _operate(client, terminal, action):
         print("\033[2J\033[H\033[?1049l", end="", file=terminal, flush=True)
 
 
+def _unique_fields(pairs):
+    if len(dict(pairs)) != len(pairs):
+        raise ValueError
+    return dict(pairs)
+
+
+def _approval(client, action):
+    """The caller supplies one explicit decision. Never fetch a catalog or output a code."""
+    path = "/api/local/v1/household-setup"
+    if action == "check-approval":
+        response = client.get(path)
+        status = "ready"
+    else:
+        record = sys.stdin.read(4097)
+        if len(record) > 4096:
+            raise ValueError
+        body = json.loads(record, object_pairs_hook=_unique_fields)
+        if not isinstance(body, dict) or set(body) not in (
+            {"reference", "name", "target", "role"},
+            {"reference", "name", "target", "role", "budgetName"},
+        ) or not all(isinstance(value, str) for value in body.values()):
+            raise ValueError
+        response = client.post(path, json=body)
+        status = "approved"
+    if response.raise_for_status().json() != {"status": status}:
+        raise ValueError
+    print(status)
+
+
 def operate(home, environment, action):
-    """Never launch a different host, follow a redirect or accept piped interaction."""
+    """Never start a host or return a secret to a caller."""
+    approval = action in {"check-approval", "approve-request"}
     try:
-        if not os.path.isabs(home) or action not in {
-            "check", "invite-owner", "recover-owner", "invite-member", "recover-member", "remove-key"
-        }:
+        if not os.path.isabs(home):
             raise ValueError
-        if not all(stream.isatty() for stream in (sys.stdin, sys.stdout, sys.stderr)):
-            raise ValueError
+        if not approval:
+            if action not in {
+                "check", "invite-owner", "recover-owner", "invite-member", "recover-member", "remove-key"
+            } or not all(stream.isatty() for stream in (sys.stdin, sys.stdout, sys.stderr)):
+                raise ValueError
         endpoint = read_endpoint(runtime_directory(home, environment))
         if not endpoint:
             raise ValueError
-        with open("/dev/tty", "r+b", buffering=0) as raw, io.TextIOWrapper(
-            raw, encoding="utf-8", line_buffering=True
-        ) as terminal, httpx.Client(
+        with httpx.Client(
             base_url=endpoint["url"],
             headers={"Authorization": "Bearer " + endpoint["token"], "Origin": endpoint["url"]},
             verify=ssl.create_default_context(cafile=endpoint["ca"]),
             follow_redirects=False, trust_env=False, timeout=10,
         ) as client:
-            _operate(client, terminal, action)
-    except (OSError, httpx.HTTPError, KeyError, TypeError, ValueError, KeyboardInterrupt):
+            if approval:
+                return _approval(client, action)
+            with open("/dev/tty", "r+b", buffering=0) as raw, io.TextIOWrapper(
+                raw, encoding="utf-8", line_buffering=True
+            ) as terminal:
+                _operate(client, terminal, action)
+    except (OSError, httpx.HTTPError, KeyError, TypeError, ValueError, KeyboardInterrupt, RecursionError):
+        if approval:
+            raise ValueError("Setup approval unavailable. Check the local operator and request.") from None
         raise ValueError("Use a private interactive terminal with the running household host, its home and environment. Check your selections and try again.") from None

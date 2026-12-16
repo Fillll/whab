@@ -7,7 +7,8 @@ lazy from whab.plugins.local import household_access
 
 RUNTIME_HELP = """Use a private terminal with the running household host:
   whab --home /private/fictional-runtime --environment sandbox runtime household-access check
-  Use check to verify readiness without changing access. Setup codes appear only in the operator terminal.
+  Use check for private terminal readiness or check-approval for browser request readiness.
+  approve-request reads one JSON decision from standard input and returns only status.
 
 Recover a stopped runtime after a macOS mount identity change:
   whab runtime recover-journal-locks --home /private/fictional-runtime --environment sandbox
@@ -52,13 +53,16 @@ def add_runtime_parser(groups):
     commands = runtime.add_subparsers(dest="command", required=True)
     household = commands.add_parser(
         "household-access", help="Check local People or issue a private one-time setup code",
-        description="Use an unrecorded interactive terminal, explicit absolute --home and --environment. "
-                    "Requires the running household host. Use check to verify readiness without changing access. "
-                    "Select one budget by number for each key. Demo is view only. remove-key revokes the selected credential.",
+        description="Requires the running local host, absolute --home and explicit --environment. "
+                    "Use check-approval for a status-only readiness check. Only on explicit owner request, "
+                    "approve-request reads one JSON object from stdin with reference, name, role (view/edit/owner) "
+                    "and target (startup/demo/named). Only named requires an exact unique budgetName. Demo is view only. "
+                    "Manual codes and recovery require a private interactive terminal.",
     )
     household.add_argument(
-        "action", choices=("check", "invite-owner", "recover-owner", "invite-member", "recover-member", "remove-key"),
-        help="Check readiness without issuing a code, invite an owner or member, recover one passkey or remove it.",
+        "action", choices=("check", "invite-owner", "recover-owner", "invite-member", "recover-member", "remove-key",
+                           "check-approval", "approve-request"),
+        help="Check readiness, approve a browser request, invite an owner or member, recover one passkey or remove it.",
     )
     recovery = commands.add_parser(
         "recover-journal-locks", help="Preview or apply backed-up, identity-only recovery on a stopped runtime",

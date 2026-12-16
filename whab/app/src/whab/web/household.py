@@ -113,6 +113,7 @@ _ENTRY = {
     "/access/entry.css": ("static/household-entry.css", "text/css"),
     "/access/entry.js": ("static/household-entry.js", "text/javascript"),
     "/access/household-auth.js": ("static/household-auth.js", "text/javascript"),
+    "/access/household-setup.js": ("static/household-setup.js", "text/javascript"),
     "/access/household-session.js": ("static/household-session.js", "text/javascript"),
     "/access/logo.svg": ("static/logo.svg", "image/svg+xml"),
 }

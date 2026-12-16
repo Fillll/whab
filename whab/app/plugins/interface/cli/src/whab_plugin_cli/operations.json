@@ -86,28 +86,24 @@
     {
       "name": "runtime-household-access",
       "kind": "local",
-      "summary": "Check local People, invite, recover or remove one budget key.",
+      "summary": "Manage invitations or approve one browser setup request.",
       "input": {
-        "type": "object",
-        "description": "Private terminal options.",
+        "type": "object", "description": "Local operator.",
         "properties": {
-          "home": {"type": "string", "description": "Absolute runtime home."},
-          "environment": {"type": "string", "enum": ["sandbox", "production"], "description": "Explicit environment."},
-          "action": {"type": "string", "enum": ["check", "invite-owner", "invite-member", "recover-owner", "recover-member", "remove-key"], "description": "Check issues no code."}
+          "home": {"type":"string","description":"Absolute home."},
+          "environment": {"type":"string","enum":["sandbox","production"],"description":"Explicit environment."},
+          "action": {"type":"string","enum":["check","invite-owner","invite-member","recover-owner","recover-member","remove-key","check-approval","approve-request"],"description":"Only approve-request reads stdin JSON. Supply reference, name, role (view/edit/owner), target (startup/demo/named) and budgetName only for named."}
         },
-        "required": ["home", "environment", "action"],
-        "additionalProperties": false
+        "required":["home","environment","action"], "additionalProperties":false
       },
-      "output": {"type": "null", "description": "Private terminal only."},
-      "examples": [
-        {"input": {"home": "/private/fictional-runtime", "environment": "sandbox", "action": "check"}, "output": null}
-      ],
-      "side_effects": "Invitations expire in ten minutes. Verification activates a key or replaces it and revokes its sessions. Removal is immediate.",
-      "permissions": "Local operator with private TTY and authenticated loopback HTTPS.",
-      "scope": "One budget per passkey. Demo is read-only.",
-      "errors": ["Requires a running household host and valid choices."],
-      "retry": "Repeat check safely. Never replay a write automatically.",
-      "availability": "CLI 2.36 and WHAB 2.115. whab --home PATH --environment sandbox runtime household-access check"
+      "output":{"type":"null","description":"CLI prints ready or approved for browser approvals. Manual codes only on private TTY."},
+      "examples":[{"input":{"home":"/private/fictional-runtime","environment":"sandbox","action":"check-approval"},"output":null}],
+      "side_effects":"Both checks are read-only. Approval allows setup, verification activates or replaces a key. Removal revokes it.",
+      "permissions":"Authenticated loopback operator. Approve only on explicit owner request.",
+      "scope":"One budget per passkey. Demo view only.",
+      "errors":["Unavailable host, target or request."],
+      "retry":"Repeat checks safely. Never replay writes.",
+      "availability":"CLI 2.37 and WHAB 2.116. whab --home PATH --environment sandbox runtime household-access check-approval"
     },
     {
       "name": "runtime-recover-journal-locks",
