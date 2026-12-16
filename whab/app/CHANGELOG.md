@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.115.0 — 2026-12-15
+
+PR: [#267](https://github.com/Fillll/whab/pull/267)
+
+- Require a separately verified passkey for each household budget, including the startup budget and read-only Demo. Limit owner plugin changes to the unlocked budget. Older sessions and multi-budget passkeys stop granting access. Enroll each budget separately with a local invitation. The old access store is preserved.
+- Provide local operator readiness, invitation and recovery commands independent of household sign-in. Leave the local CLI, scheduled work and saved budgets available.
+
 ## 2.114.0 — 2026-12-15
 
 PR: [#266](https://github.com/Fillll/whab/pull/266)
