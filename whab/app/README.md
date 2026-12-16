@@ -1,6 +1,6 @@
 # WHAB
 
-[Private household HTTPS](../docs/household-https.md) is opt-in with `python -m whab --serve --household-config FILE` and explicit home and environment. Each budget, including the fictional Demo, requires a separate [verified passkey](../docs/household-https.md#private-access-with-passkeys). Previous household sign-ins require re-enrollment. Keep the network private. Use local People or `whab runtime household-access` in a private terminal for setup and recovery.
+[Private household HTTPS](../docs/household-https.md) is opt-in with `python -m whab --serve --household-config FILE` and explicit home and environment. Each budget, including the fictional Demo, requires a separate [verified passkey](../docs/household-https.md#private-access-with-passkeys). Sign-ins from before 2.115 require re-enrollment. Keep the network private. [Request setup in the same browser](../docs/household-https.md#request-setup-in-your-browser) with an authorized approver. Private invitations and recovery remain available in local People and the operator terminal.
 
 **We Have A Budget**
 

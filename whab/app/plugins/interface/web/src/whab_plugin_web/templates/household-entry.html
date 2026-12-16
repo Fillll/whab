@@ -13,14 +13,18 @@
   <main>
     <header><img src="/access/logo.svg" alt="" width="42" height="42"><div><strong>WHAB</strong><span>We Have A Budget</span></div></header>
     <section id="guest">
-      <h1>Open your budget</h1>
-      <p>Use the passkey for the budget you want to open.</p>
       <div id="start">
+        <h1>Open your budget</h1>
+        <p>Use the passkey for the budget you want to open.</p>
         <button id="login" type="button" disabled>Sign in with a passkey</button>
         <label class="trust"><input id="remember" type="checkbox">Stay signed in for 30 days on this device</label>
+        <div class="request-option">
+          <button id="request" type="button" disabled>Request a setup code</button>
+          <p class="hint">Even the first owner can set up in Safari without Terminal if the installation owner or their authorized agent can approve the request.</p>
+        </div>
         <details>
           <summary>Set up with a code</summary>
-          <p>First owner? Get a private setup code from the local WHAB terminal. Members can ask the owner for an invitation or recovery code. Visitors can’t issue codes here.</p>
+          <p>Already have a private invitation or recovery code? Enter it here. The installation owner can issue one in local People or a private terminal. Visitors can’t issue codes here.</p>
           <form id="setup" method="post" autocomplete="off">
             <label for="code">One-time code</label>
             <input type="password" id="code" autocomplete="off" maxlength="128" required autocapitalize="none" spellcheck="false">
@@ -28,7 +32,33 @@
           </form>
         </details>
       </div>
+      <section id="pairing" hidden>
+        <div id="waiting">
+          <h1 tabindex="-1">Your setup request</h1>
+          <p>Keep this tab open. Send this reference to the installation owner or their authorized agent with your name, budget and requested access.</p>
+          <div class="reference">
+            <label for="reference">Shareable reference</label>
+            <input id="reference" readonly spellcheck="false" autocomplete="off">
+            <button class="secondary" id="copy" type="button">Copy reference</button>
+          </div>
+          <p class="hint">Only send a reference you requested yourself. Never send one forwarded to you. This reference can’t sign you in. Keep invitation codes private.</p>
+          <button id="review">Check approval</button>
+        </div>
+        <div id="approval" hidden>
+          <h1 tabindex="-1">Check your access</h1>
+          <p>Continue only if you requested this budget and role in this tab.</p>
+          <dl>
+            <dt>For</dt><dd id="recipient"></dd>
+            <dt>Budget</dt><dd id="approved-budget"></dd>
+            <dt>Access</dt><dd id="approved-role"></dd>
+          </dl>
+          <label class="trust"><input id="trust-setup" type="checkbox">Stay signed in for 30 days on this device</label>
+          <button id="confirm">Confirm budget and role</button>
+        </div>
+        <p id="remaining" class="hint"></p>
+      </section>
       <button id="prove" hidden></button>
+      <button id="cancel" class="secondary" hidden>Cancel request</button>
     </section>
     <section id="member" hidden>
       <h1 id="budget"></h1>

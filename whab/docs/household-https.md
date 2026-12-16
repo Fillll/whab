@@ -89,7 +89,76 @@ Do not publish the local listener or restore anonymous access as a workaround.
 Close previous household tabs before upgrading. Pages already loaded in older
 browsers and existing downloads cannot be recalled by the server.
 
-### First owner and additional keys
+### Request setup in your browser
+
+With WHAB 2.116, a first owner or member can complete setup in Safari or
+another passkey browser without using Terminal. The installation owner or
+their authorized agent must be able to approve the request privately.
+Existing 2.115 per-budget keys and sessions keep working.
+
+1. Open **/** or **/access** over trusted HTTPS. If already signed in, use
+   **Settings → Access → Switch budget**. Choose **Request a setup code**.
+2. Choose **Copy reference**. Keep this tab open. Send the installation owner
+   or their authorized agent this exact reference, your name, the intended
+   budget and the requested role. **Only send a reference you generated
+   yourself. Never send one forwarded to you.** It identifies the request
+   and cannot sign you in. Never send a private invitation code.
+3. After the operator confirms approval, choose **Check approval** in the same
+   tab. Read the name, budget and access level. If anything differs, choose
+   **Cancel request**. For a trusted device you may select the 30-day option.
+4. Choose **Confirm budget and role**, **Create passkey**, then **Verify and
+   open budget**. Device verification is required. Approval or creation alone
+   gives no access. A different budget requires its own new request and key.
+
+A request lasts ten minutes including verification. A refresh in the same tab
+before confirmation keeps the original deadline when tab storage is available.
+Choose **Check approval** again. The tab retains only the shareable reference,
+deadline and setup phase. After confirmation, an interrupted setup requires a
+fresh request. Cancel, expiry, replacement in the same browser or a host restart
+ends the pending request. If tab storage or cookies are unavailable, keep the
+original tab open and allow cookies before starting. Never forward a link or
+copy browser storage to continue on another device.
+
+### Local approval
+
+The installation owner can authorize a trusted operator to approve **one**
+specific request. Verify the instruction and the intended requester through a
+trusted channel. Reject any forwarded reference. Confirm the exact person,
+budget and role. A request alone is never authorization. Keep the service and
+operator boundary unchanged. Never expose the local interface, grant new
+system rights or use a remote CLI profile.
+
+Run the packaged console as the existing protected operator. The following
+fictional Sandbox example checks readiness without issuing or approving access.
+
+```sh
+whab --home /srv/whab-lab/fresh --environment sandbox runtime household-access check-approval
+```
+
+Expect exit zero and `ready`. Only after explicit owner authorization, use
+`approve-request` in place of `check-approval`. Supply a single JSON object
+through protected standard input and close the input. Keep personal details out
+of command arguments, shell history and logs. The following values are fictional.
+
+```json
+{"reference":"ABCD-EFGH-JKLM","name":"Fern","target":"startup","role":"owner"}
+```
+
+Use `startup` for the configured budget, `demo` with `view` for the fictional
+Demo, or `named` with an additional `budgetName` for one exact, unique budget
+name. A missing or ambiguous target fails. Valid roles are `view`, `edit` and
+`owner`. Only the last allows managing plugins on a real budget. Success returns
+`approved`. Tell the person to choose **Check approval** in the original tab.
+There is no code to paste or send. After an uncertain result ask the person
+to check that tab. Never automatically retry an approval.
+
+WHAB binds the request to a Secure, HttpOnly, SameSite Strict cookie and stores
+only its hash in bounded, expiring memory. The reference is separate from the
+cookie. The operator receives no catalog, sign-in credential or setup code.
+Approval can create a new key only. Recovery, removal and explicit revocation
+remain separate local actions.
+
+### Private terminal setup for the first owner and additional keys
 
 1. In the private terminal after upgrade, issue a code for the first budget.
 
@@ -266,4 +335,4 @@ job controls and scans remain local. Stored settings are preserved.
 1. Before startup require a verified receipt. In the synthetic fixture only, prove that a second owner is refused and that stopping and restarting preserves a manual edit. With the service stopped, removal of the opt-in flag on the next start restores loopback-only mode. Firewall isolation must be in place throughout.
 2. On macOS and iOS Safari, test both trusted LAN and VPN. Open `https://house.example.test:9443/`. Require normal certificate validation. Sign in with the dedicated startup key. Check the configured name in the address and page header. Without `display_name`, expect the chosen UUID or `home` in the address. Reopen a permanent bookmark with a dated, filtered account register and confirm the same selections. Bookmark Budget, Transactions, Insights and Accounts. Exercise history, theme, a manual account, a category and transaction, a receipt, CSV and ledger export. Check persistence from the local admin. Downloads are limited to this personal ledger. The portable export creates a fresh budget identity and omits private plugin state and connection credentials.
 3. Verify that signed-out bookmarks show only sign-in and private setup. Deny all budget data, assets and queries including Demo. Test two separate owner keys and a member key in separate browsers, switching, revocation, back navigation, expiration, Demo read-only access and plugin isolation. Reject alternate TLS names, missing SNI, foreign Origin, missing write Origin, forwarded headers, other-budget cookies, unscoped APIs and credential exports. Verify untrusted networks remain unreachable. Keep loopback administration, remote protocols, bank connections and webhooks on their original protected routes.
-4. The isolated regression suite is `python -m pytest tests/web/test_household.py tests/web/test_household_access.py tests/test_household_operator.py tests/test_host_lifecycle.py tests/test_bank_jobs.py`. It requires no private DNS or banking traffic. For reversal after any write, stop all owners, perform a new [offline transfer](offline-transfer.md) to a fresh home, then repeat acceptance. Never boot an old copy alongside it. Keep household HTTPS disabled on a reversal to an earlier anonymous version.
+4. The isolated regression suite is `python -m pytest tests/web/test_household.py tests/web/test_household_access.py tests/web/test_household_setup.py tests/test_household_operator.py tests/test_host_lifecycle.py tests/test_bank_jobs.py`. It requires no private DNS or banking traffic. For reversal after any write, stop all owners, perform a new [offline transfer](offline-transfer.md) to a fresh home, then repeat acceptance. Never boot an old copy alongside it. Keep household HTTPS disabled on a reversal to an earlier anonymous version.

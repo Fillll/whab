@@ -168,3 +168,39 @@ def test_bounded_in_memory_requests_and_attempts():
         setups.request(None)
     with pytest.raises(ValueError):
         setups.request(None)
+
+
+@pytest.mark.parametrize("step", ["create", "verify"])
+def test_challenge_alone_cannot_complete_in_another_browser(browsers, step):
+    local, client, second, shared, _ = browsers
+    ref = request_setup(client)
+    assert approve(local, ref).status_code == 200
+    scope = post(client, "review", **ref).json()["approval"]
+    challenge = post(client, "confirm", **ref, **scope).json()
+    key = VirtualKey()
+    if step == "verify":
+        challenge = finish(client, key.response(challenge)).json()
+    request_setup(second)
+    second.cookies.set("__Host-whab-challenge", client.cookies.get("__Host-whab-challenge"))
+    assert finish(second, key.response(challenge)).status_code == 403
+    assert second.get(AUTH + "/session").json() == {"signedIn": False}
+    assert not local.get(shared + "/api/household-access").json()["people"]
+
+
+def test_new_approval_preserves_an_existing_key_and_role_for_the_same_person(browsers):
+    from tests.web.test_household_access import enroll, invite
+
+    local, client, second, shared, _ = browsers
+    enroll(second, invite(local, shared, name="Willow", role="owner"))
+    ref = request_setup(client)
+    assert approve(local, ref, role="view").status_code == 200
+    scope = post(client, "review", **ref).json()["approval"]
+    registration = post(client, "confirm", **ref, **scope).json()
+    key = VirtualKey()
+    proof = finish(client, key.response(registration))
+    assert finish(client, key.response(proof.json())).status_code == 200
+    assert client.get(shared + "/api/access/plugins").status_code == 403
+    assert second.get(shared + "/api/access/plugins").status_code == 200
+    people = local.get(shared + "/api/household-access").json()["people"]
+    assert sorted(row["role"] for row in people) == ["owner", "view"]
+    assert len({row["id"] for row in people}) == 2

@@ -112,3 +112,41 @@ def test_explicit_removal_or_cancel():
     assert not client.posts
     operator._operate(client, Terminal("2", "remove"), "remove-key")
     assert client.posts == [("/budgets/home/api/household-access/remove", {"id": "fern-trip"})]
+
+
+def test_status_only_approval_reads_a_single_decision_without_catalog(monkeypatch, capsys):
+    import io
+    import json
+
+    decision = {"name": "Fern", "target": "named", "budgetName": "Garden", "role": "edit",
+                "reference": "ABCD-EFGH-JKLM"}
+
+    class Operator:
+        def get(self, path):
+            assert path == "/api/local/v1/household-setup"
+            return Reply({"status": "ready"})
+
+        def post(self, path, json):
+            assert path == "/api/local/v1/household-setup"
+            assert json == decision
+            return Reply({"status": "approved"})
+
+    client = Operator()
+    operator._approval(client, "check-approval")
+    assert capsys.readouterr() == ("ready\n", "")
+    monkeypatch.setattr(operator.sys, "stdin", io.StringIO(json.dumps(decision)))
+    operator._approval(client, "approve-request")
+    assert capsys.readouterr() == ("approved\n", "")
+    for value in ("", "[]", "{" + '"name":"Fern",' + json.dumps(decision)[1:],
+                  json.dumps({**decision, "extra": False}), "x" * 4097, "{}{}"):
+        monkeypatch.setattr(operator.sys, "stdin", io.StringIO(value))
+        with pytest.raises(ValueError):
+            operator._approval(client, "approve-request")
+        assert capsys.readouterr() == ("", "")
+
+
+def test_operator_approval_no_host_is_sanitized(monkeypatch, tmp_path):
+    monkeypatch.setattr(operator, "read_endpoint", lambda _: None)
+    for action in ("check-approval", "approve-request"):
+        with pytest.raises(ValueError, match="Setup approval unavailable"):
+            operator.operate(str(tmp_path), "sandbox", action)
