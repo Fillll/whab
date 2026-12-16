@@ -1,21 +1,12 @@
 {% from 'spending-plot.html' import pie, legend with context %}
-{% set gallery = selection.report == 'gallery' %}
 {% set opts = payee_options %}
 {% set plot = spending_plot(payee_totals.rows, payees=true) %}
-{% set tags = tag_query if request.query_params.get('return_report') == 'payees' else {} %}
-<section class="payee-report{% if gallery %} insight-tile payee-preview{% endif %}" aria-label="Top payees">
-  {% if gallery %}
-    <a class="insight-tile-heading payee-link" data-insight-tile="payees"
-       href="{{ url('insights', month='current-month' if opts.period == 'current' else opts.anchor, insight_report='payees', **dict(payee_filters, **tags)) }}">
-      <h2>{{ builtins.payees }}</h2>
-      <span>Open report {{ icon('arrow-right', 15) }}</span>
-    </a>
-  {% endif %}
+<section class="payee-report" aria-label="Top payees">
   {% include 'overview-filters.html' %}
   {% if not opts.error %}
     <div class="spending-caption">
       <div>
-        <h{{ 3 if gallery else 2 }}>Spending by payee</h{{ 3 if gallery else 2 }}>
+        <h2>Spending by payee</h2>
         <span class="subtle-label">{{ opts.start }} – {{ opts.end }} · {{ currency }}</span>
       </div>
       <div><span class="subtle-label">Net spending</span><strong data-private-amount>{{ exact_money(plot.total + payee_totals.credits, currency) }}</strong></div>

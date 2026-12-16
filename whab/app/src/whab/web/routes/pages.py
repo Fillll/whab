@@ -581,19 +581,14 @@ def populate_insights(context, request, workspace, data, plugins, service):
             key: options[key] for key in ("start", "error") if key in options
         }
     if not selected_report or selected_report == "payees":
-        view = current if not selected_report and query.get("payee_period", "current") == "current" else data
-        reader = service
-        if not selected_report and query.get("return_report") == "payees" and service.tags:
-            selection = service.tags.index(workspace).select(query)
-            if selection:
-                view, reader = filtered_insights(service, view, selection)
-        options, totals = payee_spending(snapshot, view, query, reader, gallery=not selected_report)
-        filters = {name: query.getlist(name) for name in query
-                   if name.startswith("payee_") and name not in ("payee_month", "payee_year")}
-        filters.setdefault("payee_period", [options["period"]])
-        context.update(payee_options=options, payee_totals=totals, payee_filters=filters)
-        if selected_report:
+        options, totals = payee_spending(snapshot, current, query, service, gallery=not selected_report)
+        context.update(payee_options=options, payee_totals=totals)
+        if filter_report == "payees":
+            filters = {name: query.getlist(name) for name in query if name.startswith("payee_")}
+            if selected_report:
+                filters.setdefault("payee_period", [options["period"]])
             context["overview_filters"] = filters
+        if selected_report:
             return
     if versions & {2, 3}:
         snapshot, context["insight_options"] = visual_insight_snapshot(

@@ -1,3 +1,20 @@
+{% macro reference_month(anchor, prefix='') -%}
+  <label class="monthly-insight-select" data-spending-month>
+    <span><span class="ending-month">Ending </span>month</span>
+    <select {% if prefix %}name="{{ prefix }}_month"{% else %}data-navigation="month" data-month-number aria-label="Insights month"{% endif %}>
+      {% for n in range(1, 13) %}
+        {% set mm = '%02d'|format(n) %}
+        <option value="{{ mm }}"{% if mm == anchor[5:] %} selected{% endif %}>{{ month_label(anchor[:5] ~ mm).split(' ')[0] }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="monthly-insight-select" data-spending-year>Year
+    <select {% if prefix %}name="{{ prefix }}_year"{% else %}data-navigation="month" data-month-year aria-label="Insights year"{% endif %}>
+      {% for year in range(2200, 1899, -1) %}<option{% if year == anchor[:4]|int %} selected{% endif %}>{{ year }}</option>{% endfor %}
+    </select>
+  </label>
+{%- endmacro %}
+
 {% macro filter_option(name, value, label, checked, search_label='') -%}
   <label data-monthly-filter-option{% if search_label %} data-search-label="{{ search_label }}"{% endif %}>
     <input type="checkbox" name="{{ name }}" value="{{ value }}"{% if checked %} checked{% endif %}>

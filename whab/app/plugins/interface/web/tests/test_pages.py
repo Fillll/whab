@@ -268,7 +268,8 @@ def test_subscription_overview_and_management_share_insights_navigation(store, t
             assert f'href="{link}" aria-current="page"' in page.text
             assert 'data-subscriptions-mount' in page.text and 'data-subscription-insight' not in page.text
             assert page.text.count("data-month-picker") == 1 and page.text.split('</main>')[0].count('<h1') == 1
-            assert '/insights/2026-11/usd?insight_report=subscriptions&amp;subscription_view=manage' in page.text
+            assert 'aria-label="Next month"' not in page.text and 'aria-label="Previous month"' not in page.text
+            assert page.text.index("data-month-picker") > page.text.index('class="insight-report-tools"')
             assert 'data-insight-back' in page.text
         partial = client.get(target, headers={"X-WHAB-Page-Fragment": "1"})
         assert 'data-subscriptions-mount' in partial.text and 'data-page-fragment' in partial.text

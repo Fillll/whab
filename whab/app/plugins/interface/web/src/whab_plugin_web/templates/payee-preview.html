@@ -1,0 +1,44 @@
+{% from 'spending-plot.html' import pie_fill %}
+{% set returning = request.query_params.get('return_report') == 'payees' %}
+{% set saved = dict(overview_filters|default({}), **tag_query) if returning else dict(payee_period='current') %}
+{% set options = payee_options|default({}) %}
+{% set plot = spending_plot(payee_totals.rows, payees=true) if payee_totals is defined else none %}
+<a class="insight-tile payee-preview" data-insight-tile="payees"
+   href="{{ url('insights', month=month if returning else 'current-month', insight_report='payees', **saved) }}">
+  <div class="insight-tile-heading">
+    <div>
+      <h2>{{ builtins.payees }}</h2>
+      <span class="subtle-label">{{ month_label(options.start[:7]) if options.start else 'This month' }} · {{ currency }}</span>
+    </div>
+    <span class="insight-tile-arrow" aria-hidden="true">{{ icon('arrow-right', 15) }}</span>
+  </div>
+  <div class="insight-preview" data-private-content="Payees and amounts hidden">
+    {% if plot and plot.positive %}
+      <div class="payee-figure" aria-hidden="true">
+        <div class="spending-pie" style="background:{{ pie_fill(plot) }}"></div>
+        <svg viewBox="0 0 360 244" focusable="false">
+          {% for row in plot.positive %}
+            {% set sign = 1 if row.side == 'right' else -1 %}
+            <g>
+              <path d="M{{ row.x }} {{ row.y }} H{{ 180 + sign * 92 }} L{{ 180 + sign * 105 }} {{ row.label_y }}" />
+              <circle cx="{{ 180 + sign * 105 }}" cy="{{ row.label_y }}" r="3" fill="{{ row.color }}" />
+            </g>
+          {% endfor %}
+        </svg>
+        {% for row in plot.positive %}
+          <span class="payee-name {{ row.side }}" data-start="{{ row.start }}" data-end="{{ row.end }}"
+                style="--outside:{{ row.label_y / 244 * 100 }}%;--ink-on-slice:{{ row.ink }}">{{ row.label }}</span>
+        {% endfor %}
+      </div>
+      <span class="sr-only">
+        {% for row in plot.positive %}
+          {{ row.label }}{% if row.count is defined %} ({{ row.count }} {{ 'payee' if row.count == 1 else 'payees' }}){% endif %},
+          {{ exact_money(row.amount, currency) }}, {{ '%.1f'|format(row.tenths / 10) ~ '%' if row.tenths else 'less than 0.1%' }}.
+        {% endfor %}
+      </span>
+    {% else %}
+      <p class="empty-inline" data-payee-empty>{{ options.error or ('No spending this month.' if plot else 'Open the report for this month.') }}</p>
+    {% endif %}
+  </div>
+  {% if returning and saved != {'payee_period': ['current']} %}<span class="subtle-label">Reopen filtered report</span>{% endif %}
+</a>

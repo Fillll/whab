@@ -1,5 +1,6 @@
 {% set calendar = selection.result.insights|selectattr('calendar')|map(attribute='calendar')|first|default(none) if selection.result else none %}
 {% if not calendar %}
+  {{ report_month() }}
   <p class="empty-inline" role="status">{{ selection.result.error if selection.result and selection.result.error else 'Calendar unavailable for this month.' }}</p>
 {% else %}
   {% set inflows = calendar.days|map(attribute='inflow')|list %}

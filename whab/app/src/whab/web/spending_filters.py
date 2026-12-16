@@ -37,6 +37,17 @@ def spending_filters(snapshot, query, *, prefix="overview", all_accounts=False):
 def report_dates(options, query, month, *, default="month", prefix="overview"):
     """Resolve calendar presets in household time, keeping the chosen month as an anchor."""
     period = query.get(prefix + "_period", default)
+    # Native GET forms can supply a reference directly. Enhanced navigation puts it in the path.
+    if period in ("month", "last3", "last6", "selected") and (prefix + "_year" in query or prefix + "_month" in query):
+        year = query.get(prefix + "_year", month[:4])
+        number = month[5:] if period == "selected" else query.get(prefix + "_month", month[5:])
+        if (any(len(query.getlist(prefix + "_" + key)) > 1 for key in ("year", "month")) or
+                len(year) != 4 or not year.isascii() or not year.isdigit() or not "1900" <= year <= "2200" or
+                number not in {f"{n:02d}" for n in range(1, 13)}):
+            options["error"] = "Choose a valid month and year."
+        else:
+            month = f"{year}-{number}"
+            options["anchor"] = month
     now = current_month()
     year = now[:4]
     previous = str(int(year) - 1)

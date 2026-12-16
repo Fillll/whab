@@ -54,9 +54,9 @@ def test_gallery_and_report_keep_filter_choices_and_private_charts(store, tmp_pa
             page = unescape(client.get(link, headers={"X-WHAB-Page-Fragment": "1"}).text)
             assert marker in page and "Market & café / Lunch" in page and 'type="date"' in page
             assert 'data-private-content="Chart and amounts hidden"' in page and "100.0%" in page
-            previous = page.split('aria-label="Previous month" href="')[1].split('"')[0]
-            assert previous.count("overview_category=") == 2 and "overview_view=" + mode in previous
+            assert 'aria-label="Previous month"' not in page and 'name="overview_month"' in page
             back = page.split('data-insight-back href="')[1].split('"')[0]
+            assert back.count("overview_category=") == 2 and "overview_view=" + mode in back
             again = unescape(client.get(back).text).split('data-insight-tile="categories"')[1].split("</a>")[0]
             assert again.count("overview_category=") == 2 and "overview_group=category" in again
         assert "data-report-empty" in client.get(detail + "&overview_account_none=1").text

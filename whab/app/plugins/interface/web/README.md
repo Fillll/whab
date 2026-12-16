@@ -582,8 +582,10 @@ exact amounts and percentages. Numbers identify pie slices with room for
 labels. The gallery treemap reuses the selected month's on-budget projection.
 
 **Period** offers this month, the selected month, three or six months ending
-there, the current or prior calendar year and the full selected year. For
-**Custom dates**, choose both endpoints in the browser calendars. The report
+there, the current or prior calendar year and the full selected year. Choose
+**Month** and **Year** for a selected month. For the last three or six
+months, set **Ending month** and **Year**. **Full selected year** needs
+only a year. Choose both endpoints for **Custom dates**. The report
 includes both dates, up to 120 calendar months and 30,000 transactions.
 Expand groups to change individual accounts or categories. A partial check
 means some children are selected. Each picker's **Select all** and **Select
@@ -614,15 +616,18 @@ Month and year labels distinguish years. On compact displays or long ranges,
 scroll either timeline horizontally to move both. The vertical scales stay in
 view. Hover or tap a month, or jump with the legend's month menu. Select a legend entry
 to highlight it on both charts. Expand **Monthly breakdown** for all values.
-Income remains the unfiltered on-budget total for the month in the header.
+Income remains the unfiltered on-budget total for the month named in its caption.
 These controls never change budget scope.
 
-**Top payees** has independent period, account and category controls directly
-in the gallery. Its default is the current calendar month with all on-budget
-and off-budget accounts and all expense categories. Use the month and year
-fields for a prior period, or the date pickers for an inclusive custom range.
-**Apply** updates the tile in place. Choose **Open report** to continue with
-the applied filters. **All insights** brings them back to the gallery.
+**Top payees** always previews this calendar month across all on-budget and
+off-budget accounts and all expense categories in the displayed currency.
+Names sit on the slices when they fit. Lines connect the other names to
+their slices. Long labels may be shortened. Screen readers get full names
+and exact amounts. **Hide amounts** conceals the names, figures and pie.
+
+Open the tile for exact amounts, percentages and the period, account,
+category and tag filters. **All insights** keeps these choices in the
+link to the report while the preview continues to show this month.
 **Reset** restores this month and all accounts and categories.
 
 The pie ranks exact payee labels by positive net spending after filters
@@ -634,8 +639,9 @@ spending and stay outside the positive percentages. No positive spending
 gives an empty state. These choices affect only this report.
 
 The gallery labels the period on each tile. Open other reports to change it.
-Use the month and year menus or adjacent arrows in Spending overview, By
-category, Top payees, Transaction calendar and single-month plugin reports.
+The heading shows the currency. Choose dates under **Period** in Spending
+overview, By category, Top payees and Cash flow. Subscriptions, Transaction
+calendar and single-month plugin reports have their own month and year menus.
 Changing the calendar month clears the previous day selection. Monthly
 spending and Spending pace keep their own range and comparison controls.
 The [CLI](../cli/README.md#insights-for-agents) can read the same reports.

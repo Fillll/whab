@@ -38,8 +38,9 @@ def test_overview_links_group_choices_and_privacy(store, tmp_path, client_for):
         link = route + "&overview_group=category&overview_category=uncategorized&overview_category=category:" + category
         detail = unescape(client.get(link).text)
         assert "Spending by category" in detail and "Café & dining / Lunch" in detail
-        previous = detail.split('aria-label="Previous month" href="')[1].split('"')[0]
-        assert previous.count("overview_category=") == 2 and "overview_group=category" in previous
+        assert 'aria-label="Previous month"' not in detail and 'name="overview_year"' in detail
+        back = detail.split('data-insight-back href="')[1].split('"')[0]
+        assert back.count("overview_category=") == 2 and "overview_group=category" in back
         assert "No net spending" in client.get(route + "&overview_category_none=1").text
         invalid = client.get(route + "&overview_account=missing").text
         assert "available for this budget and currency" in invalid and "Share of spending" not in invalid

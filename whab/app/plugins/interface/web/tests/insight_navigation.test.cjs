@@ -38,6 +38,7 @@ test('report targets, planner totals, scoped refresh and UTF-8 fragment are avai
   const {preview, response, link, spent, period, trend, line, income, stream} = state;
   assert.equal(new URL(link.href).searchParams.get('insight_report'), 'plugin:transaction-calendar');
   assert.equal(new URL(state.payees.href).searchParams.get('payee_period'), 'current');
+  assert.equal(new URL(state.payees.href).pathname, '/budgets/demo/insights/current-month/usd');
   assert.equal(new URL(state.cash.href).searchParams.get('overview_period'), 'current');
   assert.equal(new URL(state.cash.href).searchParams.get('insight_report'), 'plugin:cash-flow');
   assert.equal(spent.textContent, '$9');

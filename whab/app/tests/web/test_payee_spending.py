@@ -30,7 +30,7 @@ def test_payees_filter_before_ranking_credits_ties_and_remainder(store, monkeypa
     monkeypatch.setattr("whab.web.spending_filters.current_month", lambda: "2026-01")
 
     def read(**kwargs):
-        options, totals = payee_spending(snapshot, view, QueryParams(kwargs), service, gallery=True)
+        options, totals = payee_spending(snapshot, view, QueryParams(kwargs), service)
         assert "error" not in options
         return totals
 
@@ -51,7 +51,7 @@ def test_payees_filter_before_ranking_credits_ties_and_remainder(store, monkeypa
     assert not read(payee_period="custom", payee_from="2026-01-16", payee_to="2026-01-31")["rows"]
     for bad in ("payee_account=" + euro, "payee_category=missing", "payee_period=last6", "payee_year=2201",
                 "payee_month=1", "payee_month=03&payee_month=04", "payee_period=custom"):
-        options, result = payee_spending(snapshot, view, QueryParams(bad), service, gallery=True)
+        options, result = payee_spending(snapshot, view, QueryParams(bad), service)
         assert options["error"] and result == {"rows": [], "credits": 0}
     assert service.revision == revision
 
@@ -71,9 +71,10 @@ def test_custom_range_does_not_rank_monthly_winners_instead_of_actual_payees(sto
     assert options["start"] == "2024-12-15" and [(r["label"], r["amount"]) for r in result["rows"]] == [
         ("Metro", 320), ("Bakery", 300),
     ]
-    assert payee_spending(snapshot, view, query, service, gallery=True)[1] == result
     monkeypatch.setattr("whab.web.spending_filters.current_month", lambda: "2024-12")
     default, result = payee_spending(snapshot, view, QueryParams(), service, gallery=True)
     assert default["period"] == "current" and result["rows"][0]["label"] == "Outside"
     year = QueryParams(payee_period="selected", payee_year="2026")
-    assert payee_spending(snapshot, view, year, service, gallery=True)[0]["start"] == "2026-01-01"
+    assert payee_spending(snapshot, view, year, service)[0]["start"] == "2026-01-01"
+    for stale in (query, year, QueryParams("payee_period=custom&payee_month=99&payee_account_none=1&payee_category_none=1")):
+        assert payee_spending(snapshot, view, stale, service, gallery=True) == (default, result)

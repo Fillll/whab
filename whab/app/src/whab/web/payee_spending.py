@@ -2,6 +2,8 @@
 
 from collections import defaultdict
 
+from starlette.datastructures import QueryParams
+
 from whab.domain.budget import posted_expense_amount
 from whab.services.ledger import InsightRangeTooLarge
 from whab.web.spending_filters import report_dates, spending_filters
@@ -19,19 +21,12 @@ def _rank(amounts):
 
 def payee_spending(snapshot, view, query, service, *, gallery=False):
     """Avoid a second register read when the active month already covers the request."""
-    _, options, filters = spending_filters(snapshot, query, prefix="payee", all_accounts=True)
-    anchor = snapshot.month
     if gallery:
-        year = query.get("payee_year", anchor[:4])
-        number = query.get("payee_month", anchor[5:])
-        if (len(query.getlist("payee_year")) > 1 or len(query.getlist("payee_month")) > 1 or
-                not year.isascii() or not year.isdigit() or len(year) != 4 or not "1900" <= year <= "2200" or
-                number not in {f"{n:02d}" for n in range(1, 13)}):
-            options["error"] = "Choose a valid month and year."
-        else:
-            anchor = f"{year}-{number}"
-    options["anchor"] = anchor
-    report_dates(options, query, anchor, default="current" if gallery else "month", prefix="payee")
+        # A saved report link may carry arbitrary filters. The tile always describes this month.
+        options, filters, query = {}, {}, QueryParams()
+    else:
+        _, options, filters = spending_filters(snapshot, query, prefix="payee", all_accounts=True)
+    report_dates(options, query, snapshot.month, default="current" if gallery else "month", prefix="payee")
     amounts = defaultdict(int)
     if "error" in options or filters.pop("match_none", False):
         return options, _rank(amounts)

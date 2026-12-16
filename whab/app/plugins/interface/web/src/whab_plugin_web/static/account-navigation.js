@@ -322,9 +322,9 @@ export function initAccountNavigation({beginInsights = () => null, onReplace = (
         sidebar.scrollLeft = position.left;
       }
       const payeePreview = generic && action !== 'none' && !canonical.searchParams.has('insight_report') &&
-        canonical.searchParams.get('return_report') === 'payees' && fresh.querySelector('.payee-preview');
+        canonical.searchParams.get('return_report') === 'payees' && fresh.querySelector('[data-insight-tile="payees"]');
       let focusTarget = focus === 'heading' ? fresh.querySelector('h1') : focus && fresh.querySelector(focus);
-      if (payeePreview && focus === 'heading') focusTarget = payeePreview.querySelector('[data-insight-tile="payees"]');
+      if (payeePreview && focus === 'heading') focusTarget = payeePreview;
       if (searchPicker) {
         const freshSearch = fresh.querySelector('[data-transaction-search-picker]');
         if (freshSearch) {
