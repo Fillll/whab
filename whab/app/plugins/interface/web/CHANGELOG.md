@@ -1,5 +1,12 @@
 # Web interface plugin changelog
 
+## 1.95.0 — 2026-12-15
+
+PR: [#266](https://github.com/Fillll/whab/pull/266)
+
+- Move date choices into each Insights report and keep the currency in the heading.
+- Show a compact Top payees pie with names on roomy slices and connected labels for smaller ones. Keep the filters and exact breakdown in the full report.
+
 ## 1.94.0 — 2026-12-15
 
 PR: [#265](https://github.com/Fillll/whab/pull/265)
