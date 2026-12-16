@@ -1,6 +1,7 @@
 /* WHAB controls. Business rules live in Python; bank UI is loaded by enabled plugins. */
 import {initPluginFilter, initPluginSelection} from './plugin-filter.js';
 import {api, apiUrl, getContext, notify, pageUrl} from './client.js';
+import {budgetPasswordHeaders} from './household-auth.js';
 import {initHouseholdAccess} from './household-access.js';
 import {initBudgetHistory} from './budget-history.js';
 import {initAudit} from './audit.js';
@@ -36,7 +37,7 @@ document.addEventListener('whab:notice', event => {
 });
 
 bindLogos();
-initSidebarOrder();
+initSidebarOrder(getContext().household ? {storage: null} : {});
 
 let currentRegister = null;
 let currentAccounts = null;
@@ -187,8 +188,8 @@ let historyChanged = false;
 initBudgetHistory({api, getContext, beforeChange: requireSavedEdits, onChanged: () => {historyChanged = true;}});
 document.getElementById('settings-dialog').addEventListener('close', () => {if (historyChanged) location.reload();});
 const settingsNavigation = initSettingsNavigation({beforeOpen: () => accountNavigation.cancelPending()});
-initAudit({api, getContext, pageUrl, settingsNavigation});
-initHouseholdAccess({api, getContext, settingsNavigation, requireSavedEdits, budgetPasswordHeaders});
+if (!getContext().household || getContext().workspace !== 'demo') initAudit({api, getContext, pageUrl, settingsNavigation});
+initHouseholdAccess({api, getContext, settingsNavigation, requireSavedEdits});
 
 document.addEventListener('click', event => {
   const button = event.target.closest('[data-dialog]');
@@ -385,14 +386,6 @@ budgetDialog?.querySelector('[data-budget-save]').addEventListener('click', asyn
     button.disabled = false;
   }
 });
-
-function budgetPasswordHeaders(password) {
-  if (!password) return {};
-  const bytes = new TextEncoder().encode(password);
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return {'X-Budget-Password': btoa(binary), 'X-Budget-Password-Encoding': 'base64'};
-}
 
 async function downloadBudget(path, password, name) {
   await requireSavedEdits();

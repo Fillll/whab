@@ -8,6 +8,23 @@ from whab_plugin_cli import console, runtime_commands
 from whab.plugins import JournalRecoveryError
 
 
+@pytest.mark.parametrize("action", ["check", "invite-owner", "recover-owner", "invite-member", "recover-member", "remove-key"])
+def test_household_terminal_uses_explicit_scope_and_no_json_output(offline, capsys, monkeypatch, action):
+    calls = []
+    monkeypatch.setattr(runtime_commands, "household_access", lambda *args: calls.append(args))
+    options = ["--home", "/private/fictional", "--environment", "sandbox", "runtime", "household-access", action]
+    assert console.main(options) == 0
+    assert not capsys.readouterr().out
+    assert calls == [("/private/fictional", "sandbox", action)]
+
+    def refused(*args):
+        raise ValueError("Private terminal required")
+
+    monkeypatch.setattr(runtime_commands, "household_access", refused)
+    assert console.main(options) == 1
+    assert "Private terminal required" in capsys.readouterr().err
+
+
 @pytest.fixture
 def offline(monkeypatch):
     def forbidden(*args, **kwargs):

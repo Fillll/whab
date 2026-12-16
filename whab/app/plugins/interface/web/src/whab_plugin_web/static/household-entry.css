@@ -1,0 +1,35 @@
+* { box-sizing: border-box; }
+:root {
+  font: 16px/1.5 system-ui, sans-serif;
+  --paper: #fffefa; --ink: #26231f; --muted: #655f59; --line: #dfd9d0;
+  --accent: #af2433; --button: #b22634; --wash: #f4f1eb; --focus: #0865ac;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #262321; --ink: #faf7f3; --muted: #c4bcb4; --line: #4a443f;
+    --accent: #ff9b9e; --button: #c52f3d; --wash: #191715; --focus: #88cdff;
+  }
+}
+body { min-height: 100vh; min-height: 100svh; margin: 0; display: grid; place-items: center; padding: 1rem; background: var(--wash); color: var(--ink); }
+main { width: min(100%, 28.5rem); min-width: 0; padding: clamp(1.15rem, 5vw, 2.4rem); border-radius: 1.25rem; background: var(--paper); border: 1px solid var(--line); box-shadow: 0 .75rem 3rem #271a1110; overflow-wrap: anywhere; }
+header { display: flex; align-items: center; gap: .75rem; line-height: 1.25; }
+header strong { letter-spacing: .055em; font-size: 1.15rem; }
+header span { display: block; color: var(--muted); font-size: .85rem; }
+img { border-radius: .7rem; }
+h1 { font-size: clamp(1.45rem, 6vw, 1.9rem); line-height: 1.15; letter-spacing: -.035em; margin: 1.75rem 0 .5rem; }
+p { margin: 0 0 1.3rem; color: var(--muted); }
+summary { color: var(--accent); font-weight: 650; text-underline-offset: .2em; }
+summary { padding-block: .75rem; cursor: pointer; }
+button, select, input[type=password] { font: inherit; display: block; width: 100%; min-height: 3rem; padding: .7rem .95rem; border-radius: .65rem; border: 1px solid var(--line); color: inherit; background: var(--paper); }
+button { background: var(--button); color: #fff; font-weight: 650; cursor: pointer; border: 0; }
+button:disabled { opacity: .65; cursor: wait; }
+button.secondary { margin-top: .5rem; color: var(--accent); background: transparent; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+button:hover, summary:hover { filter: brightness(1.1); }
+label { display: block; font-size: .93rem; margin-bottom: .35rem; }
+input[type=password], select { margin-bottom: 1rem; }
+.trust { display: flex; align-items: center; gap: .65rem; padding: .85rem 0 .45rem; cursor: pointer; }
+.trust input { width: 1.15rem; height: 1.15rem; flex-shrink: 0; accent-color: var(--button); margin: 0; }
+#status, #error { margin: .85rem 0 0; }
+#error { color: var(--accent); }
+[hidden], p:empty { display: none !important; }

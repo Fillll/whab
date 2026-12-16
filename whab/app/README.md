@@ -1,6 +1,6 @@
 # WHAB
 
-[Private household HTTPS](../docs/household-https.md) is opt-in with `python -m whab --serve --household-config FILE` and explicit home and environment. Anyone who can reach that socket can edit the shared budget without a login. Restrict network access first. Optional [passkeys](../docs/household-https.md#private-access-with-passkeys) grant additional budget permissions. Enrollment invitations and recovery stay on loopback.
+[Private household HTTPS](../docs/household-https.md) is opt-in with `python -m whab --serve --household-config FILE` and explicit home and environment. Each budget, including the fictional Demo, requires a separate [verified passkey](../docs/household-https.md#private-access-with-passkeys). Previous household sign-ins require re-enrollment. Keep the network private. Use local People or `whab runtime household-access` in a private terminal for setup and recovery.
 
 **We Have A Budget**
 

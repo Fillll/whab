@@ -960,6 +960,14 @@ The maintained [AI credentials](../app/plugins/automation/ai-credentials/README.
 
 ## Local CLI lifecycle and scheduled banks
 
+WHAB 2.115 adds `whab.plugins.local.household_access(home, environment, action)`
+for the [private operator terminal](household-https.md#private-access-with-passkeys).
+It requires an explicit absolute home, environment, interactive terminal and
+running owner. Actions are `check`, `invite-owner`, `invite-member`,
+`recover-owner`, `recover-member` and `remove-key`. The adapter uses existing
+verified local HTTPS and returns no invitation data to the caller. Invalid
+scope, missing terminal or unavailable host raises a sanitized `ValueError`.
+
 WHAB 2.56 exposes `whab.plugins.local.local_connection(home, environment="sandbox",
 *, ca=None)` as the context-managed local transport adapter. It yields an
 HTTPS client with a temporary host lease, verified runtime CA and ephemeral

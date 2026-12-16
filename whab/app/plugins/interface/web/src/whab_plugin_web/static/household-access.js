@@ -1,23 +1,4 @@
-/* The host verifies every grant and ceremony. Browser keys stay inside the authenticator. */
-const encode = data => btoa(String.fromCharCode(...new Uint8Array(data))).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
-const decode = text => Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
-
-export function publicKeyOptions(options) {
-  const key = {...options, challenge: decode(options.challenge)};
-  if (options.user) key.user = {...options.user, id: decode(options.user.id)};
-  for (const list of ['allowCredentials', 'excludeCredentials']) {
-    if (options[list]) key[list] = options[list].map(item => ({...item, id: decode(item.id)}));
-  }
-  return key;
-}
-
-export function publicKeyReply(credential) {
-  const response = {};
-  for (const key of ['clientDataJSON', 'attestationObject', 'authenticatorData', 'signature', 'userHandle']) {
-    if (credential.response[key] != null) response[key] = encode(credential.response[key]);
-  }
-  return {id: credential.id, rawId: encode(credential.rawId), type: credential.type, response};
-}
+import {access, signOutHere} from './household-auth.js';
 
 function node(tag, text = '', className = '') {
   const item = document.createElement(tag);
@@ -26,21 +7,8 @@ function node(tag, text = '', className = '') {
   return item;
 }
 
-async function access(path, body, headers = {}) {
-  const response = await fetch('/api/access/' + path, {
-    method: body ? 'POST' : 'GET', body: body ? JSON.stringify(body) : undefined,
-    headers: {'Content-Type': 'application/json', ...headers}, cache: 'no-store', redirect: 'error',
-  });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.detail || result.error || 'Reopen Access and sign in again.');
-  return result;
-}
-
-export function initHouseholdAccess({api, getContext, settingsNavigation, requireSavedEdits, budgetPasswordHeaders}) {
+export function initHouseholdAccess({api, getContext, settingsNavigation, requireSavedEdits}) {
   const page = document.querySelector('[data-access]');
-  if (!page) return;
-  const local = page.dataset.access === 'local';
-  if (!local) window.addEventListener('pageshow', event => {if (event.persisted) location.reload();});
   if (getContext().readOnly) {
     const controls = [
       '[data-budget-theme-choice]', '[data-dialog="category-dialog"]', '[data-dialog="account-dialog"]',
@@ -59,9 +27,11 @@ export function initHouseholdAccess({api, getContext, settingsNavigation, requir
       for (const record of records) for (const element of record.addedNodes) disable(element);
     }).observe(document.body, {childList: true, subtree: true});
   }
+  if (!page) return;
+  const local = page.dataset.access === 'local';
   const find = key => page.querySelector(`[data-access-${key}]`);
   const error = find('error'), status = find('status');
-  let epoch = 0, pending, recovery;
+  let epoch = 0, recovery;
   function task(work) {
     return async event => {
       event?.preventDefault();
@@ -98,22 +68,28 @@ export function initHouseholdAccess({api, getContext, settingsNavigation, requir
   }
 
   function localControls() {
-    const form = find('invite'), grants = find('grants'), role = form.elements.role;
+    const form = find('invite'), budget = find('budget'), role = form.elements.role;
     const dismiss = () => {find('code').value = ''; find('issued').hidden = true;};
+    function sync() {
+      const demo = budget.value === 'demo';
+      find('demo').hidden = !demo;
+      if (demo) role.value = 'view';
+      role.disabled = demo || Boolean(recovery);
+      budget.disabled = form.elements.person.readOnly = Boolean(recovery);
+    }
     const reset = () => {
       recovery = undefined;
       form.querySelector('[type=reset]').hidden = find('recovery').hidden = true;
       form.querySelector('[type=submit]').textContent = 'Create invitation';
-      grants.hidden = false;
+      queueMicrotask(sync);
     };
     find('dismiss').addEventListener('click', dismiss);
     form.addEventListener('reset', reset);
-    role.addEventListener('change', () => {grants.hidden = role.value === 'owner';});
+    budget.addEventListener('change', sync);
     form.addEventListener('submit', task(async current => {
-      const choices = [...grants.querySelectorAll('select')].filter(select => select.value);
+      dismiss();
       const result = await api('/household-access/invite', {
-        name: form.elements.person.value.trim(), owner: role.value === 'owner', replaceId: recovery,
-        grants: role.value === 'owner' ? {} : Object.fromEntries(choices.map(select => [select.name, select.value])),
+        name: form.elements.person.value.trim(), role: role.value, budgetId: budget.value, replaceId: recovery,
       });
       if (!current()) return;
       form.reset();
@@ -125,29 +101,28 @@ export function initHouseholdAccess({api, getContext, settingsNavigation, requir
       const data = await api('/household-access');
       if (!current()) return;
       form.reset();
-      grants.replaceChildren();
-      for (const budget of data.budgets) {
-        const label = node('label', budget.name, 'access-grant');
-        const select = node('select');
-        select.name = budget.id;
-        select.append(new Option('No access', ''), new Option('View only', 'view'), new Option('Can edit', 'edit'));
-        label.append(select);
-        grants.append(label);
+      budget.replaceChildren(new Option('Choose one budget', ''));
+      const labels = new Map();
+      for (const item of data.budgets) {
+        const label = item.name + (item.active ? ' · Startup budget' : '');
+        labels.set(item.id, label);
+        budget.append(new Option(label, item.id));
       }
+      sync();
       find('people').replaceChildren();
       if (!data.people.length) find('people').append(node('p', 'No passkeys enrolled.', 'settings-notice'));
       for (const user of data.people) {
-        const detail = user.owner ? 'Owner' : `${Object.keys(user.grants).length} private budgets`;
-        const item = row(user.name, `${detail} · ${user.sessions} active sessions`);
+        const detail = {owner: 'Owner', edit: 'Can edit', view: 'View only'}[user.role];
+        const item = row(user.name, `${labels.get(user.budgetId) || 'Unavailable'} · ${detail} · ${user.id.slice(0, 6)} · ${user.sessions} active sessions`);
         const actions = node('div', '', 'access-actions');
         actions.append(button('Recover', () => {
           dismiss();
           form.reset();
           recovery = user.id;
           form.elements.person.value = user.name;
-          role.value = user.owner ? 'owner' : 'member';
-          grants.hidden = user.owner;
-          for (const input of grants.querySelectorAll('select')) input.value = user.grants[input.name] || '';
+          budget.value = user.budgetId;
+          role.value = user.role;
+          sync();
           form.querySelector('[type=reset]').hidden = find('recovery').hidden = false;
           form.querySelector('[type=submit]').textContent = 'Create recovery invitation';
           form.elements.person.focus();
@@ -163,7 +138,7 @@ export function initHouseholdAccess({api, getContext, settingsNavigation, requir
         find('people').append(item);
       }
     }
-    page.addEventListener('close', () => {dismiss(); form.reset(); find('people').replaceChildren(); grants.replaceChildren();});
+    page.addEventListener('close', () => {dismiss(); form.reset(); find('people').replaceChildren(); budget.replaceChildren();});
     return load;
   }
 
@@ -215,51 +190,24 @@ export function initHouseholdAccess({api, getContext, settingsNavigation, requir
   }
 
   function browserControls() {
-    const member = find('member'), guest = find('guest');
-    const register = find('register'), verify = find('verify');
-    function reset() {
-      pending = null;
-      register.reset();
-      verify.hidden = true;
-      find('registration').hidden = find('login').hidden = false;
-    }
+    const member = find('member');
     async function load(current) {
       const user = await access('session');
       if (!current()) return;
-      reset();
-      guest.hidden = Boolean(user.signedIn);
-      member.hidden = !user.signedIn;
-      member.replaceChildren();
-      if (!user.signedIn) return;
-      member.append(row(user.name, user.owner ? 'Installation owner' : 'Household member'));
-      const budgets = section('Your budgets');
-      const password = node('input');
-      password.type = 'password';
-      password.autocomplete = 'off';
-      password.placeholder = 'Budget password, if needed';
-      password.setAttribute('aria-label', password.placeholder);
-      const select = node('select');
-      select.setAttribute('aria-label', 'Budget to open');
-      for (const item of user.budgets) {
-        const active = item.id === getContext().budgetId;
-        const label = item.id === 'demo' ? 'Fictional Demo' : {shared: 'Shared', edit: 'Can edit', view: 'View only'}[item.mode];
-        select.append(new Option(`${item.name} · ${label}${active ? ' · Current budget' : ''}`, item.id, active, active));
+      if (!user.signedIn || !user.sessions.some(s => s.current && s.id === getContext().householdSession)) {
+        location.replace('/access');
+        return;
       }
-      select.addEventListener('change', () => {password.value = '';});
-      const controls = node('div', '', 'modal-form access-open');
-      const destination = node('label', 'Budget to open');
-      destination.append(select);
-      const unlock = node('label', 'Budget password, if needed');
-      password.placeholder = '';
-      unlock.append(password);
-      controls.append(destination, unlock, button('Open selected budget', async stillOpen => {
+      member.hidden = false;
+      member.replaceChildren();
+      const label = user.owner ? 'Budget owner' : user.budget.mode === 'edit' ? 'Can edit' : 'View only';
+      member.append(row(user.name, label));
+      const budgets = section(user.budget.name);
+      budgets.append(button('Switch budget', async () => {
         await requireSavedEdits();
-        const headers = budgetPasswordHeaders(password.value);
-        password.value = '';
-        const result = await access('open', {id: select.value}, headers);
-        if (stillOpen()) location.assign(result.url);
-      }, true));
-      budgets.append(controls);
+        const here = user.sessions.find(s => s.current);
+        if ((await access('sign-out', {id: here.id})).current) signOutHere();
+      }));
       if (user.owner && getContext().workspace !== 'demo') {
         const show = button('Manage plugins for current budget', async stillOpen => {
           await plugins(member, stillOpen);
@@ -268,41 +216,20 @@ export function initHouseholdAccess({api, getContext, settingsNavigation, requir
         budgets.append(show);
       }
       member.append(budgets);
-      const sessions = section('Signed-in browsers');
+      const sessions = section('Browsers using this passkey');
       for (const session of user.sessions) {
         const item = row(session.current ? 'This browser' : 'Other browser',
           `Signed in ${new Date(session.created * 1000).toLocaleString()} · expires ${new Date(session.expires * 1000).toLocaleDateString()}`);
         item.append(button(session.current ? 'Sign out' : 'Revoke session', async stillOpen => {
           const result = await access('sign-out', {id: session.id});
-          if (result.current) location.replace('/');
+          if (result.current) signOutHere();
           else await load(stillOpen);
         }));
         sessions.append(item);
       }
       member.append(sessions);
     }
-    async function prove(current, code) {
-      if (!window.PublicKeyCredential || !navigator.credentials) throw new Error('Open this HTTPS site in a browser that supports passkeys.');
-      const challenge = pending || await access('begin', {code, remember: find('trust').checked});
-      if (!current()) return;
-      pending = null;
-      register.reset();
-      const publicKey = publicKeyOptions(challenge.options);
-      const credential = challenge.create ? await navigator.credentials.create({publicKey}) : await navigator.credentials.get({publicKey});
-      if (!current()) return;
-      const result = await access('finish', {credential: publicKeyReply(credential)});
-      if (!current()) return;
-      if (result.signedIn) {await load(current); return;}
-      pending = result;
-      verify.hidden = false;
-      find('registration').hidden = find('login').hidden = true;
-      status.textContent = 'Verify once to finish setting up your passkey.';
-      verify.focus();
-    }
-    find('login').addEventListener('click', task(current => prove(current)));
-    verify.addEventListener('click', task(current => prove(current).catch(failure => {reset(); throw failure;})));
-    register.addEventListener('submit', task(current => prove(current, register.elements.code.value.trim())));
-    page.addEventListener('close', () => {reset(); find('trust').checked = false; member.replaceChildren(); member.hidden = guest.hidden = true;});
+    page.addEventListener('close', () => {member.replaceChildren(); member.hidden = true;});
     return load;
   }
 

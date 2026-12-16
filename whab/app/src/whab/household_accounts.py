@@ -1,7 +1,6 @@
 """Owner-issued invitations, verified WebAuthn ceremonies and revocable browser sessions."""
 
 import hashlib
-import json
 import os
 import secrets
 import stat
@@ -34,14 +33,24 @@ def digest(value):
 class Identity:
     user_id: str
     name: str
-    owner: bool
-    grants: dict
+    budget_id: str
+    role: str
     session_id: str = ""
+    expires: int = 0
+    label: str = ""
+
+    @property
+    def owner(self):
+        return self.budget_id != "demo" and self.role == "owner"
 
     def permission(self, budget):
+        if budget != self.budget_id:
+            return None
+        if budget == "demo":
+            return "view"
         if self.owner:
-            return "view" if budget == "demo" else "edit"
-        return self.grants.get(budget) if budget != "demo" else None
+            return "edit"
+        return self.role if self.role in ("edit", "view") else None
 
 
 class Accounts:
@@ -49,8 +58,11 @@ class Accounts:
 
     def __init__(self, settings, policy):
         origin = "https://" + policy.authority
-        namespace = digest(f"{settings.plaid_env}|{origin}|{policy.budget_id}")
+        # Legacy keys had no unambiguous single target. Never import or authorize
+        # those credentials or sessions, even when their former grant list was short.
+        namespace = digest(f"single-budget-v1|{settings.plaid_env}|{origin}|{policy.budget_id}")
         self.path = settings.home / "access" / f"{namespace}.sqlite3"
+        self.startup_name = policy.display_name
         self.server = Fido2Server(
             PublicKeyCredentialRpEntity(id=policy.hostname, name="WHAB"),
             verify_origin=lambda actual: actual == origin,
@@ -80,8 +92,10 @@ class Accounts:
             db.row_factory = sqlite3.Row
             db.execute("PRAGMA foreign_keys = ON")
             db.execute("""CREATE TABLE IF NOT EXISTS people (
-                id TEXT PRIMARY KEY, name TEXT NOT NULL, owner INTEGER NOT NULL,
-                grants TEXT NOT NULL, credential BLOB NOT NULL UNIQUE, counter INTEGER NOT NULL)""")
+                id TEXT PRIMARY KEY, name TEXT NOT NULL, budget TEXT NOT NULL,
+                role TEXT NOT NULL CHECK(role IN ('view', 'edit', 'owner')),
+                credential BLOB NOT NULL UNIQUE, counter INTEGER NOT NULL,
+                CHECK(budget != 'demo' OR role = 'view'))""")
             db.execute("""CREATE TABLE IF NOT EXISTS sessions (
                 id TEXT PRIMARY KEY, token_hash TEXT UNIQUE NOT NULL,
                 person TEXT REFERENCES people(id) ON DELETE CASCADE,
@@ -100,29 +114,37 @@ class Accounts:
                 {
                     "id": row["id"],
                     "name": row["name"],
-                    "owner": bool(row["owner"]),
-                    "grants": json.loads(row["grants"]),
+                    "budgetId": row["budget"],
+                    "role": row["role"],
                     "sessions": row["devices"],
                 }
                 for row in db.execute(
-                    """SELECT p.id, p.name, p.owner, p.grants, COUNT(s.id) AS devices
+                    """SELECT p.id, p.name, p.budget, p.role, COUNT(s.id) AS devices
                         FROM people p LEFT JOIN sessions s ON s.person=p.id AND s.expires>?
                         GROUP BY p.id ORDER BY p.name""",
                     (time.time(),),
                 )
             ]
 
-    def invite(self, name, owner, grants, *, replace_id=None):
+    def invite(self, name, budget_id, role, budget_name, *, replace_id=None):
+        if not budget_id or role not in ("owner", "view", "edit") or (budget_id == "demo" and role != "view"):
+            raise ValueError("Invalid budget permission")
         with self.lock, self._database() as db:
             self._prune()
             if len(self.invites) >= 64:
                 raise ValueError("Too many pending invitations")
-            if (
-                replace_id
-                and not db.execute("SELECT 1 FROM people WHERE id=?", (replace_id,)).fetchone()
-            ):
-                raise ValueError("Unknown account")
-            identity = Identity(replace_id or secrets.token_hex(24), name, owner, grants)
+            if replace_id and not db.execute(
+                "SELECT 1 FROM people WHERE id=? AND budget=? AND name=? AND role=?",
+                (replace_id, budget_id, name, role),
+            ).fetchone():
+                raise ValueError("Recovery must match the existing budget key")
+            user_id = replace_id or secrets.token_hex(24)
+            # Passkey managers may truncate long labels. Put the budget first
+            # and distinguish repeated names without revealing a ledger ID.
+            budget = budget_name.encode()[:26].decode(errors="ignore")
+            person = name.encode()[:16].decode(errors="ignore")
+            label = f"{budget} · {person} · {role} {user_id[:6]}"
+            identity = Identity(user_id, name, budget_id, role, label=label)
             self._cancel(identity.user_id)
             code = secrets.token_urlsafe(24)
             self.invites[digest(code)] = (time.monotonic() + 600, identity, bool(replace_id))
@@ -153,8 +175,8 @@ class Accounts:
                 options, state = self.server.register_begin(
                     PublicKeyCredentialUserEntity(
                         id=bytes.fromhex(identity.user_id),
-                        name=identity.name,
-                        display_name=identity.name,
+                        name=identity.label,
+                        display_name=identity.label,
                     ),
                     resident_key_requirement=ResidentKeyRequirement.REQUIRED,
                     user_verification=_VERIFY,
@@ -178,7 +200,7 @@ class Accounts:
             "options": dict(options)["publicKey"],
         }, nonce
 
-    def finish(self, nonce, data):
+    def finish(self, nonce, data, *, previous=None):
         """Always require a signed assertion before granting access or replacing a key."""
         with self.lock:
             self._prune()
@@ -222,8 +244,8 @@ class Accounts:
                         (
                             user_id,
                             identity.name,
-                            identity.owner,
-                            json.dumps(identity.grants),
+                            identity.budget_id,
+                            identity.role,
                             bytes(candidate),
                             count,
                         ),
@@ -236,6 +258,8 @@ class Accounts:
                 now = int(time.time())
                 token = secrets.token_urlsafe(32)
                 lifetime = TRUST_SECONDS if remember else 12 * 3600
+                if previous:
+                    db.execute("DELETE FROM sessions WHERE id=?", (previous.session_id,))
                 db.execute("DELETE FROM sessions WHERE expires<=?", (now,))
                 db.execute(
                     "INSERT INTO sessions VALUES(?,?,?,?,?)",
@@ -254,7 +278,7 @@ class Accounts:
             return None
         with self.lock, self._database() as db:
             row = db.execute(
-                """SELECT p.id, p.name, p.owner, p.grants, s.id AS session_id
+                """SELECT p.id, p.name, p.budget, p.role, s.id AS session_id, s.expires
                 FROM people p JOIN sessions s ON s.person=p.id WHERE s.token_hash=? AND s.expires>?""",
                 (digest(token), time.time()),
             ).fetchone()
@@ -262,9 +286,10 @@ class Accounts:
                 return Identity(
                     row["id"],
                     row["name"],
-                    bool(row["owner"]),
-                    json.loads(row["grants"]),
+                    row["budget"],
+                    row["role"],
                     row["session_id"],
+                    row["expires"],
                 )
 
     def sessions(self, identity):

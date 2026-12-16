@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>WHAB · Household access</title>
+  <link rel="icon" href="/access/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/access/entry.css">
+  <script type="module" src="/access/entry.js"></script>
+</head>
+<body>
+  <main>
+    <header><img src="/access/logo.svg" alt="" width="42" height="42"><div><strong>WHAB</strong><span>We Have A Budget</span></div></header>
+    <section id="guest">
+      <h1>Open your budget</h1>
+      <p>Use the passkey for the budget you want to open.</p>
+      <div id="start">
+        <button id="login" type="button" disabled>Sign in with a passkey</button>
+        <label class="trust"><input id="remember" type="checkbox">Stay signed in for 30 days on this device</label>
+        <details>
+          <summary>Set up with a code</summary>
+          <p>First owner? Get a private setup code from the local WHAB terminal. Members can ask the owner for an invitation or recovery code. Visitors can’t issue codes here.</p>
+          <form id="setup" method="post" autocomplete="off">
+            <label for="code">One-time code</label>
+            <input type="password" id="code" autocomplete="off" maxlength="128" required autocapitalize="none" spellcheck="false">
+            <button disabled>Continue</button>
+          </form>
+        </details>
+      </div>
+      <button id="prove" hidden></button>
+    </section>
+    <section id="member" hidden>
+      <h1 id="budget"></h1>
+      <p id="welcome"></p>
+      <form id="open" method="post" autocomplete="off">
+        <label for="password">Budget password, if needed</label>
+        <input id="password" type="password" autocomplete="off">
+        <button>Open budget</button>
+      </form>
+      <button class="secondary" id="switch">Switch budget</button>
+      <button class="secondary" id="logout">Sign out</button>
+    </section>
+    <p role="status" id="status"></p>
+    <p role="alert" id="error"></p>
+    <noscript>Enable JavaScript to use a passkey.</noscript>
+  </main>
+</body>
+</html>

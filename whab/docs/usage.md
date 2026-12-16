@@ -125,7 +125,7 @@ Multiple destinations are copies of the same container. Successful saves are ret
 
 ## Private access from a trusted browser
 
-On a configured household site, choose **Settings → Access** to enroll with a private invitation or sign in with a passkey. The local installation owner issues invites and recovers accounts under **Settings → People** on the startup budget. Signed-in owners can open saved budgets and the fictional Demo, and save plugin choices for the current personal budget. Members see only their additional budget grants. Everyone on the household site retains the shared budget. See [passkey setup, recovery and sign-out](household-https.md#private-access-with-passkeys).
+Sign in at the household root with the passkey for one budget. The startup budget and read-only Demo each need their own key. Old multi-budget passkeys and browser sessions require new enrollment. For first setup, the installation owner issues a private one-time code in local **Settings → People** or from a private terminal. Choose **Set up with a code**, create the passkey and verify it. Use **Settings → Access → Switch budget** to sign out and select another key. Only an owner key for the open real budget can change its plugin selection. See [setup, operator commands and recovery](household-https.md#private-access-with-passkeys).
 
 ## Settings and plugin manager
 

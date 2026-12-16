@@ -1,6 +1,6 @@
 # Household HTTPS on Linux
 
-This optional surface gives **every client that can reach it full editing, history and download rights to one budget**. Passkeys can grant additional private access. Signing out leaves the shared budget editable. A hostname and a server certificate do not authenticate clients. PRODUCT must first restrict reachability to trusted LAN and home VPN clients, including guest, wireless and IPv6 isolation. Never expose this port on the Internet. Keep the normal administrative socket on loopback only. Never proxy, forward, publish or rewrite the local listener.
+**Every household budget requires its own verified passkey.** This includes the configured startup budget and the read-only fictional Demo. An owner key can manage optional plugins for its one real budget. The installation catalog, invitations and recovery stay local. PRODUCT must first restrict reachability to trusted LAN and home VPN clients, including guest, wireless and IPv6 isolation. Never expose this port on the Internet. Keep the normal administrative socket on loopback only. Never proxy, forward, publish or rewrite the local listener.
 
 ## Prepare offline
 
@@ -39,70 +39,129 @@ in the address. UUIDs and reserved names such as `home`, `default`, `demo`,
 capitalization. Omit the field entirely to keep the existing label and address.
 An empty, null, invalid or duplicate value prevents startup.
 
-With the example above, opening `/` shows **Garden** at
+After sign-in with its passkey, opening `/` shows **Garden** at
 `/budgets/garden/budget/current-month/usd`. A saved UUID bookmark or the
 built-in budget's `home` bookmark still opens the same view. The Web interface
 updates the address in place, preserving the selected account, month, currency
 and filters. Generated API, asset and download links retain the permanent scope.
 
-Without a signed-in session, only the current household name and the configured
-budget's permanent address work here. A shared URL never resolves a name
-through the installation catalog.
+A signed-out page bookmark displays the same sign-in form for any budget name.
+The browser keeps the requested address for the matching key. The host never
+searches the installation catalog to interpret a household name.
 The saved ledger, its ID and its local name stay unchanged. To undo this
 setting, remove the field at the next authorized restart. If you change or
 remove the name, update bookmarks that used the previous custom name.
 
 ## Private access with passkeys
 
-Keep the same trusted HTTPS origin, private network and single owner. Installing
-this feature creates no people, invites or passkeys. The shared budget stays
-editable and downloadable by everyone who can reach the household site.
-Additional grants cannot restrict that existing access.
+**Upgrading to WHAB 2.115, Web 1.96 and CLI 2.36 requires new household
+passkeys.** Older browser sessions, shared access and multi-budget passkeys
+stop granting access. The previous private store remains untouched. WHAB
+does not infer a budget or grant from it. Each person needs a new invitation
+for each budget they use. Browser enrollment is separate from service startup,
+ledger encryption, local CLI access, scheduled work and remote API credentials.
 
-1. In the **local loopback interface**, open the configured startup budget and
-   choose **Settings → People**. Use the person's name. Choose **Owner** for
-   the installation owner, or choose each additional budget's **View only** or
-   **Can edit** permission for a member. All other private budgets stay hidden.
-2. Choose **Create invitation** and share the single-use code privately with the
-   intended person. It expires in ten minutes. Keep it out of URLs, logs, chat,
-   screenshots and shell history. A fresh code is needed if setup is canceled.
-3. On the Mac, visit the usual household URL with a trusted certificate. Open
-   **Settings → Access → Use an invitation or recover access**. Enter the code,
-   create a passkey, then choose **Verify new passkey** and complete device
-   verification. Never create someone else's passkey for them.
-4. For later visits, choose **Sign in with a passkey**. Select **Stay signed in**
-   only on a trusted browser. This keeps the session for 30 days. Otherwise a
-   browser session lasts at most 12 hours. Under **Signed-in browsers**, sign out
-   here or revoke another session. An expired or revoked session loses private
-   access on its next request. Return to the household home page to sign in.
-5. Under **Your budgets**, select a budget, enter its password when needed and
-   choose **Open selected budget**. Private browsing leaves the shared startup
-   budget and local selection alone. Existing local Web budgets using SQLite
-   or JSON are supported. Reopen a dormant budget from this list after restart.
-   Opening a budget starts its usual services, including any configured due work.
-   Owners also see the fictional Demo in view-only mode.
-6. For an owner, **Manage plugins for current budget** shows installed choices
-   for the open personal budget. Check dependencies and choose **Save selection
-   for restart**. Storage, visual and server controls, package installation,
-   provider setup, secrets and service operations remain local. This does not
-   restart the service. Viewers of a private budget can read reports, including
-   Subscriptions. Manual labels follow the same editing grant as other changes.
+### Before enforcing the change
 
-**Recovery and revocation.** The loopback owner interface remains available
-without a passkey. Under **People**, use **Sign out all** to revoke a person's
-sessions or **Remove access** to remove their key and grants. **Recover** issues
-a replacement invitation. The old key works until the new passkey is verified,
-then the previous sessions and key are invalidated. For suspected compromise,
-remove access immediately before inviting the person again.
+Confirm the installation owner can use an unrecorded private terminal as the
+runtime user or reach its local People interface. Use the staged installation's
+absolute executable path when a shell wrapper selects a different version.
+The following examples use a fictional Sandbox home. Supply the actual
+installation's absolute home and explicit environment in its own terminal.
 
-The host stores public passkey records, grants and hashed session tokens in a
-private file under `WHAB_HOME/access/`, separate from budget files. Treat
-that directory as sensitive. The environment, household HTTPS origin and
-startup ID scope these records. Changing any of those requires new invitations
-on that scope. Display-name changes preserve them. Pending challenges expire
-in two minutes. Pending invitations and challenges disappear on restart.
-The browser cookie is Secure, HttpOnly, host-only and SameSite Strict.
-Private keys stay with the authenticator. No device trust settings change.
+```sh
+whab --home /srv/whab-lab/fresh --environment sandbox runtime household-access check
+```
+
+The host launcher also supports the same actions through a separate parser.
+
+```sh
+python -m whab --home /srv/whab-lab/fresh --environment sandbox --household-access check
+```
+
+Expect exit zero and **Ready. Private terminal, authenticated local host and
+household People are available. No invitation issued.** This uses the running
+host's same-user rendezvous and verified loopback HTTPS. It checks the prior
+People route before upgrade and can be repeated after startup. It never starts
+a host. Verify the owner can actually use the terminal. If the route cannot be
+confirmed, keep the upgrade staged and resolve private operator access first.
+Do not publish the local listener or restore anonymous access as a workaround.
+Close previous household tabs before upgrading. Pages already loaded in older
+browsers and existing downloads cannot be recalled by the server.
+
+### First owner and additional keys
+
+1. In the private terminal after upgrade, issue a code for the first budget.
+
+   ```sh
+   whab --home /srv/whab-lab/fresh --environment sandbox runtime household-access invite-owner
+   ```
+
+   Select the numbered **startup** row, enter your name and confirm the displayed
+   budget and role. The configured household display name identifies this budget
+   when set. The code appears in the controlling terminal until you press Enter.
+   Keep codes out of arguments, command histories, URLs, logs, recordings, chat
+   and screenshots. Avoid terminals with session recording or output capture.
+   Each code expires after ten minutes and is consumed when setup begins.
+
+2. On the intended device, open the household **/** or **/access** over trusted
+   HTTPS. Choose **Set up with a code**, enter the code, choose **Continue**,
+   **Create passkey**, then **Verify new passkey**. Complete device verification
+   for both prompts. Only verified proof activates the key. A canceled setup
+   needs a fresh invitation. Visitors cannot request codes here.
+3. To add another budget for this owner, repeat **invite-owner** and choose its
+   number. In **Settings → Access**, choose **Switch budget** and set up the new
+   code. Each passkey picker label identifies the budget, person, role and a
+   short key reference. The fictional **Demo** always creates a view-only key.
+4. For another person use **invite-member** in place of **invite-owner**. Select
+   one budget, including the startup row if appropriate, then **View only** or
+   **Can edit**. Deliver the code privately to the intended person. Each person
+   enrolls their own device. Giving a member access to the startup budget
+   requires no owner rights. Repeat for any further budget.
+5. With a local browser the alternative is **Settings → People** on the startup
+   budget at the loopback interface. Enter a name, choose exactly one budget
+   and role, then **Create invitation**. The same verification steps apply.
+
+### Sign-in, switching and recovery
+
+Use **Sign in with a passkey** at the root or at a saved page bookmark. The
+matching key restores the requested account, date, currency and filters. A link
+for a different budget offers **Switch budget**. This signs out the current
+session before you select a different credential. There is no household budget
+catalog. A saved budget may also prompt for its file password when reopened.
+Opening a dormant budget starts its ordinary services, including due work.
+Household navigation leaves the startup selection unchanged.
+
+A browser session lasts up to 12 hours. **Stay signed in for 30 days** is for
+trusted browsers. Under **Settings → Access**, sign out here or revoke another
+session for the same passkey. Expiry and revocation deny the next server
+request. The Web interface clears the old view on sign-out, checks for session
+changes on return and polls visible pages every 15 seconds. Leave the signed-out
+screen visible before handing over a device.
+
+Only an owner passkey for the current real budget provides **Manage plugins
+for current budget**. Check dependencies and choose **Save selection for
+restart**. Installation, storage, server and visual configuration, banks,
+credentials, providers and service controls remain local. Viewers can read
+reports, including Subscriptions. Labels and other edits require edit permission.
+Demo has no edits, downloads or plugin controls.
+
+For a lost key use **recover-owner** or **recover-member** in the same terminal,
+or **Recover** beside the key in local People. Select the exact person, budget
+and key reference. Recovery preserves that role and scope. The old key stays
+valid until verification replaces it and revokes its sessions. For a suspected
+compromise, use **remove-key** and confirm the selected key, or **Remove access**
+locally, then issue a fresh code. Use **Sign out all** locally to revoke only
+that key's sessions. Other budgets and keys are unaffected. A Demo key is a
+view-only member key for recovery.
+
+WHAB stores public passkey records, roles and hashed session tokens under
+`WHAB_HOME/access/`. Protect that directory separately from the ledger.
+The environment, household HTTPS origin and startup ID scope the store. Changing
+any of those requires new invitations. A display-name change keeps existing
+keys usable. Challenges expire in two minutes. Restarting clears pending
+invitations and challenges. Cookies are Secure, HttpOnly, host-only and SameSite
+Strict. Private keys stay with the authenticator.
 
 ## One service and one schedule
 
@@ -156,7 +215,7 @@ in that environment. It does not start the original budget's services.
 The first command targeting it checks the same native identity and opens it
 under the existing owner with its own storage, plugins and job policies.
 Due work can start at that point. Use the ID if names are ambiguous.
-The shared household URL and anonymous permissions stay fixed to the startup budget.
+The household startup URL stays fixed. Opening the original budget over household HTTPS requires its own passkey.
 
 If the original is absent, remote, or cannot be verified read-only, it is
 omitted from the local catalog. A changed or missing ledger cannot be
@@ -171,7 +230,7 @@ requests images from the same household HTTPS address. Each image reference
 belongs to this listener and comes from a saved account or transaction.
 Missing images leave account marks and payee text in place.
 
-Choose bank websites, preview artwork and manage plugins or their caches on
+Choose bank websites, preview artwork and manage artwork caches on
 loopback. Household account edits and history restores cannot change a bank
 website. The existing portable ledger download still includes ordinary saved
 account metadata. It does not include the logo cache or plugin configuration.
@@ -205,6 +264,6 @@ job controls and scans remain local. Stored settings are preserved.
 ## Acceptance and reversal
 
 1. Before startup require a verified receipt. In the synthetic fixture only, prove that a second owner is refused and that stopping and restarting preserves a manual edit. With the service stopped, removal of the opt-in flag on the next start restores loopback-only mode. Firewall isolation must be in place throughout.
-2. On macOS and iOS Safari, test both trusted LAN and VPN. Open `https://house.example.test:9443/`. Require normal certificate validation. Check the configured name in the address and page header. Without `display_name`, expect the chosen UUID or `home` in the address. Reopen a permanent bookmark with a dated, filtered account register and confirm the same selections. Bookmark Budget, Transactions, Insights and Accounts. Exercise history, theme, a manual account, a category and transaction, a receipt, CSV and ledger export. Check persistence from the local admin. Downloads are limited to this personal ledger. The portable export creates a fresh budget identity and omits private plugin state and connection credentials.
-3. With no signed-in browser session, verify that the same links from untrusted networks are unreachable. An alternate TLS name, missing SNI, foreign Origin, missing write Origin, forwarded headers, other budget UUID, name or cookie, Demo, unscoped APIs, switching and credential export must all fail or remain pinned. The anonymous surface has no budget catalog, plugin administration, arbitrary plugin routes, imports, provider enumeration, shared connection operations, revocation, schedule changes, local administration, remote protocol or webhook handlers. Those interfaces retain their existing local or signed access requirements on their original routes. Check the fictional shared registry is unchanged.
-4. The isolated regression suite is `python -m pytest tests/web/test_household.py tests/web/test_household_access.py tests/test_host_lifecycle.py tests/test_bank_jobs.py`. It requires no private DNS or banking traffic. For reversal after any write, stop all owners, perform a new [offline transfer](offline-transfer.md) to a fresh home, then repeat acceptance. Never boot the old stale copy alongside it.
+2. On macOS and iOS Safari, test both trusted LAN and VPN. Open `https://house.example.test:9443/`. Require normal certificate validation. Sign in with the dedicated startup key. Check the configured name in the address and page header. Without `display_name`, expect the chosen UUID or `home` in the address. Reopen a permanent bookmark with a dated, filtered account register and confirm the same selections. Bookmark Budget, Transactions, Insights and Accounts. Exercise history, theme, a manual account, a category and transaction, a receipt, CSV and ledger export. Check persistence from the local admin. Downloads are limited to this personal ledger. The portable export creates a fresh budget identity and omits private plugin state and connection credentials.
+3. Verify that signed-out bookmarks show only sign-in and private setup. Deny all budget data, assets and queries including Demo. Test two separate owner keys and a member key in separate browsers, switching, revocation, back navigation, expiration, Demo read-only access and plugin isolation. Reject alternate TLS names, missing SNI, foreign Origin, missing write Origin, forwarded headers, other-budget cookies, unscoped APIs and credential exports. Verify untrusted networks remain unreachable. Keep loopback administration, remote protocols, bank connections and webhooks on their original protected routes.
+4. The isolated regression suite is `python -m pytest tests/web/test_household.py tests/web/test_household_access.py tests/test_household_operator.py tests/test_host_lifecycle.py tests/test_bank_jobs.py`. It requires no private DNS or banking traffic. For reversal after any write, stop all owners, perform a new [offline transfer](offline-transfer.md) to a fresh home, then repeat acceptance. Never boot an old copy alongside it. Keep household HTTPS disabled on a reversal to an earlier anonymous version.

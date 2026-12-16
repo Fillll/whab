@@ -10,7 +10,7 @@ from whab_plugin_web.plugin import plugin as web
 
 from tests.support.bank_logos import PNG
 from tests.web.test_budget_urls import BASE, settings
-from tests.web.test_household import ORIGIN, POLICY
+from tests.web.test_household import ORIGIN, POLICY, sign_in_editor
 from whab.app import create_app
 from whab.budgets.session import BudgetSession
 from whab.plugins import BankLogos, LogoImage, MerchantLogos, Plugin, PluginRegistry
@@ -55,6 +55,7 @@ def practice(home, name, *, enabled=True):
         }, "first", [account, dict(account, id="other", name="Spare wallet", institution="Unknown")])
         client = TestClient(HouseholdAccess(app, replace(POLICY, budget_id=session.id)), base_url=ORIGIN)
         try:
+            sign_in_editor(client)
             yield local, client, path, fetched
         finally:
             client.close()
@@ -141,6 +142,11 @@ def test_household_artwork_rejects_other_budgets_and_provider_requests(tmp_path)
         assert fetched == other_fetched == []
         assert client.get(images(own_page, "bank")[0]).content == PNG
         assert client.get(images(own_page, "merchant")[0]).content == PNG
+        session = client.get("/api/access/status").json()["session"]
+        assert client.post("/api/access/sign-out", headers=WRITE, json={"id": session}).json()["current"]
+        for kind in ("bank", "merchant"):
+            denied = client.get(images(own_page, kind)[0])
+            assert denied.status_code == 403 and denied.headers["cache-control"] == "no-store"
         assert fetched == ["north", "shop-north"] and not other_fetched
 
 
