@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.37.0 — 2026-12-15
+
+PR: [#268](https://github.com/Fillll/whab/pull/268)
+
+- Add `runtime household-access check-approval` and `approve-request` for the protected local operator. Accept one explicit decision over standard input and return only status. Manual codes still require a private terminal.
+
 ## 2.36.0 — 2026-12-15
 
 PR: [#267](https://github.com/Fillll/whab/pull/267)

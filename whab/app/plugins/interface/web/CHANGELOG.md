@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.97.0 — 2026-12-15
+
+PR: [#268](https://github.com/Fillll/whab/pull/268)
+
+- Request a shareable setup reference, check the approved budget and role in the same tab, then create and verify a passkey. Keep the original deadline across refreshes and provide a separate path for private invitation codes.
+
 ## 1.96.0 — 2026-12-15
 
 PR: [#267](https://github.com/Fillll/whab/pull/267)
