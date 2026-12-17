@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.97.1 — 2026-12-16
+
+PR: [#269](https://github.com/Fillll/whab/pull/269)
+
+- Remove the first-owner explanation below **Request a setup code** on the signed-out household page.
+
 ## 1.97.0 — 2026-12-15
 
 PR: [#268](https://github.com/Fillll/whab/pull/268)
