@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.116.1 — 2026-12-17
+
+PR: [#271](https://github.com/Fillll/whab/pull/271)
+
+- Limit newly generated local HTTPS CAs to `localhost` and `127.0.0.1`, so their key cannot sign for other sites. Existing CAs are preserved; see [Local HTTPS](../docs/usage.md#local-https) to replace one.
+- Update pypdf to 6.21.4 to fix resource-exhaustion flaws when validating PDF receipts.
+
 ## 2.116.0 — 2026-12-15
 
 PR: [#268](https://github.com/Fillll/whab/pull/268)
