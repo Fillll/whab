@@ -1,0 +1,1382 @@
+{
+  "schema_version": 1,
+  "plugin_id": "home-value",
+  "summary": "Keep one home's account current with RentCast estimates. Local settings only; never a remote ledger command.",
+  "delegates": [],
+  "operations": [
+    {
+      "name": "status",
+      "kind": "local",
+      "summary": "Show the tracked home's value, saved details and any estimate waiting for confirmation.",
+      "input": {
+        "type": "object",
+        "description": "Operation parameters.",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Addressed workspace. The sample budget supports status only.",
+            "enum": [
+              "personal",
+              "demo"
+            ]
+          },
+          "action": {
+            "type": "string",
+            "description": "Home value action.",
+            "const": "status"
+          }
+        },
+        "required": [
+          "workspace",
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Current home value details in integer US cents. The RentCast key is never returned.",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "An account, address and key are all saved, so lookups can run."
+          },
+          "account": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Id and name of the tracked account, or null when none is usable."
+          },
+          "accounts": {
+            "type": "array",
+            "description": "Manual US dollar Home accounts that can be tracked.",
+            "items": {
+              "type": "object"
+            }
+          },
+          "address": {
+            "type": "string",
+            "description": "Address kept on this computer."
+          },
+          "hasKey": {
+            "type": "boolean",
+            "description": "Whether a key is saved. The key itself is never returned."
+          },
+          "value": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Current account balance in cents."
+          },
+          "low": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Low end of the last RentCast range in cents."
+          },
+          "high": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "High end of the last RentCast range in cents."
+          },
+          "lookedUpOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Date of the last successful lookup."
+          },
+          "enteredOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Date the current value was typed in, when it was."
+          },
+          "pending": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "An estimate waiting for confirmation: value, low and high in cents."
+          },
+          "lookupsThisMonth": {
+            "type": "integer",
+            "description": "Requests counted this calendar month, out of 10."
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "Whether this call recorded a ledger entry."
+          }
+        },
+        "required": [
+          "enabled",
+          "account",
+          "accounts",
+          "address",
+          "hasKey",
+          "value",
+          "low",
+          "high",
+          "lookedUpOn",
+          "enteredOn",
+          "pending",
+          "lookupsThisMonth",
+          "changed"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "workspace": "personal",
+            "action": "status"
+          },
+          "output": {
+            "enabled": true,
+            "account": {
+              "id": "example-home",
+              "name": "Example house"
+            },
+            "accounts": [
+              {
+                "id": "example-home",
+                "name": "Example house"
+              }
+            ],
+            "address": "12 Example St, Springfield, IL 62701",
+            "hasKey": true,
+            "value": 40000000,
+            "low": null,
+            "high": null,
+            "lookedUpOn": "2026-11-16",
+            "enteredOn": null,
+            "pending": null,
+            "lookupsThisMonth": 1,
+            "changed": false
+          }
+        }
+      ],
+      "side_effects": "Read only. Makes no request to RentCast.",
+      "permissions": "Local budget host with HTTPS and Host/origin checks. Not exposed by the remote ledger API.",
+      "scope": "One budget and one US home, in US dollars.",
+      "errors": [
+        "Unknown fields or values are refused and nothing changes.",
+        "Lookup, storage and account problems return a plain message and keep the last value."
+      ],
+      "retry": "Safe to repeat.",
+      "availability": "POST /api/plugin-settings/home-value"
+    },
+    {
+      "name": "configure",
+      "kind": "local",
+      "summary": "Choose or create the account and save the address and RentCast key on this computer.",
+      "input": {
+        "type": "object",
+        "description": "Operation parameters.",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Addressed workspace. The sample budget supports status only.",
+            "enum": [
+              "personal",
+              "demo"
+            ]
+          },
+          "action": {
+            "type": "string",
+            "description": "Home value action.",
+            "const": "configure"
+          },
+          "accountId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Account to track. Leave out to create one named accountName.",
+            "maxLength": 200
+          },
+          "accountName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name for a new Home account.",
+            "maxLength": 200
+          },
+          "address": {
+            "type": "string",
+            "description": "Street, city, state and ZIP code on one line. Sent to RentCast for each lookup.",
+            "maxLength": 300,
+            "default": ""
+          },
+          "apiKey": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "RentCast key. Leave out to keep the saved one. The example leaves it blank.",
+            "maxLength": 200,
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "workspace",
+          "action",
+          "address"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Current home value details in integer US cents. The RentCast key is never returned.",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "An account, address and key are all saved, so lookups can run."
+          },
+          "account": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Id and name of the tracked account, or null when none is usable."
+          },
+          "accounts": {
+            "type": "array",
+            "description": "Manual US dollar Home accounts that can be tracked.",
+            "items": {
+              "type": "object"
+            }
+          },
+          "address": {
+            "type": "string",
+            "description": "Address kept on this computer."
+          },
+          "hasKey": {
+            "type": "boolean",
+            "description": "Whether a key is saved. The key itself is never returned."
+          },
+          "value": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Current account balance in cents."
+          },
+          "low": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Low end of the last RentCast range in cents."
+          },
+          "high": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "High end of the last RentCast range in cents."
+          },
+          "lookedUpOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Date of the last successful lookup."
+          },
+          "enteredOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Date the current value was typed in, when it was."
+          },
+          "pending": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "An estimate waiting for confirmation: value, low and high in cents."
+          },
+          "lookupsThisMonth": {
+            "type": "integer",
+            "description": "Requests counted this calendar month, out of 10."
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "Whether this call recorded a ledger entry."
+          }
+        },
+        "required": [
+          "enabled",
+          "account",
+          "accounts",
+          "address",
+          "hasKey",
+          "value",
+          "low",
+          "high",
+          "lookedUpOn",
+          "enteredOn",
+          "pending",
+          "lookupsThisMonth",
+          "changed"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "workspace": "personal",
+            "action": "configure",
+            "accountId": "example-home",
+            "address": "12 Example St, Springfield, IL 62701",
+            "apiKey": null
+          },
+          "output": {
+            "enabled": true,
+            "account": {
+              "id": "example-home",
+              "name": "Example house"
+            },
+            "accounts": [
+              {
+                "id": "example-home",
+                "name": "Example house"
+              }
+            ],
+            "address": "12 Example St, Springfield, IL 62701",
+            "hasKey": true,
+            "value": 40000000,
+            "low": null,
+            "high": null,
+            "lookedUpOn": null,
+            "enteredOn": null,
+            "pending": null,
+            "lookupsThisMonth": 0,
+            "changed": false
+          }
+        }
+      ],
+      "side_effects": "Saves the address and key in an owner-only file outside the budget, not encrypted. May create one empty Home account. Makes no request.",
+      "permissions": "Local budget host with HTTPS and Host/origin checks. Not exposed by the remote ledger API.",
+      "scope": "One budget and one US home, in US dollars.",
+      "errors": [
+        "Unknown fields or values are refused and nothing changes.",
+        "Lookup, storage and account problems return a plain message and keep the last value."
+      ],
+      "retry": "Read status first. Creating an account again with the same name is refused.",
+      "availability": "POST /api/plugin-settings/home-value"
+    },
+    {
+      "name": "update",
+      "kind": "local",
+      "summary": "Look up the value on RentCast now.",
+      "input": {
+        "type": "object",
+        "description": "Operation parameters.",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Addressed workspace. The sample budget supports status only.",
+            "enum": [
+              "personal",
+              "demo"
+            ]
+          },
+          "action": {
+            "type": "string",
+            "description": "Home value action.",
+            "const": "update"
+          }
+        },
+        "required": [
+          "workspace",
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Current home value details in integer US cents. The RentCast key is never returned.",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "An account, address and key are all saved, so lookups can run."
+          },
+          "account": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Id and name of the tracked account, or null when none is usable."
+          },
+          "accounts": {
+            "type": "array",
+            "description": "Manual US dollar Home accounts that can be tracked.",
+            "items": {
+              "type": "object"
+            }
+          },
+          "address": {
+            "type": "string",
+            "description": "Address kept on this computer."
+          },
+          "hasKey": {
+            "type": "boolean",
+            "description": "Whether a key is saved. The key itself is never returned."
+          },
+          "value": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Current account balance in cents."
+          },
+          "low": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Low end of the last RentCast range in cents."
+          },
+          "high": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "High end of the last RentCast range in cents."
+          },
+          "lookedUpOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Date of the last successful lookup."
+          },
+          "enteredOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Date the current value was typed in, when it was."
+          },
+          "pending": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "An estimate waiting for confirmation: value, low and high in cents."
+          },
+          "lookupsThisMonth": {
+            "type": "integer",
+            "description": "Requests counted this calendar month, out of 10."
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "Whether this call recorded a ledger entry."
+          }
+        },
+        "required": [
+          "enabled",
+          "account",
+          "accounts",
+          "address",
+          "hasKey",
+          "value",
+          "low",
+          "high",
+          "lookedUpOn",
+          "enteredOn",
+          "pending",
+          "lookupsThisMonth",
+          "changed"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "workspace": "personal",
+            "action": "update"
+          },
+          "output": {
+            "enabled": true,
+            "account": {
+              "id": "example-home",
+              "name": "Example house"
+            },
+            "accounts": [
+              {
+                "id": "example-home",
+                "name": "Example house"
+              }
+            ],
+            "address": "12 Example St, Springfield, IL 62701",
+            "hasKey": true,
+            "value": 40000000,
+            "low": null,
+            "high": null,
+            "lookedUpOn": "2026-12-17",
+            "enteredOn": null,
+            "pending": {
+              "value": 40500000,
+              "low": 37200000,
+              "high": 43800000
+            },
+            "lookupsThisMonth": 2,
+            "changed": false
+          }
+        }
+      ],
+      "side_effects": "Sends the address and key to RentCast over HTTPS and counts one lookup, which RentCast may charge for. The first estimate and any change above 25% wait for confirm. May record one reviewed entry on the tracked account. Never changes budgeted income, spending or assignments.",
+      "permissions": "Local budget host with HTTPS and Host/origin checks. Not exposed by the remote ledger API.",
+      "scope": "One budget and one US home, in US dollars.",
+      "errors": [
+        "Unknown fields or values are refused and nothing changes.",
+        "Lookup, storage and account problems return a plain message and keep the last value."
+      ],
+      "retry": "Never retried automatically. Every attempt counts toward 10 a month.",
+      "availability": "POST /api/plugin-settings/home-value"
+    },
+    {
+      "name": "refresh-due",
+      "kind": "local",
+      "summary": "Look up the value only when the last one is more than 30 days old.",
+      "input": {
+        "type": "object",
+        "description": "Operation parameters.",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Addressed workspace. The sample budget supports status only.",
+            "enum": [
+              "personal",
+              "demo"
+            ]
+          },
+          "action": {
+            "type": "string",
+            "description": "Home value action.",
+            "const": "refresh-due"
+          }
+        },
+        "required": [
+          "workspace",
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Current home value details in integer US cents. The RentCast key is never returned.",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "An account, address and key are all saved, so lookups can run."
+          },
+          "account": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Id and name of the tracked account, or null when none is usable."
+          },
+          "accounts": {
+            "type": "array",
+            "description": "Manual US dollar Home accounts that can be tracked.",
+            "items": {
+              "type": "object"
+            }
+          },
+          "address": {
+            "type": "string",
+            "description": "Address kept on this computer."
+          },
+          "hasKey": {
+            "type": "boolean",
+            "description": "Whether a key is saved. The key itself is never returned."
+          },
+          "value": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Current account balance in cents."
+          },
+          "low": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Low end of the last RentCast range in cents."
+          },
+          "high": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "High end of the last RentCast range in cents."
+          },
+          "lookedUpOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Date of the last successful lookup."
+          },
+          "enteredOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Date the current value was typed in, when it was."
+          },
+          "pending": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "An estimate waiting for confirmation: value, low and high in cents."
+          },
+          "lookupsThisMonth": {
+            "type": "integer",
+            "description": "Requests counted this calendar month, out of 10."
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "Whether this call recorded a ledger entry."
+          }
+        },
+        "required": [
+          "enabled",
+          "account",
+          "accounts",
+          "address",
+          "hasKey",
+          "value",
+          "low",
+          "high",
+          "lookedUpOn",
+          "enteredOn",
+          "pending",
+          "lookupsThisMonth",
+          "changed"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "workspace": "personal",
+            "action": "refresh-due"
+          },
+          "output": {
+            "enabled": true,
+            "account": {
+              "id": "example-home",
+              "name": "Example house"
+            },
+            "accounts": [
+              {
+                "id": "example-home",
+                "name": "Example house"
+              }
+            ],
+            "address": "12 Example St, Springfield, IL 62701",
+            "hasKey": true,
+            "value": 40000000,
+            "low": null,
+            "high": null,
+            "lookedUpOn": "2026-11-16",
+            "enteredOn": null,
+            "pending": null,
+            "lookupsThisMonth": 1,
+            "changed": false
+          }
+        }
+      ],
+      "side_effects": "Makes at most one RentCast request when due. Does nothing while an estimate waits, after a failure that day or at the monthly limit. May record one reviewed entry on the tracked account. Never changes budgeted income, spending or assignments.",
+      "permissions": "Local budget host with HTTPS and Host/origin checks. Not exposed by the remote ledger API.",
+      "scope": "One budget and one US home, in US dollars.",
+      "errors": [
+        "Unknown fields or values are refused and nothing changes.",
+        "Lookup, storage and account problems return a plain message and keep the last value."
+      ],
+      "retry": "Safe to repeat. It does nothing until a lookup is due.",
+      "availability": "POST /api/plugin-settings/home-value"
+    },
+    {
+      "name": "confirm",
+      "kind": "local",
+      "summary": "Use the estimate that is waiting for confirmation.",
+      "input": {
+        "type": "object",
+        "description": "Operation parameters.",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Addressed workspace. The sample budget supports status only.",
+            "enum": [
+              "personal",
+              "demo"
+            ]
+          },
+          "action": {
+            "type": "string",
+            "description": "Home value action.",
+            "const": "confirm"
+          }
+        },
+        "required": [
+          "workspace",
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Current home value details in integer US cents. The RentCast key is never returned.",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "An account, address and key are all saved, so lookups can run."
+          },
+          "account": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Id and name of the tracked account, or null when none is usable."
+          },
+          "accounts": {
+            "type": "array",
+            "description": "Manual US dollar Home accounts that can be tracked.",
+            "items": {
+              "type": "object"
+            }
+          },
+          "address": {
+            "type": "string",
+            "description": "Address kept on this computer."
+          },
+          "hasKey": {
+            "type": "boolean",
+            "description": "Whether a key is saved. The key itself is never returned."
+          },
+          "value": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Current account balance in cents."
+          },
+          "low": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Low end of the last RentCast range in cents."
+          },
+          "high": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "High end of the last RentCast range in cents."
+          },
+          "lookedUpOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Date of the last successful lookup."
+          },
+          "enteredOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Date the current value was typed in, when it was."
+          },
+          "pending": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "An estimate waiting for confirmation: value, low and high in cents."
+          },
+          "lookupsThisMonth": {
+            "type": "integer",
+            "description": "Requests counted this calendar month, out of 10."
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "Whether this call recorded a ledger entry."
+          }
+        },
+        "required": [
+          "enabled",
+          "account",
+          "accounts",
+          "address",
+          "hasKey",
+          "value",
+          "low",
+          "high",
+          "lookedUpOn",
+          "enteredOn",
+          "pending",
+          "lookupsThisMonth",
+          "changed"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "workspace": "personal",
+            "action": "confirm"
+          },
+          "output": {
+            "enabled": true,
+            "account": {
+              "id": "example-home",
+              "name": "Example house"
+            },
+            "accounts": [
+              {
+                "id": "example-home",
+                "name": "Example house"
+              }
+            ],
+            "address": "12 Example St, Springfield, IL 62701",
+            "hasKey": true,
+            "value": 40500000,
+            "low": 37200000,
+            "high": 43800000,
+            "lookedUpOn": "2026-11-16",
+            "enteredOn": null,
+            "pending": null,
+            "lookupsThisMonth": 1,
+            "changed": true
+          }
+        }
+      ],
+      "side_effects": "May record one reviewed entry on the tracked account. Never changes budgeted income, spending or assignments. Makes no request.",
+      "permissions": "Local budget host with HTTPS and Host/origin checks. Not exposed by the remote ledger API.",
+      "scope": "One budget and one US home, in US dollars.",
+      "errors": [
+        "Unknown fields or values are refused and nothing changes.",
+        "Lookup, storage and account problems return a plain message and keep the last value."
+      ],
+      "retry": "Safe to repeat. A second call changes nothing.",
+      "availability": "POST /api/plugin-settings/home-value"
+    },
+    {
+      "name": "discard",
+      "kind": "local",
+      "summary": "Keep the current value and drop the waiting estimate.",
+      "input": {
+        "type": "object",
+        "description": "Operation parameters.",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Addressed workspace. The sample budget supports status only.",
+            "enum": [
+              "personal",
+              "demo"
+            ]
+          },
+          "action": {
+            "type": "string",
+            "description": "Home value action.",
+            "const": "discard"
+          }
+        },
+        "required": [
+          "workspace",
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Current home value details in integer US cents. The RentCast key is never returned.",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "An account, address and key are all saved, so lookups can run."
+          },
+          "account": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Id and name of the tracked account, or null when none is usable."
+          },
+          "accounts": {
+            "type": "array",
+            "description": "Manual US dollar Home accounts that can be tracked.",
+            "items": {
+              "type": "object"
+            }
+          },
+          "address": {
+            "type": "string",
+            "description": "Address kept on this computer."
+          },
+          "hasKey": {
+            "type": "boolean",
+            "description": "Whether a key is saved. The key itself is never returned."
+          },
+          "value": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Current account balance in cents."
+          },
+          "low": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Low end of the last RentCast range in cents."
+          },
+          "high": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "High end of the last RentCast range in cents."
+          },
+          "lookedUpOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Date of the last successful lookup."
+          },
+          "enteredOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Date the current value was typed in, when it was."
+          },
+          "pending": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "An estimate waiting for confirmation: value, low and high in cents."
+          },
+          "lookupsThisMonth": {
+            "type": "integer",
+            "description": "Requests counted this calendar month, out of 10."
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "Whether this call recorded a ledger entry."
+          }
+        },
+        "required": [
+          "enabled",
+          "account",
+          "accounts",
+          "address",
+          "hasKey",
+          "value",
+          "low",
+          "high",
+          "lookedUpOn",
+          "enteredOn",
+          "pending",
+          "lookupsThisMonth",
+          "changed"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "workspace": "personal",
+            "action": "discard"
+          },
+          "output": {
+            "enabled": true,
+            "account": {
+              "id": "example-home",
+              "name": "Example house"
+            },
+            "accounts": [
+              {
+                "id": "example-home",
+                "name": "Example house"
+              }
+            ],
+            "address": "12 Example St, Springfield, IL 62701",
+            "hasKey": true,
+            "value": 40000000,
+            "low": null,
+            "high": null,
+            "lookedUpOn": "2026-11-16",
+            "enteredOn": null,
+            "pending": null,
+            "lookupsThisMonth": 1,
+            "changed": false
+          }
+        }
+      ],
+      "side_effects": "Clears the waiting estimate only. Makes no request.",
+      "permissions": "Local budget host with HTTPS and Host/origin checks. Not exposed by the remote ledger API.",
+      "scope": "One budget and one US home, in US dollars.",
+      "errors": [
+        "Unknown fields or values are refused and nothing changes.",
+        "Lookup, storage and account problems return a plain message and keep the last value."
+      ],
+      "retry": "Safe to repeat.",
+      "availability": "POST /api/plugin-settings/home-value"
+    },
+    {
+      "name": "enter-value",
+      "kind": "local",
+      "summary": "Set the home's value by hand. No RentCast key is needed.",
+      "input": {
+        "type": "object",
+        "description": "Operation parameters.",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Addressed workspace. The sample budget supports status only.",
+            "enum": [
+              "personal",
+              "demo"
+            ]
+          },
+          "action": {
+            "type": "string",
+            "description": "Home value action.",
+            "const": "enter-value"
+          },
+          "value": {
+            "type": "integer",
+            "description": "Home value in integer US cents, above zero.",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "workspace",
+          "action",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Current home value details in integer US cents. The RentCast key is never returned.",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "An account, address and key are all saved, so lookups can run."
+          },
+          "account": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Id and name of the tracked account, or null when none is usable."
+          },
+          "accounts": {
+            "type": "array",
+            "description": "Manual US dollar Home accounts that can be tracked.",
+            "items": {
+              "type": "object"
+            }
+          },
+          "address": {
+            "type": "string",
+            "description": "Address kept on this computer."
+          },
+          "hasKey": {
+            "type": "boolean",
+            "description": "Whether a key is saved. The key itself is never returned."
+          },
+          "value": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Current account balance in cents."
+          },
+          "low": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Low end of the last RentCast range in cents."
+          },
+          "high": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "High end of the last RentCast range in cents."
+          },
+          "lookedUpOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Date of the last successful lookup."
+          },
+          "enteredOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Date the current value was typed in, when it was."
+          },
+          "pending": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "An estimate waiting for confirmation: value, low and high in cents."
+          },
+          "lookupsThisMonth": {
+            "type": "integer",
+            "description": "Requests counted this calendar month, out of 10."
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "Whether this call recorded a ledger entry."
+          }
+        },
+        "required": [
+          "enabled",
+          "account",
+          "accounts",
+          "address",
+          "hasKey",
+          "value",
+          "low",
+          "high",
+          "lookedUpOn",
+          "enteredOn",
+          "pending",
+          "lookupsThisMonth",
+          "changed"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "workspace": "personal",
+            "action": "enter-value",
+            "value": 42000000
+          },
+          "output": {
+            "enabled": true,
+            "account": {
+              "id": "example-home",
+              "name": "Example house"
+            },
+            "accounts": [
+              {
+                "id": "example-home",
+                "name": "Example house"
+              }
+            ],
+            "address": "12 Example St, Springfield, IL 62701",
+            "hasKey": true,
+            "value": 42000000,
+            "low": null,
+            "high": null,
+            "lookedUpOn": "2026-11-16",
+            "enteredOn": "2026-12-17",
+            "pending": null,
+            "lookupsThisMonth": 1,
+            "changed": true
+          }
+        }
+      ],
+      "side_effects": "May record one reviewed entry on the tracked account. Never changes budgeted income, spending or assignments. Drops any waiting estimate. Makes no request.",
+      "permissions": "Local budget host with HTTPS and Host/origin checks. Not exposed by the remote ledger API.",
+      "scope": "One budget and one US home, in US dollars.",
+      "errors": [
+        "Unknown fields or values are refused and nothing changes.",
+        "Lookup, storage and account problems return a plain message and keep the last value."
+      ],
+      "retry": "Safe to repeat. The same value records nothing.",
+      "availability": "POST /api/plugin-settings/home-value"
+    },
+    {
+      "name": "turn-off",
+      "kind": "local",
+      "summary": "Stop lookups and remove the address and key from this computer.",
+      "input": {
+        "type": "object",
+        "description": "Operation parameters.",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Addressed workspace. The sample budget supports status only.",
+            "enum": [
+              "personal",
+              "demo"
+            ]
+          },
+          "action": {
+            "type": "string",
+            "description": "Home value action.",
+            "const": "turn-off"
+          }
+        },
+        "required": [
+          "workspace",
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Current home value details in integer US cents. The RentCast key is never returned.",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "An account, address and key are all saved, so lookups can run."
+          },
+          "account": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Id and name of the tracked account, or null when none is usable."
+          },
+          "accounts": {
+            "type": "array",
+            "description": "Manual US dollar Home accounts that can be tracked.",
+            "items": {
+              "type": "object"
+            }
+          },
+          "address": {
+            "type": "string",
+            "description": "Address kept on this computer."
+          },
+          "hasKey": {
+            "type": "boolean",
+            "description": "Whether a key is saved. The key itself is never returned."
+          },
+          "value": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Current account balance in cents."
+          },
+          "low": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Low end of the last RentCast range in cents."
+          },
+          "high": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "High end of the last RentCast range in cents."
+          },
+          "lookedUpOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Date of the last successful lookup."
+          },
+          "enteredOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Date the current value was typed in, when it was."
+          },
+          "pending": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "An estimate waiting for confirmation: value, low and high in cents."
+          },
+          "lookupsThisMonth": {
+            "type": "integer",
+            "description": "Requests counted this calendar month, out of 10."
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "Whether this call recorded a ledger entry."
+          }
+        },
+        "required": [
+          "enabled",
+          "account",
+          "accounts",
+          "address",
+          "hasKey",
+          "value",
+          "low",
+          "high",
+          "lookedUpOn",
+          "enteredOn",
+          "pending",
+          "lookupsThisMonth",
+          "changed"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "workspace": "personal",
+            "action": "turn-off"
+          },
+          "output": {
+            "enabled": false,
+            "account": {
+              "id": "example-home",
+              "name": "Example house"
+            },
+            "accounts": [
+              {
+                "id": "example-home",
+                "name": "Example house"
+              }
+            ],
+            "address": "",
+            "hasKey": false,
+            "value": 40000000,
+            "low": null,
+            "high": null,
+            "lookedUpOn": "2026-11-16",
+            "enteredOn": null,
+            "pending": null,
+            "lookupsThisMonth": 1,
+            "changed": false
+          }
+        }
+      ],
+      "side_effects": "Removes the address and key. Keeps the account, its value, its history and the month's lookup count.",
+      "permissions": "Local budget host with HTTPS and Host/origin checks. Not exposed by the remote ledger API.",
+      "scope": "One budget and one US home, in US dollars.",
+      "errors": [
+        "Unknown fields or values are refused and nothing changes.",
+        "Lookup, storage and account problems return a plain message and keep the last value."
+      ],
+      "retry": "Safe to repeat.",
+      "availability": "POST /api/plugin-settings/home-value"
+    }
+  ]
+}

@@ -6,6 +6,7 @@ _BUNDLED_METADATA = {
     ("llm-categorization", "whab_plugin_llm_categorization.plugin:plugin"): ("automation", "AI transaction categorization"),
     ("subscriptions", "whab_plugin_subscriptions.plugin:plugin"): ("automation", "Subscriptions"),
     ("subscriptions-ai", "whab_plugin_subscriptions_ai.plugin:plugin"): ("automation", "AI subscription classification"),
+    ("home-value", "whab_plugin_home_value.plugin:plugin"): ("extension", "Home value"),
     ("cli", "whab_plugin_cli.plugin:plugin"): ("interface", "Command line interface"),
     ("random-forest-categorization", "whab_plugin_random_forest_categorization.plugin:plugin"): ("automation", "Random forest categorization"),
     ("bank-logos", "whab_plugin_bank_logos.plugin:plugin"): ("interface", "Bank logos"),

@@ -445,6 +445,16 @@ negative. When amounts are hidden, the chart and its previews are hidden too.
 The total line shows net spending for each month. Use the breakdown for the values
 behind the chart.
 
+## Track a home's value
+
+Enable **Home value** in **Settings → Plugins**, then restart WHAB. Open its
+settings, choose a manual Home account and enter the value yourself, or add the
+address and your own RentCast key to look it up. Each change is one reviewed
+off-budget entry, so net worth moves and the budget doesn't. The first estimate
+and any change above 25% wait for you to confirm. The address and key stay on
+this computer, outside budget exports, and are sent only to RentCast. See the
+[Home value guide](../app/plugins/extension/home-value/README.md).
+
 ## View investment positions
 
 Open **Settings → Plugins → Plaid → Settings → Investments** on an existing

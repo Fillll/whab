@@ -30,6 +30,7 @@ bundled = [
   "whab_plugin_random_forest_categorization>=1.3.3,<2",
   "whab_plugin_bank_logos>=1.4.3,<2",
   "whab_plugin_client>=1.6.3,<2",
+  "whab_plugin_home_value>=1.0.0,<2",
   "whab_plugin_json>=1.25.0,<2",
   "whab_plugin_spending_pace>=1.0.0,<2",
   "whab_plugin_cash_flow>=1.0.0,<2",

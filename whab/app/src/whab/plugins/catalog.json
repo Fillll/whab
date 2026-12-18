@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "host_version": "2.116.1",
+  "host_version": "2.117.0",
   "plugins": [
     {
       "api_version": 1,
@@ -575,6 +575,42 @@
       "support": "teaching",
       "verifications": [],
       "version": "1.0.3"
+    },
+    {
+      "api_version": 1,
+      "authority": "local",
+      "capabilities": [
+        {
+          "composition": "additive",
+          "name": "interface.api",
+          "version": 1
+        }
+      ],
+      "conflicts": [],
+      "display_name": "Home value",
+      "distribution": "whab_plugin_home_value",
+      "documentation": "https://github.com/Fillll/whab/blob/70404c36fbb11ded35edb700671f72f43a5c53d8/whab/app/plugins/extension/home-value/README.md",
+      "entry_point": {
+        "group": "whab.plugins",
+        "name": "home-value",
+        "value": "whab_plugin_home_value.plugin:plugin"
+      },
+      "id": "home-value",
+      "legacy": false,
+      "lifecycle": "restart",
+      "live_support": "restart-required",
+      "maintainer": "Fillll",
+      "repository": "https://github.com/Fillll/whab",
+      "requires": [],
+      "requires_host": "whab>=2.116,<3",
+      "requires_python": ">=3.15,<3.16",
+      "security": "https://github.com/Fillll/whab/security/advisories/new",
+      "source": "whab/app/plugins/extension/home-value",
+      "state_upgrades": [],
+      "state_version": 1,
+      "support": "maintained",
+      "verifications": [],
+      "version": "1.0.0"
     },
     {
       "api_version": 1,

@@ -56,6 +56,7 @@ Use lowercase, hyphen-separated names for plugin IDs and folders, such as `bank-
 | `interface/cli/` | `cli` | `whab_plugin_cli` | Noninteractive JSON terminal interface over public HTTPS operations |
 | `automation/subscriptions-ai/` | `subscriptions-ai` | `whab_plugin_subscriptions_ai` | Optional model-based subscription classification |
 | `automation/subscriptions/` | `subscriptions` | `whab_plugin_subscriptions` | Subscription labels, repeated-payment cache and cost reports |
+| `extension/home-value/` | `home-value` | `whab_plugin_home_value` | RentCast lookups and value changes for one tracked home |
 | `automation/llm-categorization/` | `llm-categorization` | `whab_plugin_llm_categorization` | Category prompts, profiles and suggestions using AI credentials |
 | `example/example/` | `example` | `whab_plugin_example` | Separately installed developer teaching report/export |
 | `example/example-branding/` | `example-branding` | `whab_plugin_example_branding` | Offline fictional institution branding |
@@ -115,6 +116,7 @@ This is the canonical supported-set inventory. Keep it aligned with the host's `
 | `ai-credentials` | `whab_plugin_ai_credentials` | Disabled |
 | `subscriptions` | `whab_plugin_subscriptions` | Disabled; manual operation needs no AI |
 | `subscriptions-ai` | `whab_plugin_subscriptions_ai` | Disabled; requires Subscriptions and AI credentials |
+| `home-value` | `whab_plugin_home_value` | Disabled; RentCast key optional |
 | `cli` | `whab_plugin_cli` | Installed terminal command; no AI required |
 
 ## Teaching examples

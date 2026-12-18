@@ -91,6 +91,15 @@
     },
     {
       "schema_version": 1,
+      "id": "home-value",
+      "category": "extension",
+      "dependencies": [],
+      "process_config": [
+        "HOME_VALUE_DIR"
+      ]
+    },
+    {
+      "schema_version": 1,
       "id": "json",
       "category": "storage",
       "dependencies": []
