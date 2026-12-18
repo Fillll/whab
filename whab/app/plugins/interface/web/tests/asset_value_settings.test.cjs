@@ -11,6 +11,7 @@ class Element {
   setAttribute(name, value) { this[name] = value; }
   all() { return this.children.flatMap(child => [child, ...child.all()]); }
   querySelectorAll(selector) { return this.all().filter(child => selector.split(',').includes(child.tag)); }
+  scrollIntoView(options) { this.scrolled = options; }
   focus() { globalThis.document.activeElement = this; }
   emit(event) { for (const handler of this.listeners[event] || []) handler({preventDefault() {}}); }
 }
@@ -61,7 +62,7 @@ test('shows the value, range and dates, and marks amounts private', async () => 
   const ui = await fixture(READY);
   assert.match(ui.text(), /\$405,000/);
   assert.match(ui.text(), /\$372,000 to \$438,000/);
-  assert.match(ui.text(), /Looked up Dec 17, 2026/);
+  assert.match(ui.text(), /Last lookup Dec 17, 2026/);
   assert.match(ui.text(), /Sent to RentCast for each lookup\. Stored on this computer, not encrypted\./);
   const amounts = ui.content.all().filter(node => /\$\d/.test(node.textContent));
   assert(amounts.length >= 2 && amounts.every(node => 'privateAmount' in node.dataset));
@@ -115,10 +116,15 @@ test('a waiting estimate offers both choices and hides nothing about the current
   for (const [label, action] of [['Use this value', 'confirm'], ['Keep current value', 'discard']]) {
     const ui = await fixture(pending, {replies: {confirm: {...READY, value: 90000000, changed: true}, discard: READY}});
     assert.match(ui.text(), /\$900,000/); assert.match(ui.text(), /\$405,000/);
+    assert.match(ui.text(), /\$495,000\n more than the current value/);
     await ui.press(label);
     assert.equal(ui.requests.at(-1).action, action);
     assert.equal(ui.button('Use this value'), undefined);
   }
+  const lower = await fixture({...READY, pending: {value: 20000000, low: null, high: null}});
+  assert.match(lower.text(), /\$205,000/); assert.match(lower.text(), /less than the current value/);
+  const same = await fixture({...READY, pending: {value: 40500000, low: null, high: null}});
+  assert.match(same.text(), /the same as the current value/);
   const first = await fixture({...pending, value: null});
   assert(first.button('Not now')); assert.equal(first.button('Keep current value'), undefined);
 });
@@ -128,6 +134,7 @@ test('a failed lookup shows the message and keeps the last value on screen', asy
   await ui.press('Update value');
   assert.equal(ui.error.textContent, 'RentCast could not be reached. The last value was kept.');
   assert.equal(ui.error.hidden, false); assert.equal(ui.note.textContent, '');
+  assert.deepEqual(ui.error.scrolled, {block: 'nearest'});
   assert.match(ui.text(), /\$405,000/); assert.equal(ui.button('Update value').disabled, false);
 });
 

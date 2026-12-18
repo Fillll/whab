@@ -5528,6 +5528,12 @@ main:has(.budget-planner) > .demo-ribbon,
 .llm-provider-credentials > label { flex: 1 1 240px; }
 .llm-profile-actions { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
 .llm-settings > .llm-disclosure { margin-top: 12px; }
+.asset-value > .settings-notice { margin: 0 0 18px; }
+.asset-value .plugin-settings-insights { margin-top: 0; }
+.asset-value .llm-profile-actions { border-top: 0; }
+.asset-value .llm-profile-form > .button { align-self: flex-start; }
+.asset-value [data-form="value"] { padding: 12px 0 18px; }
+.asset-value-pending { margin: 4px 0 12px; padding: 14px 16px 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); font-size: 12px; line-height: 1.6; }
 .llm-settings > .llm-disclosure > button { margin: 8px 10px 0 0; }
 @media(max-width: 540px) {
  .llm-grid { grid-template-columns: 1fr; gap: 12px; }

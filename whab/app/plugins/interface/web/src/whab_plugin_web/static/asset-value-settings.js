@@ -48,6 +48,7 @@ export async function initAssetValue(dialog, content, pluginId) {
       render(); note.textContent = done(data);
     } catch (failure) {
       note.textContent = ''; error.textContent = failure.message; error.hidden = false;
+      error.scrollIntoView({block: 'nearest'});
     } finally { busy = false; lock(false); }
   }
   function button(label, action, style = 'secondary') {
@@ -58,13 +59,13 @@ export async function initAssetValue(dialog, content, pluginId) {
     const node = element('form', '', 'llm-profile-form'); node.dataset.form = name; node.noValidate = true;
     node.addEventListener('submit', event => { event.preventDefault(); submit(); }); return node;
   }
-  const result = value => value.pending ? 'Check the new estimate below.' : value.changed ? 'Value updated.' : 'No change in value.';
+  const result = value => value.pending ? 'New estimate received. Nothing changes until you choose.' : value.changed ? 'Value updated.' : 'No change in value.';
 
   function valueSection() {
     const section = element('section'), facts = element('dl', '', 'plugin-settings-insights');
     const current = element('div'); current.append(element('dt', 'Current value'));
     current.append(data.value === null ? element('dd', 'No value yet') : amount('dd', dollars(data.value)));
-    const dated = data.enteredOn ? `Entered by you ${day(data.enteredOn)}` : data.lookedUpOn && data.value !== null ? `Looked up ${day(data.lookedUpOn)}` : '';
+    const dated = data.enteredOn ? `Entered by you ${day(data.enteredOn)}` : data.lookedUpOn && data.value !== null ? `Last lookup ${day(data.lookedUpOn)}` : '';
     if (dated) current.append(element('p', dated));
     facts.append(current);
     if (range(data)) {
@@ -83,10 +84,13 @@ export async function initAssetValue(dialog, content, pluginId) {
     return section;
   }
   function pendingChoice() {
-    const choice = element('div', '', 'settings-notice asset-value-pending'), sentence = element('p');
+    const choice = element('div', '', 'asset-value-pending'), sentence = element('p');
     sentence.append(element('span', 'RentCast estimates '), amount('strong', dollars(data.pending.value)));
     if (range(data.pending)) sentence.append(element('span', ', likely '), amount('span', range(data.pending)));
-    sentence.append(element('span', data.value === null ? '. Use it as the value?' : '. That is a big change or your first estimate, so please check it.'));
+    const change = data.pending.value - data.value;
+    if (data.value === null) sentence.append(element('span', '. Use it as the value?'));
+    else if (!change) sentence.append(element('span', ', the same as the current value.'));
+    else sentence.append(element('span', '. That is '), amount('span', dollars(Math.abs(change))), element('span', `${change > 0 ? ' more' : ' less'} than the current value.`));
     const actions = element('div', '', 'llm-profile-actions');
     actions.append(button('Use this value', () => act('confirm', {}, 'Saving…', () => 'Value saved.'), 'primary'),
       button(data.value === null ? 'Not now' : 'Keep current value', () => act('discard', {}, 'Saving…', () => 'Estimate dismissed.')));
