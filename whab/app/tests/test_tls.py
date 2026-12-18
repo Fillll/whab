@@ -47,7 +47,8 @@ def test_local_ca_is_reused_without_overwriting_its_key(tmp_path):
     assert (tmp_path / "tls" / "ca.key").read_bytes() == authority
 
 
-def test_generated_certificate_supports_a_verified_tls_connection(tmp_path):
+@pytest.mark.parametrize("hostname", ["localhost", "127.0.0.1"])
+def test_generated_certificate_supports_a_verified_tls_connection(tmp_path, hostname):
     cert, key = prepare_local_tls(tmp_path)
     server_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     server_context.load_cert_chain(cert, key)
@@ -62,12 +63,12 @@ def test_generated_certificate_supports_a_verified_tls_connection(tmp_path):
 
     with ThreadPoolExecutor(max_workers=1) as executor:
         served = executor.submit(serve)
-        with client_context.wrap_socket(client_socket, server_hostname="127.0.0.1") as connection:
+        with client_context.wrap_socket(client_socket, server_hostname=hostname) as connection:
             assert connection.recv(100) == b"verified local HTTPS"
         served.result(timeout=5)
 
 
-def test_local_ca_is_limited_to_this_device(tmp_path):
+def test_local_ca_declares_critical_name_constraints(tmp_path):
     prepare_local_tls(tmp_path)
     authority = x509.load_pem_x509_certificate((tmp_path / "tls/ca.crt").read_bytes())
     constraints = authority.extensions.get_extension_for_class(x509.NameConstraints)
@@ -83,7 +84,7 @@ def test_local_ca_is_limited_to_this_device(tmp_path):
     ("192.0.2.1", x509.IPAddress(ipaddress.ip_address("192.0.2.1"))),
     ("::1", x509.IPAddress(ipaddress.ip_address("::1"))),
 ])
-def test_local_ca_key_cannot_impersonate_another_host(tmp_path, hostname, name):
+def test_openssl_rejects_names_outside_local_ca_constraints(tmp_path, hostname, name):
     prepare_local_tls(tmp_path)
     authority = x509.load_pem_x509_certificate((tmp_path / "tls/ca.crt").read_bytes())
     authority_key = serialization.load_pem_private_key((tmp_path / "tls/ca.key").read_bytes(), password=None)

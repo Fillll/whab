@@ -4,8 +4,8 @@
 
 PR: [#271](https://github.com/Fillll/whab/pull/271)
 
-- Limit newly generated local HTTPS CAs to `localhost` and `127.0.0.1`, so their key cannot sign for other sites. Existing CAs are preserved; see [Local HTTPS](../docs/usage.md#local-https) to replace one.
-- Update pypdf to 6.21.4 to fix resource-exhaustion flaws when validating PDF receipts.
+- Add critical name constraints to new local HTTPS CAs. Clients that enforce them restrict trust to the `localhost` DNS subtree and `127.0.0.1`. Existing CAs are preserved. See [Local HTTPS](../docs/usage.md#local-https) for replacement steps.
+- Update pypdf to 7.4.1 for resource-exhaustion fixes in PDF parsing.
 
 ## 2.116.0 — 2026-12-15
 

@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 
 import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes
 
 from whab.tls import prepare_local_tls
 
@@ -61,6 +63,28 @@ def test_fresh_checkout_generates_private_sandbox_configuration(clean_checkout, 
         assert stat.S_IMODE((clean_checkout / "tls" / key).stat().st_mode) == 0o600
     assert "Manually trust this CA" in result.stdout
     assert "does not change your operating system's trust" in result.stdout
+
+
+def test_explicit_local_ca_replacement_keeps_runtime_configuration(clean_checkout, tmp_path):
+    home = tmp_path / "runtime"
+    run_setup(clean_checkout, tmp_path, home)
+    configuration = (home / ".env").read_bytes()
+    tls = home / "tls"
+    unrelated = tls / "custom.crt"
+    unrelated.write_text("unrelated fixture")
+    saved = tmp_path / "saved"
+    saved.mkdir(mode=0o700)
+    for name in ("ca.crt", "ca.key", "server.crt", "server.key"):
+        (tls / name).rename(saved / name)
+
+    result = run_setup(clean_checkout, tmp_path, home)
+    assert (home / ".env").read_bytes() == configuration
+    assert unrelated.read_text() == "unrelated fixture"
+    authority = x509.load_pem_x509_certificate((tls / "ca.crt").read_bytes())
+    assert authority != x509.load_pem_x509_certificate((saved / "ca.crt").read_bytes())
+    assert authority.extensions.get_extension_for_class(x509.NameConstraints).critical
+    assert authority.fingerprint(hashes.SHA256()).hex(":") in result.stdout
+    x509.load_pem_x509_certificate((tls / "server.crt").read_bytes()).verify_directly_issued_by(authority)
 
 
 def test_setup_preserves_existing_credentials_and_key_bytes(clean_checkout, tmp_path):

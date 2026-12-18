@@ -45,11 +45,11 @@ The GitHub repository is [Fillll/whab](https://github.com/Fillll/whab), and the 
 
 WHAB 2.0 requires HTTPS for every request, including localhost pages, APIs and bank webhooks. The launcher binds `127.0.0.1` with native TLS and refuses missing, invalid, expired or mismatched certificates/keys. There is no HTTP fallback or redirect, and forwarded proxy headers cannot turn a plaintext request into an accepted HTTPS request. Update bookmarks, local API clients and Plaid redirect configuration from earlier HTTP installations.
 
-`scripts/setup.py` creates `tls/ca.crt` and the private `tls/ca.key` under the runtime home, then a localhost certificate at `tls/server.crt` with private key `tls/server.key`. The leaf certificate covers `localhost` and `127.0.0.1`. A CA created by WHAB 2.116.1 or later can only sign for those two names, so its key cannot be used to impersonate other sites. The local CA lasts ten years; the server certificate lasts about one year. Existing valid material is preserved. Setup prints the CA fingerprint and trust instructions; **it never modifies OS or browser trust**.
+`scripts/setup.py` creates a local certificate authority (CA) in `tls/ca.crt` and its private key in `tls/ca.key` under the runtime home. It then creates `tls/server.crt` and `tls/server.key` for `localhost` and `127.0.0.1`. The CA lasts ten years and the server certificate lasts about one year. Setup preserves existing valid files and prints the CA fingerprint and trust instructions. **It never modifies OS or browser trust.**
+
+Starting with WHAB 2.116.1, newly generated CAs include critical name constraints. Clients that enforce these constraints on a trusted root reject server certificates outside the `localhost` DNS subtree and the single IP address `127.0.0.1`. The DNS subtree includes subdomains of `localhost`. Enforcement [depends on the client](https://www.rfc-editor.org/rfc/rfc5280.html#section-6.2). The constraints do not prevent the private key from signing certificates. Keep it private even on a trusted device.
 
 Trust the public CA certificate yourself before using the browser. On macOS, import that runtime home's `tls/ca.crt` into your login keychain with Keychain Access, open the imported certificate, expand **Trust**, and set its SSL trust to **Always Trust**. Confirm the fingerprint matches the setup output and restart the browser. On other systems, import that public CA into the OS/browser's trusted certificate-authority store; browsers with a separate store need their own import. Do not import or distribute `ca.key` or `server.key`, and do not bypass certificate errors.
-
-Upgrading never replaces an existing CA. To replace one created before 2.116.1, stop WHAB, remove the old **WHAB local device CA** from the OS/browser trust store, and move `ca.crt`, `ca.key`, `server.crt` and `server.key` out of that runtime home's `tls/`. Run setup again with the same `WHAB_HOME`, trust the new `ca.crt`, then delete the old files. Keep `.env` and its token encryption key unchanged. If you supply your own certificate, leave its files in place.
 
 A command-line client can trust only this CA for an individual request without changing OS trust:
 
@@ -58,6 +58,18 @@ curl --cacert /absolute/path/to/runtime/tls/ca.crt https://127.0.0.1:5173/api/pl
 ```
 
 To use an existing certificate, set **both** `WHAB_TLS_CERT_FILE` and `WHAB_TLS_KEY_FILE`. Absolute paths are accepted; relative paths resolve under `WHAB_HOME` or the launch directory. Without overrides the defaults are `tls/server.crt` and `tls/server.key`. The certificate must cover the hostname used by the client and chain to a CA that client trusts. Keep the private key readable only by its owner. A remote client additionally needs a certificate trusted for its configured HTTPS server origin; the generated localhost certificate does not cover a public hostname.
+
+### Replace a generated local CA
+
+Upgrades preserve existing CAs, including older ones without name constraints. Renewing only the server certificate reuses the same CA. These optional steps apply only to WHAB's generated local files. Leave custom certificates and the separate [household HTTPS](household-https.md) certificate alone.
+
+1. Confirm the absolute `WHAB_HOME` and that its original `.env` and token encryption key are present. Record the SHA-256 fingerprint of the old `tls/ca.crt` so you can distinguish it from other CAs named **WHAB local device CA**.
+2. Pause scheduled jobs, launchers and automatic restarts for every environment using that home. Stop WHAB and wait for all workers to exit. Keep CLI clients closed while replacing files. A scheduled job or CLI request can start a temporary host.
+3. Keep a protected backup. Move only `ca.crt`, `ca.key`, `server.crt` and `server.key` from that home's `tls/` to a private directory outside the checkout. Keep the four files together. Leave `.env` in place.
+4. From the updated `whab/app/` directory, run `.venv/bin/python scripts/setup.py` as the runtime owner with the same explicit `WHAB_HOME`. Verify the new CA fingerprint against the setup output. Remove the old trust entry by fingerprint wherever you imported it. If needed, trust the new public CA as described above and refresh any separate CA copies used by CLI profiles.
+5. Start the normal WHAB service once. Startup can run due jobs. Check the local HTTPS connection using the new CA and the configured port, then verify the browsers and clients you use. Resume the original schedule and automatic restarts only after those checks pass. Refresh the protected backup and retire the old keys securely.
+
+If verification fails, keep scheduled jobs paused and stop WHAB before changing files. Remove any new trust entry. If the previous certificates remain valid and the keys are uncompromised, restore the four original files together and restore the previous client trust settings. Otherwise keep WHAB stopped until a new certificate is verified.
 
 ## Budget addresses
 
