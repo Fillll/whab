@@ -32,7 +32,7 @@ AGENT_WORKFLOW = """Agent workflow (examples use fictional names/IDs):
   whab "My budget" trnx categories
   whab "My budget" trnx categorize TRANSACTION_ID --category "Food / Groceries" --agent Codex --needs-review --batch UNIQUE_RUN_ID
   whab "My budget" category rename "House / Rent" --name "Main Residence"
-  whab "My budget" trnx note TRANSACTION_ID --append "Bicycle for Alex"
+  whab "My budget" trnx note TRANSACTION_ID --append "Bicycle repair"
   whab "My budget" history list
   whab "My budget" trnx history TRANSACTION_ID
   whab "My budget" history sessions --agent Codex

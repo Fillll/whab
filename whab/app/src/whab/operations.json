@@ -3485,7 +3485,7 @@
         {
           "input": {
             "transactionId": "fictional-bicycle",
-            "text": "Bicycle for Alex"
+            "text": "Bicycle repair"
           },
           "output": null
         }
