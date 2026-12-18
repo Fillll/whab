@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.116.1 — 2026-12-17
+
+PR: [#271](https://github.com/Fillll/whab/pull/271)
+
+- Add critical name constraints to new local HTTPS CAs. Clients that enforce them restrict trust to the `localhost` DNS subtree and `127.0.0.1`. Existing CAs are preserved. See [Local HTTPS](../docs/usage.md#local-https) for replacement steps.
+- Update pypdf to 7.4.1 for resource-exhaustion fixes in PDF parsing.
+
 ## 2.116.0 — 2026-12-15
 
 PR: [#268](https://github.com/Fillll/whab/pull/268)

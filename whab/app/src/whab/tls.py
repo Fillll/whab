@@ -97,6 +97,10 @@ def prepare_local_tls(home, cert_file=None, key_file=None):
             .public_key(authority_key.public_key()).serial_number(x509.random_serial_number())
             .not_valid_before(now - timedelta(minutes=5)).not_valid_after(now + timedelta(days=3650))
             .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
+            # Clients that enforce constraints on a trust anchor check these subtrees.
+            .add_extension(x509.NameConstraints(permitted_subtrees=[
+                x509.DNSName("localhost"), x509.IPAddress(ipaddress.ip_network("127.0.0.1/32")),
+            ], excluded_subtrees=None), critical=True)
             .add_extension(x509.SubjectKeyIdentifier.from_public_key(authority_key.public_key()), critical=False)
             .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(authority_key.public_key()), critical=False)
             .add_extension(x509.KeyUsage(
