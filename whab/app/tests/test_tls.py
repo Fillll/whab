@@ -11,6 +11,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
 
 from whab import __main__ as cli
 from whab.config import Settings
@@ -64,6 +65,55 @@ def test_generated_certificate_supports_a_verified_tls_connection(tmp_path):
         with client_context.wrap_socket(client_socket, server_hostname="127.0.0.1") as connection:
             assert connection.recv(100) == b"verified local HTTPS"
         served.result(timeout=5)
+
+
+def test_local_ca_is_limited_to_this_device(tmp_path):
+    prepare_local_tls(tmp_path)
+    authority = x509.load_pem_x509_certificate((tmp_path / "tls/ca.crt").read_bytes())
+    constraints = authority.extensions.get_extension_for_class(x509.NameConstraints)
+    assert constraints.critical
+    assert constraints.value.permitted_subtrees == [
+        x509.DNSName("localhost"), x509.IPAddress(ipaddress.ip_network("127.0.0.1/32")),
+    ]
+    assert constraints.value.excluded_subtrees is None
+
+
+@pytest.mark.parametrize("hostname,name", [
+    ("bank.example.org", x509.DNSName("bank.example.org")),
+    ("192.0.2.1", x509.IPAddress(ipaddress.ip_address("192.0.2.1"))),
+    ("::1", x509.IPAddress(ipaddress.ip_address("::1"))),
+])
+def test_local_ca_key_cannot_impersonate_another_host(tmp_path, hostname, name):
+    prepare_local_tls(tmp_path)
+    authority = x509.load_pem_x509_certificate((tmp_path / "tls/ca.crt").read_bytes())
+    authority_key = serialization.load_pem_private_key((tmp_path / "tls/ca.key").read_bytes(), password=None)
+    key = ec.generate_private_key(ec.SECP256R1())
+    now = datetime.now(UTC)
+    certificate = (
+        x509.CertificateBuilder().subject_name(x509.Name([])).issuer_name(authority.subject)
+        .public_key(key.public_key()).serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(minutes=5)).not_valid_after(now + timedelta(days=1))
+        .add_extension(x509.SubjectAlternativeName([name]), critical=True)
+        .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(authority_key.public_key()), critical=False)
+        .sign(authority_key, hashes.SHA256())
+    )
+    cert_path, key_path = tmp_path / "other.crt", tmp_path / "other.key"
+    cert_path.write_bytes(certificate.public_bytes(serialization.Encoding.PEM))
+    key_path.write_bytes(key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption(),
+    ))
+    server_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    server_context.load_cert_chain(cert_path, key_path)
+    client_context = ssl.create_default_context(cafile=tmp_path / "tls/ca.crt")
+    client_in, server_in = ssl.MemoryBIO(), ssl.MemoryBIO()
+    client = client_context.wrap_bio(client_in, server_in, server_hostname=hostname)
+    server = server_context.wrap_bio(server_in, client_in, server_side=True)
+    with pytest.raises(ssl.SSLWantReadError):
+        client.do_handshake()
+    with pytest.raises(ssl.SSLWantReadError):
+        server.do_handshake()
+    with pytest.raises(ssl.SSLCertVerificationError, match="permitted subtree violation"):
+        client.do_handshake()
 
 
 def test_ca_certificate_is_not_accepted_as_a_server_certificate(tmp_path):
