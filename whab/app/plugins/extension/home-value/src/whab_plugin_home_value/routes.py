@@ -12,7 +12,8 @@ from .valuation import HomeValue
 
 _DEMO = {
     "enabled": False, "account": None, "accounts": [], "address": "", "hasKey": False, "value": None, "low": None,
-    "high": None, "lookedUpOn": None, "enteredOn": None, "pending": None, "lookupsThisMonth": 0, "changed": False,
+    "high": None, "lookedUpOn": None, "enteredOn": None, "pending": None, "lookupsThisMonth": 0, "lookupLimit": 10,
+    "lookupFailure": None, "changed": False,
 }
 
 
@@ -47,9 +48,11 @@ def router(context):
             return home.configure(body.accountId, body.accountName, body.address, body.apiKey)
         if body.action == "enter-value":
             return home.enter(body.value)
+        if body.action == "confirm":
+            return home.confirm(body.value)
         return {
             "status": home.status, "update": home.update, "refresh-due": home.refresh_due,
-            "confirm": home.confirm, "discard": home.discard, "turn-off": home.turn_off,
+            "discard": home.discard, "turn-off": home.turn_off,
         }[body.action]()
 
     return routes

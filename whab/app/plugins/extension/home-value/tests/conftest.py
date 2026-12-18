@@ -55,6 +55,11 @@ class Home:
     def balance(self, identifier):
         return next(row["balance"] for row in self.rows("accounts") if row["id"] == identifier)
 
+    def confirm(self):
+        """Use the estimate now waiting, as the form does."""
+        pending = self.value.status()["pending"]
+        return self.value.confirm(pending and pending["value"])
+
     def look_up(self, *replies):
         self.replies.extend(replies)
         return self.value.update()
@@ -73,6 +78,6 @@ def tracked(home):
     home.id = home.account()
     home.value.configure(home.id, None, ADDRESS, "fictional-key")
     home.look_up(40000000)
-    home.value.confirm()
+    home.confirm()
     home.calls.clear()
     return home

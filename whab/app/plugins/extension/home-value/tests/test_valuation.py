@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from threading import Event, Thread
 
 import pytest
-from whab_plugin_home_value.rentcast import Estimate
+from whab_plugin_home_value.rentcast import DetailsError, Estimate
 
 from whab.plugins import StoreError
 
@@ -19,21 +19,21 @@ def test_first_estimate_waits_for_confirmation(home):
     status = home.look_up(Estimate(40500000, 37200000, 43800000))
     assert status["pending"] == {"value": 40500000, "low": 37200000, "high": 43800000}
     assert status["value"] is None and not status["changed"] and home.balance(identifier) == 0
-    status = home.value.confirm()
+    status = home.confirm()
     assert home.balance(identifier) == 40500000
     assert status == {
         "enabled": True, "account": {"id": identifier, "name": "Example house"},
         "accounts": [{"id": identifier, "name": "Example house"}], "address": ADDRESS, "hasKey": True,
         "value": 40500000, "low": 37200000, "high": 43800000, "lookedUpOn": "2026-12-17", "enteredOn": None,
-        "pending": None, "lookupsThisMonth": 1, "changed": True,
+        "pending": None, "lookupsThisMonth": 1, "lookupLimit": 10, "lookupFailure": None, "changed": True,
     }
     assert home.calls == [(ADDRESS, "fictional-key")]
 
 
 def test_confirming_or_discarding_twice_is_harmless(tracked):
     tracked.look_up(60000000)
-    assert tracked.value.confirm()["changed"]
-    assert not tracked.value.confirm()["changed"]
+    assert tracked.confirm()["changed"]
+    assert not tracked.confirm()["changed"]
     tracked.look_up(90000000)
     assert tracked.value.discard()["pending"] is None
     assert tracked.value.discard()["value"] == 60000000
@@ -122,23 +122,63 @@ def test_failure_keeps_value_and_waits_a_day(tracked):
     tracked.day += timedelta(days=40)
     before = tracked.value.status()
     tracked.replies.append(StoreError("RentCast is limiting requests. Try again later."))
-    with pytest.raises(StoreError, match="limiting"):
-        tracked.value.refresh_due()
-    after = tracked.value.status()
-    assert {**after, "lookupsThisMonth": 0} == {**before, "lookupsThisMonth": 0} and after["lookupsThisMonth"] == 1
-    assert tracked.private.read()["failedOn"] == "2027-01-26"
-    tracked.value.refresh_due()
+    after = tracked.value.refresh_due()
+    failure = {"on": "2027-01-26", "message": "RentCast is limiting requests. Try again later.", "stopped": False}
+    assert after == {**before, "lookupsThisMonth": 1, "lookupFailure": failure}
+    assert tracked.value.refresh_due() == after and len(tracked.calls) == 1
+    # Asking again is the person's choice; a good answer clears the message.
+    assert tracked.look_up(40100000)["lookupFailure"] is None
+
+
+def test_a_refused_key_or_unknown_address_stops_automatic_lookups(tracked):
+    tracked.day += timedelta(days=40)
+    tracked.replies.append(DetailsError("RentCast refused the key."))
+    assert tracked.value.refresh_due()["lookupFailure"]["stopped"] is True
+    for _ in range(12):
+        tracked.day += timedelta(days=1)
+        assert tracked.value.refresh_due()["lookupFailure"]["message"] == "RentCast refused the key."
     assert len(tracked.calls) == 1
-    # Asking again is the person's choice; the next day is automatic again.
-    tracked.look_up(40100000)
-    assert "failedOn" not in tracked.private.read()
+    # Saving the details again starts automatic lookups once more.
+    assert tracked.value.configure(tracked.id, None, ADDRESS, "another-key")["lookupFailure"] is None
+    tracked.replies.append(41000000)
+    assert tracked.value.refresh_due()["changed"]
+
+
+def test_a_failure_to_record_is_not_hidden_by_an_automatic_lookup(tracked, monkeypatch):
+    tracked.day += timedelta(days=40)
+    tracked.replies.append(41000000)
+
+    def busy(*args, **options):
+        raise StoreError("The ledger is busy.")
+
+    monkeypatch.setattr(tracked.service, "command", busy)
+    with pytest.raises(StoreError, match="busy"):
+        tracked.value.refresh_due()
+
+
+@pytest.mark.parametrize("failure", [
+    "yesterday", {}, {"on": "20261217", "message": "x", "stopped": False}, {"on": "2026-12-17", "message": 4, "stopped": False},
+    {"on": "2026-12-17", "message": "x", "stopped": "no"}, {"on": None, "message": "x", "stopped": True},
+])
+def test_an_unreadable_saved_failure_is_ignored(tracked, failure):
+    tracked.private.write({**tracked.private.read(), "failure": failure})
+    assert tracked.value.status()["lookupFailure"] is None
+
+
+def test_only_the_estimate_the_person_saw_is_used(tracked):
+    tracked.look_up(60000000)
+    tracked.look_up(90000000)  # Another tab asked again.
+    for seen in (60000000, None):
+        status = tracked.value.confirm(seen)
+        assert status["pending"]["value"] == 90000000 and not status["changed"]
+        assert tracked.balance(tracked.id) == 40000000
+    assert tracked.value.confirm(90000000)["value"] == 90000000
 
 
 def test_the_day_after_a_failure_is_automatic_again(tracked):
     tracked.day += timedelta(days=40)
     tracked.replies.extend([StoreError("later"), 41000000])
-    with pytest.raises(StoreError):
-        tracked.value.refresh_due()
+    assert tracked.value.refresh_due()["lookupFailure"]["message"] == "later"
     tracked.day += timedelta(days=1)
     assert tracked.value.refresh_due()["changed"]
 
@@ -268,7 +308,7 @@ def test_changed_balance_before_confirm(home):
     home.command("add_transaction", accountId=identifier, date="2026-12-17", merchant="Correction", amount=-200000,
                  categoryId=None, note="")
     assert home.balance(identifier) == 40200000
-    home.value.confirm()
+    home.confirm()
     assert home.balance(identifier) == 41000000
     assert -800000 in [row["amount"] for row in home.rows("transactions")]
 

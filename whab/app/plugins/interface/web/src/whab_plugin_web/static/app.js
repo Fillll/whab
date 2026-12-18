@@ -185,9 +185,9 @@ initAccountSettings({
   },
 });
 
-let historyChanged = false;
-initBudgetHistory({api, getContext, beforeChange: requireSavedEdits, onChanged: () => {historyChanged = true;}});
-document.getElementById('settings-dialog').addEventListener('close', () => {if (historyChanged) location.reload();});
+let budgetChanged = false;
+initBudgetHistory({api, getContext, beforeChange: requireSavedEdits, onChanged: () => {budgetChanged = true;}});
+document.getElementById('settings-dialog').addEventListener('close', () => {if (budgetChanged) location.reload();});
 const settingsNavigation = initSettingsNavigation({beforeOpen: () => accountNavigation.cancelPending()});
 if (!getContext().household || getContext().workspace !== 'demo') initAudit({api, getContext, pageUrl, settingsNavigation});
 initHouseholdAccess({api, getContext, settingsNavigation, requireSavedEdits});
@@ -566,7 +566,7 @@ function renderPluginSettings(dialog, settings) {
     return;
   }
   if (dialog.dataset.pluginId === 'home-value') {
-    void initAssetValue(dialog, content, 'home-value').catch(failure => {
+    void initAssetValue(dialog, content, 'home-value', () => {budgetChanged = true;}).catch(failure => {
       const error = dialog.querySelector('[data-plugin-settings-error]'); error.textContent = failure.message; error.hidden = false;
     });
     return;

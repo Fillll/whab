@@ -6,7 +6,7 @@ Keep one US home's value current in net worth, using [RentCast](https://www.rent
 
 1. Create a RentCast account and an API key. RentCast currently includes 50 free requests a month and charges for more; check its pricing first.
 2. Open **Home value → Settings**. Choose a manual Home account in US dollars, or name a new one.
-3. Enter the address on one line (street, city, state and ZIP code) and the key, then choose **Save**.
+3. Enter the address on one line (street, city, state and ZIP code) and the key, then choose **Save details**.
 4. Choose **Update value**, check the first estimate, then choose **Use this value**.
 
 To track a value without RentCast, choose an account and enter the value yourself.
@@ -15,8 +15,9 @@ To track a value without RentCast, choose an account and enter the value yoursel
 
 - When you open the budget and the last lookup is more than 30 days old, WHAB asks RentCast for a new estimate. **Update value** asks at any time. A value you typed in also waits 30 days.
 - The difference is recorded as one reviewed **Home value update** entry in the **Value changes** category. The account is off budget, so income, spending and assignments don't change. No difference means no entry.
-- A change above 25% waits until you confirm it.
-- If RentCast can't answer, the last value and date stay. WHAB doesn't try again automatically that day.
+- A change above 25% waits until you confirm it. WHAB reminds you each time you open the budget.
+- If RentCast can't answer, the last value and date stay, and the settings page shows what went wrong. WHAB doesn't try again automatically that day.
+- If RentCast refuses the key or finds no estimate for the address, automatic lookups pause until you save the details again or **Update value** works.
 - WHAB makes at most 10 requests a month for each budget. Failed requests count.
 - **Turn off lookups** removes the address and key. The account, its value and its history stay.
 

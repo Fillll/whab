@@ -5,7 +5,7 @@ from urllib.parse import quote, quote_plus
 
 import httpx
 import pytest
-from whab_plugin_home_value.rentcast import Estimate, fetch_estimate
+from whab_plugin_home_value.rentcast import DetailsError, Estimate, fetch_estimate
 
 from whab.plugins import StoreError
 
@@ -80,6 +80,15 @@ def test_failures_use_our_words(reply, message):
     # A traceback must not print the provider's own error beside ours.
     assert failure.value.__cause__ is None
     assert failure.value.__context__ is None or failure.value.__suppress_context__
+
+
+@pytest.mark.parametrize("code,lasting", [
+    (400, True), (404, True), (401, True), (403, True), (429, False), (500, False), (504, False),
+])
+def test_only_a_refused_key_or_address_needs_new_details(code, lasting):
+    with pytest.raises(StoreError) as failure:
+        lookup(httpx.Response(code))
+    assert isinstance(failure.value, DetailsError) is lasting
 
 
 def test_nothing_private_is_logged(caplog):

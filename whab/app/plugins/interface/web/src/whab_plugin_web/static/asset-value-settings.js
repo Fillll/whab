@@ -25,7 +25,7 @@ function amount(tag, text) {
 }
 const range = ({low, high}) => low === null || high === null ? '' : `${dollars(low)} to ${dollars(high)}`;
 
-export async function initAssetValue(dialog, content, pluginId) {
+export async function initAssetValue(dialog, content, pluginId, onRecorded = () => {}) {
   const note = dialog.querySelector('[data-plugin-settings-status]');
   const error = dialog.querySelector('[data-plugin-settings-error]');
   const readOnly = dialog.dataset.pluginReadOnly === 'true';
@@ -44,9 +44,12 @@ export async function initAssetValue(dialog, content, pluginId) {
     if (busy || readOnly) return;
     busy = true; error.hidden = true; note.textContent = waiting; lock(true);
     try {
+      const before = data.account?.id;
       data = await request(pluginId, action, typeof values === 'function' ? values() : values);
+      if (data.changed || (data.account && data.account.id !== before)) onRecorded();
       render(); note.textContent = done(data);
     } catch (failure) {
+      if (action === 'update') { data = await request(pluginId, 'status').catch(() => data); render(); }
       note.textContent = ''; error.textContent = failure.message; error.hidden = false;
       error.scrollIntoView({block: 'nearest'});
     } finally { busy = false; lock(false); }
@@ -77,13 +80,22 @@ export async function initAssetValue(dialog, content, pluginId) {
     if (data.enabled) actions.append(button('Update value', () => act('update', {}, 'Looking up the value…', result), data.pending ? 'secondary' : 'primary'));
     section.append(actions);
     if (data.hasKey) actions.append(button('Turn off lookups', () => askToTurnOff(actions)));
+    section.append(...lookupNotes());
     const typed = form('value', () => act('enter-value', () => ({value: cents(input.value)}), 'Saving…', result));
     const input = field(typed, 'Enter a value yourself (US dollars)', 'value'); input.inputMode = 'decimal'; input.autocomplete = 'off';
     const save = element('button', 'Save value', 'button secondary'); save.type = 'submit'; typed.append(save);
     section.append(typed);
     return section;
   }
+  function lookupNotes() {
+    const notes = [], failure = data.lookupFailure;
+    if (failure) notes.push(element('p', `Lookup failed ${day(failure.on)}. ${failure.message}${failure.stopped ? ' Automatic lookups are paused until you save the details again or a lookup works.' : ''}`, 'settings-notice'));
+    if (data.enabled) notes.push(element('p', `${data.lookupsThisMonth} of ${data.lookupLimit} lookups used this month.`, 'settings-notice'));
+    return notes;
+  }
   function pendingChoice() {
+    const shown = data.pending.value;
+    const saved = value => value.pending ? 'A newer estimate arrived. Check it before you choose.' : value.value === shown ? 'Value saved.' : 'That estimate is no longer waiting. Nothing changed.';
     const choice = element('div', '', 'asset-value-pending'), sentence = element('p');
     sentence.append(element('span', 'RentCast estimates '), amount('strong', dollars(data.pending.value)));
     if (range(data.pending)) sentence.append(element('span', ', likely '), amount('span', range(data.pending)));
@@ -92,7 +104,7 @@ export async function initAssetValue(dialog, content, pluginId) {
     else if (!change) sentence.append(element('span', ', the same as the current value.'));
     else sentence.append(element('span', '. That is '), amount('span', dollars(Math.abs(change))), element('span', `${change > 0 ? ' more' : ' less'} than the current value.`));
     const actions = element('div', '', 'llm-profile-actions');
-    actions.append(button('Use this value', () => act('confirm', {}, 'Saving…', () => 'Value saved.'), 'primary'),
+    actions.append(button('Use this value', () => act('confirm', {value: shown}, 'Saving…', saved), 'primary'),
       button(data.value === null ? 'Not now' : 'Keep current value', () => act('discard', {}, 'Saving…', () => 'Estimate dismissed.')));
     choice.append(sentence, actions); return choice;
   }
@@ -127,6 +139,10 @@ export async function initAssetValue(dialog, content, pluginId) {
     if (data.enabled) {
       const more = element('details', '', 'llm-disclosure'); more.append(element('summary', 'Account, address and key'), detailsForm()); parts.push(more);
     } else parts.push(detailsForm());
+    if (!data.account && data.hasKey) {
+      const actions = element('div', '', 'llm-profile-actions');
+      actions.append(button('Turn off lookups', () => askToTurnOff(actions))); parts.push(actions);
+    }
     content.replaceChildren(...parts); lock(false);
   }
   render();
@@ -138,6 +154,9 @@ export async function refreshIfDue(pluginId) {
   const {workspace, household} = getContext();
   if (!page || page.dataset.pluginReadOnly === 'true' || household || workspace !== 'personal') return;
   try {
-    if ((await request(pluginId, 'refresh-due')).changed) notify(`${NAMES[pluginId]} updated. Reload to see it.`);
-  } catch { /* The last value stays, and the settings page shows its date. */ }
+    const data = await request(pluginId, 'refresh-due'), name = NAMES[pluginId], place = `Settings → Plugins → ${name}`;
+    if (data.changed) notify(`${name} updated. Reload to see it.`);
+    else if (data.pending) notify(`A new ${name.toLowerCase()} estimate is waiting. Check it in ${place}.`);
+    else if (data.enabled && data.lookupFailure?.stopped) notify(`${name} lookups are paused. Check the details in ${place}.`);
+  } catch { /* The last value stays, and the settings page shows why a lookup failed. */ }
 }

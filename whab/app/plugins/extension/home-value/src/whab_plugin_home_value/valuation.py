@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from whab.plugins import StoreError
 
-from .rentcast import Estimate, fetch_estimate
+from .rentcast import DetailsError, Estimate, fetch_estimate
 
 WORKSPACE = "personal"
 STATE_FILE = "home-value.json"
@@ -41,6 +41,18 @@ def _load(raw):
     except (ValueError, TypeError, KeyError, AttributeError):
         pass
     return dict(_EMPTY)
+
+
+def _failure(details):
+    """Why the last lookup failed, when the private file holds a readable reason."""
+    failure = details.get("failure")
+    try:
+        if (type(failure["message"]) is str and type(failure["stopped"]) is bool
+                and date.fromisoformat(failure["on"]).isoformat() == failure["on"]):
+            return {name: failure[name] for name in ("on", "message", "stopped")}
+    except (KeyError, TypeError, ValueError):
+        pass
+    return None
 
 
 def _eligible(row):
@@ -152,7 +164,8 @@ class HomeValue:
             "accounts": [{"id": row["id"], "name": row["name"]} for row in accounts],
             "address": address, "hasKey": bool(key), "value": account and account["balance"] or None,
             **{name: state[name] for name in ("low", "high", "lookedUpOn", "enteredOn", "pending")},
-            "lookupsThisMonth": self._lookups(details)[1], "changed": changed,
+            "lookupsThisMonth": self._lookups(details)[1], "lookupLimit": MONTHLY_LOOKUPS,
+            "lookupFailure": _failure(details), "changed": changed,
         }
 
     def configure(self, account_id: str | None, account_name: str | None, address: str, key: str | None) -> dict:
@@ -171,7 +184,7 @@ class HomeValue:
             details, state = self._details(), self._state()
             same_home = (account_id is not None and state["accountId"] == account_id
                          and details.get("address") == address)
-            details.pop("failedOn", None)
+            details.pop("failure", None)
             self._private.write({**details, "address": address, **({"key": key} if key else {})})
             if not same_home:
                 if account_id is None:
@@ -191,13 +204,19 @@ class HomeValue:
             return self.status(self._look_up())
 
     def refresh_due(self) -> dict:
-        """Look up the value only when the last one is over 30 days old."""
+        """Look up the value only when the last one is over 30 days old. A failed lookup is in the status."""
         with self._lock:
-            return self.status(self._is_due() and self._look_up())
+            try:
+                return self.status(self._is_due() and self._look_up())
+            except StoreError:
+                if self._failure is None:
+                    raise
+                return self.status()
 
     def _is_due(self):
         state, details, today = self._state(), self._details(), self._today()
-        if (state["pending"] or details.get("failedOn") == today.isoformat()
+        failure = _failure(details)
+        if (state["pending"] or failure and (failure["stopped"] or failure["on"] == today.isoformat())
                 or not details.get("address") or not details.get("key")
                 or self._lookups(details)[1] >= MONTHLY_LOOKUPS or self._account(state) is None):
             return False
@@ -205,6 +224,7 @@ class HomeValue:
         return latest is None or not 0 <= (today - date.fromisoformat(latest)).days <= REFRESH_DAYS
 
     def _look_up(self):
+        self._failure = None
         state, details = self._state(), self._details()
         address, key = details.get("address"), details.get("key")
         if not address or not key:
@@ -217,16 +237,16 @@ class HomeValue:
         # Count before asking, so a crash or failure can never allow extra paid requests.
         details["lookups"] = {month: count + 1}
         self._private.write(details)
-        self._failure = None
         try:
             estimate = self._fetch(address, key)
         except StoreError as error:
             self._failure = str(error)
-            self._private.write({**details, "failedOn": self._today().isoformat()})
+            self._private.write({**details, "failure": {
+                "on": self._today().isoformat(), "message": self._failure, "stopped": isinstance(error, DetailsError)}})
             raise
         finally:
             self._finished += 1
-        if details.pop("failedOn", None):
+        if details.pop("failure", None):
             self._private.write(details)
         return self._receive(state, {"value": estimate.value, "low": estimate.low, "high": estimate.high})
 
@@ -244,10 +264,11 @@ class HomeValue:
         self._save(state)
         return changed
 
-    def confirm(self) -> dict:
+    def confirm(self, value: int | None) -> dict:
+        """Use the waiting estimate, but only if it is still the one the person saw."""
         with self._lock:
             state = self._state()
-            if state["pending"] is None:
+            if state["pending"] is None or state["pending"]["value"] != value:
                 return self.status()
             changed = self._accept(state, state["pending"])
             self._save(state)

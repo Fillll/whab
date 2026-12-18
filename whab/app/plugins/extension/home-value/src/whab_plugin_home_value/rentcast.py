@@ -23,6 +23,10 @@ _FAILURES = {
 }
 
 
+class DetailsError(StoreError):
+    """RentCast answered, and asking again with the same key and address won't help."""
+
+
 @dataclass(frozen=True, slots=True)
 class Estimate:
     """Integer US cents, with a likely range when RentCast supplies a usable one."""
@@ -57,7 +61,8 @@ def _read(client, address, key):
     with client.stream("GET", URL, params={"address": address},
                        headers={"X-Api-Key": key, "Accept": "application/json"}) as response:
         if response.status_code != 200:
-            raise StoreError(_FAILURES.get(response.status_code, UNREACHABLE))
+            message = _FAILURES.get(response.status_code, UNREACHABLE)
+            raise (DetailsError if message in (_NOT_FOUND, _REFUSED) else StoreError)(message)
         raw = bytearray()
         for chunk in response.iter_bytes():
             raw += chunk

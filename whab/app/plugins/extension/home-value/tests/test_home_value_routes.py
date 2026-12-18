@@ -67,8 +67,7 @@ def open_budget(tmp_path, monkeypatch):
 def set_up(send, prices, dollars=400000):
     prices.append(dollars)
     send("configure", accountName="Example house", address=ADDRESS, apiKey=KEY)
-    send("update")
-    return send("confirm")
+    return send("confirm", value=send("update")["pending"]["value"])
 
 
 def test_setup_update_and_confirm(open_budget, prices):
@@ -80,6 +79,7 @@ def test_setup_update_and_confirm(open_budget, prices):
         assert send("update")["changed"]
         prices.append(900000)
         assert send("update")["pending"]["value"] == 90000000
+        assert send("confirm", value=60000000)["pending"]["value"] == 90000000
         assert send("discard")["pending"] is None
         assert send("refresh-due")["changed"] is False
         assert send("enter-value", value=42000000)["value"] == 42000000
