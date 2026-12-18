@@ -42,7 +42,7 @@ def add_rename_parser(actions):
 def add_note_parser(actions):
     parser = actions.add_parser('note', help='Append text to one transaction memo without replacing existing text',
         description='Append exactly one newline when the saved note is nonempty, then the supplied text verbatim. Preserve imported YNAB notes and every unrelated field, including merchant whitespace and review/category attribution.',
-        epilog='Examples (fictional):\n  whab "My budget" trnx note TRANSACTION_ID --append "Bicycle for Alex"\n  whab "My budget" trnx note TRANSACTION_ID --append "User-supplied wording" --agent Codex --batch memo-cleanup\n\n'
+        epilog='Examples (fictional):\n  whab "My budget" trnx note TRANSACTION_ID --append "Bicycle repair"\n  whab "My budget" trnx note TRANSACTION_ID --append "User-supplied wording" --agent Codex --batch memo-cleanup\n\n'
                'Use a stable ID from trnx list; no merchant/name inference. Empty text, missing/deleted transactions and a final memo over 1000 characters are refused without mutation. '
                'An existing trailing newline is preserved: the command still adds one newline. No text is trimmed, normalized or deduplicated by content. '
                'A new intent can deliberately append the same text again; an exact successful request replay cannot. ' + RECOVERY,
