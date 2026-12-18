@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.117.0 — 2026-12-18
+
+PR: [#272](https://github.com/Fillll/whab/pull/272)
+
+- Include the optional Home value plugin, disabled by default, to keep one US home's value current in net worth. See [Track a home's value](../docs/usage.md#track-a-homes-value).
+
 ## 2.116.1 — 2026-12-17
 
 PR: [#271](https://github.com/Fillll/whab/pull/271)

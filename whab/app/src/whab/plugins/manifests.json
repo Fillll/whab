@@ -1,5 +1,5 @@
 {
-  "source_ref": "945531af27be12417d483a6fdec5792447306f09",
+  "source_ref": "5de1ee56e4d5933d37bdf486571e2bc06cd16b0d",
   "plugins": [
     {
       "schema_version": 1,
@@ -88,6 +88,15 @@
       "id": "example-ui",
       "category": "example",
       "dependencies": []
+    },
+    {
+      "schema_version": 1,
+      "id": "home-value",
+      "category": "extension",
+      "dependencies": [],
+      "process_config": [
+        "HOME_VALUE_DIR"
+      ]
     },
     {
       "schema_version": 1,

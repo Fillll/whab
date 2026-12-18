@@ -1,5 +1,12 @@
 # Web interface plugin changelog
 
+## 1.98.0 — 2026-12-18
+
+PR: [#272](https://github.com/Fillll/whab/pull/272)
+
+- Add the Home value settings form, with the estimate and its range, confirmation of large changes, the reason for a failed lookup and the number of lookups used this month.
+- Remind people about an estimate waiting for confirmation when a budget opens. Reload the page when Settings closes after a value is recorded, so net worth is current.
+
 ## 1.97.1 — 2026-12-16
 
 PR: [#269](https://github.com/Fillll/whab/pull/269)

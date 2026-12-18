@@ -17,6 +17,7 @@ import {initAccountList} from './account-list.js';
 import {initSidebarOrder} from './sidebar-order.js';
 import {bindLogos} from './logo-images.js';
 import {initAiCredentials} from './ai-credentials-settings.js';
+import {initAssetValue, refreshIfDue} from './asset-value-settings.js';
 import {initInsightMonths} from './insight-months.js';
 import {initPaceControls} from './spending-pace.js';
 import {initMonthlyInsights} from './monthly-insights.js';
@@ -184,9 +185,9 @@ initAccountSettings({
   },
 });
 
-let historyChanged = false;
-initBudgetHistory({api, getContext, beforeChange: requireSavedEdits, onChanged: () => {historyChanged = true;}});
-document.getElementById('settings-dialog').addEventListener('close', () => {if (historyChanged) location.reload();});
+let budgetChanged = false;
+initBudgetHistory({api, getContext, beforeChange: requireSavedEdits, onChanged: () => {budgetChanged = true;}});
+document.getElementById('settings-dialog').addEventListener('close', () => {if (budgetChanged) location.reload();});
 const settingsNavigation = initSettingsNavigation({beforeOpen: () => accountNavigation.cancelPending()});
 if (!getContext().household || getContext().workspace !== 'demo') initAudit({api, getContext, pageUrl, settingsNavigation});
 initHouseholdAccess({api, getContext, settingsNavigation, requireSavedEdits});
@@ -564,6 +565,12 @@ function renderPluginSettings(dialog, settings) {
     });
     return;
   }
+  if (dialog.dataset.pluginId === 'home-value') {
+    void initAssetValue(dialog, content, 'home-value', () => {budgetChanged = true;}).catch(failure => {
+      const error = dialog.querySelector('[data-plugin-settings-error]'); error.textContent = failure.message; error.hidden = false;
+    });
+    return;
+  }
   if (dialog.dataset.pluginId === 'subscriptions') {
     const opener = settingsText('button', 'Open subscriptions', 'button secondary');
     opener.type = 'button';
@@ -765,4 +772,5 @@ const uiViews = budgetDialog && createUIViews({
 void uiViews?.start();
 window.addEventListener('pagehide', () => uiViews?.stop());
 
+void refreshIfDue('home-value');
 subscriptionsWorkspace = initSubscriptions();
