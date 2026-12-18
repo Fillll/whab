@@ -55,7 +55,7 @@ def test_unsafe_budget_ids_are_refused(root, identifier):
 def test_damaged_details_are_reported_without_their_contents(root, raw):
     root.mkdir(parents=True)
     (root / "budget-1.json").write_bytes(raw)
-    with pytest.raises(StoreError, match="^The saved home value details are damaged. Turn off Home value and set it up again.$"):
+    with pytest.raises(StoreError, match="^The saved home value details are damaged. Enter your address and key again.$"):
         PrivateDetails("budget-1", root).read()
 
 

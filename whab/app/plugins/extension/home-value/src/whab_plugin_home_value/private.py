@@ -3,14 +3,13 @@
 import json
 import os
 import re
-import stat
 import tempfile
 from pathlib import Path
 
 from whab.plugins import StoreError
 
 MAX_BYTES = 64 * 1024
-_DAMAGED = "The saved home value details are damaged. Turn off Home value and set it up again."
+_DAMAGED = "The saved home value details are damaged. Enter your address and key again."
 _UNREADABLE = "The home value details could not be read on this computer."
 _UNSAVED = "The home value details could not be saved on this computer."
 
@@ -38,8 +37,6 @@ class PrivateDetails:
         try:
             descriptor = os.open(self._path, os.O_RDONLY | os.O_NOFOLLOW)
             with os.fdopen(descriptor, "rb") as source:
-                if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
-                    raise StoreError(_UNREADABLE)
                 raw = source.read(MAX_BYTES + 1)
         except FileNotFoundError:
             return {}
