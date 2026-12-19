@@ -6281,3 +6281,23 @@ dialog.audit-panel {
   .properties :is(input:not([type=checkbox]),select,textarea) { font-size: 16px; }
   .properties .button { min-height: 42px; }
 }
+
+.property-picker { border: 0; min-width: 0; padding: 0; margin: 0; }
+.property-picker legend { font-size: 17px; font-weight: 600; }
+.property-candidate { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between; text-align: left; background: var(--surface); color: var(--ink); width: 100%; padding: 13px 10px; border: 0; border-bottom: 1px solid var(--line); font-size: 14px; cursor: pointer; }
+.property-candidate span { flex: 1 1 240px; }
+.property-candidate:hover { background: var(--row-hover); }
+.properties [data-picked] { margin-top: 14px; font-weight: 600; color: var(--ink); }
+.properties .property-line { display: grid; grid-template-columns: 1.1fr .85fr 1fr auto; gap: 12px; align-items: end; font-size: 13px; margin: 14px 0; }
+.properties .property-line label { min-width: 0; }
+.properties .property-line button { min-height: 42px; }
+.properties .property-bill { margin-top: 24px; }
+.properties .property-event .button-group { margin-top: 12px; }
+.properties [data-more-payments][hidden] { display: none; }
+.properties [data-payment-options]:not(:empty) { max-height: 285px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; margin-top: 12px; }
+@media (max-width: 900px) {
+  .properties .property-line { grid-template-columns: repeat(2, minmax(0,1fr)); border-top: 1px solid var(--line); padding-top: 12px; }
+}
+@media (max-width: 480px) {
+  .properties .property-line { grid-template-columns: minmax(0,1fr); }
+}

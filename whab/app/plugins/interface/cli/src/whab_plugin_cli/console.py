@@ -461,6 +461,12 @@ def main(argv=None):
         else:
             with audit_commands.context.set(audit_commands.metadata(args)):
                 result = execute(args, *configuration(args))
+        if (getattr(args, "command", None) == "property"
+                and getattr(args, "activity_action", None) == "download" and args.output == "-"):
+            if sys.stdout.buffer.write(result) != len(result):
+                raise CommandError("Incomplete PDF output. Discard the partial file.")
+            sys.stdout.buffer.flush()
+            return 0
         if getattr(args, "audit_view", None) and args.format == "table":
             print(audit_commands.table(result))
         elif args.scope == "runtime" and args.format == "table":

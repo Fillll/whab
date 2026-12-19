@@ -128,3 +128,125 @@ def test_household_property_isolation_and_personal_workspace(tmp_path, role):
         assert not second.transactions("personal") and not service.transactions("personal")
         assert client.post(path+"/api/property",json=body(service,maple)).status_code == (200 if role=="edit" else 403)
         assert get(service,maple["propertyId"])["balance"] == (19200000 if role=="edit" else 18000000)
+        send,pdf=evidence_body(service,maple)
+        evidence=path+"/api/property/evidence"
+        direct=send(client,evidence)
+        assert direct.status_code==(200 if role=="edit" else 403)
+        if role=="view":
+            direct=send(local,evidence)
+        doc=direct.json()["data"]["property"]["documents"][0]
+        params={"documentId":doc["documentId"],"accountId":maple["accountId"],"propertyId":maple["propertyId"]}
+        assert client.get(evidence,params=params).content==pdf
+        assert client.get(other_path+"/api/property/evidence",params=params).status_code==403
+        assert send(client,other_path+"/api/property/evidence").status_code==403
+        assert send(local,other_path+"/api/property/evidence").status_code==403
+        assert client.get(path+"/api/local/v1/property/evidence",params=params).status_code in (403,404)
+        for headers in ({},{"X-WHAB-Page-Fragment":"1"}):
+            activity=client.get(url+"&property_action=activity",headers=headers)
+            assert activity.status_code==200 and "closing.pdf" in activity.text
+            assert ("Attach PDF" in activity.text)==(role=="edit")
+            form=client.get(url+"&property_action=payment_set",headers=headers)
+            assert ("data-find-payments" in form.text)==(role=="edit")
+
+
+def evidence_body(service,home,**overrides):
+    import json
+    from base64 import b64encode
+    from io import BytesIO
+
+    from pypdf import PdfWriter
+
+    writer=PdfWriter()
+    writer.add_blank_page(width=110,height=90)
+    target=BytesIO()
+    writer.write(target)
+    fields = {"requestId":"attach-1","budgetId":service.budget_id,"propertyId":home["propertyId"],
+        "accountId":home["accountId"], "currency":"USD","target":"property","targetId":home["propertyId"],
+        "kind":"closing","filename":"closing.pdf",**overrides}
+    def send(client, url, preview=False, revision=None, raw=None):
+        envelope={"parameters":fields,"revision":revision or service.revision,"preview":preview}
+        header=b64encode(json.dumps(envelope).encode()).decode()
+        return client.put(url,content=raw or target.getvalue(),
+            headers={"Content-Type":"application/pdf","X-WHAB-Property":header})
+    return send,target.getvalue()
+
+
+@pytest.mark.parametrize("storage",["sqlite","json"])
+def test_private_pdfs_and_payments_survive_reopen(tmp_path, storage):
+    session=BudgetSession.create(tmp_path,"sandbox","Fictional properties",plugins=("property",),storage=storage)
+    app=create_app(settings=settings(tmp_path),budget_session=session)
+    path=f"/budgets/{session.id}/api/property"
+    with TestClient(app,base_url=BASE) as client:
+        service=app.state.ledger_service
+        maple=create(service,"Maple")
+        birch=create(service,"Birch")
+        ref={key:maple[key] for key in ("propertyId","accountId")}
+        account=service.add_account("personal",dict(name="Checking",currency="USD",balance=100000,
+            type="depository",subtype="checking",onBudget=True))
+        tx=service.add_transaction("personal",dict(accountId=account, date="2024-10-01",
+            merchant="Lender",note="Practice mortgage",categoryId=None,amount=50000))
+        result=client.post(path+"/candidates",json={"budgetId":session.id,"parameters":{**ref,"memo":"mortgage"}})
+        assert result.status_code==200 and result.json()["data"]["matches"][0]["transactionId"]==tx
+        form=body(service,maple)|{"action":"payment_set","parameters":{
+            **ref,"budgetId":session.id,"currency":"USD","transactionId":tx,"amount":50000,"review":"confirmed",
+            "lines":[{"kind":"principal","amount":30000},{"kind":"escrow","amount":20000}],"requestId":"pay"}}
+        code=client.post(path,json=form|{"preview":True}).json()["data"]["review"]["confirm"]
+        form["parameters"]["confirm"]=code
+        answer=client.post(path,json=form)
+        assert answer.status_code==200
+        payment=answer.json()["data"]["property"]["payments"][0]
+        send,raw=evidence_body(service,maple,target="payment",targetId=payment["paymentId"],kind="mortgage")
+        url=path+"/evidence"
+        rev=service.revision
+        assert send(client,url,True,rev).status_code==200
+        assert not get(service,maple["propertyId"]).get("documents")
+        assert send(client,url,raw=b"%PDF-no").status_code==400
+        assert client.put(url,content=raw,headers={"Content-Type":"image/jpeg"}).status_code==415
+        assert client.put(url,content=raw,headers={"Content-Type":"application/pdf"}).status_code==400
+        assert send(client,url,raw=b"X"*(5*1024*1024+1)).status_code==413
+        result=send(client,url,revision=rev)
+        assert result.status_code==200
+        assert send(client,url,revision=rev).json()==result.json()
+        document=result.json()["data"]["property"]["documents"][0]
+        params={**ref,"documentId":document["documentId"]}
+        assert send(client,url,True,rev).status_code==409
+        received=client.get(url,params=params)
+        assert received.content==raw and received.headers["cache-control"]=="no-store"
+        assert received.headers["content-disposition"].startswith("attachment;")
+        assert client.get(url,params=params|{"propertyId":birch["propertyId"],"accountId":birch["accountId"]}).status_code==400
+        assert client.get(url,params=params|{"accountId":birch["accountId"]}).status_code==400
+        assert client.get("/budgets/demo/api/property/evidence",params=params).status_code in (400,403)
+        assert len(service.transactions("personal"))==1
+        detail=f"/budgets/{session.id}/accounts?properties={maple['propertyId']}"
+        for headers in ({},{"X-WHAB-Page-Fragment":"1"}):
+            activity=client.get(detail+"&property_action=activity",headers=headers)
+            assert activity.status_code==200 and "closing.pdf" in activity.text and "Lender" in activity.text
+            edit=client.get(detail+"&property_action=payment_set&property_record="+payment["paymentId"],headers=headers)
+            assert edit.status_code==200 and edit.text.count('name="portion"')==2 and "data-private-amount" in edit.text
+            assert 'name="refundOf"' in edit.text and "Rent and rent refunds stay separate" in edit.text
+            for action in ("mortgage_set","document_attach","project_set","disbursement_set"):
+                assert f'data-property-form="{action}"' in client.get(detail+"&property_action="+action,headers=headers).text
+            stale=client.get(detail+"&property_action=payment_remove&property_record=other",headers=headers)
+            assert "This record is unavailable" in stale.text and "data-property-form=" not in stale.text
+        blob=session.bundle()
+        credit=service.add_transaction("personal",dict(accountId=account, date="2024-10-02",
+            merchant="Lender",note="Practice refund",categoryId=None,amount=-1000))
+        refund=body(service,maple)|{"action":"payment_set","parameters":{
+            **ref,"budgetId":session.id,"currency":"USD","transactionId":credit,"amount":1000,"review":"confirmed",
+            "lines":[{"kind":"escrow","amount":1000}],"requestId":"refund","refundOf":payment["paymentId"]}}
+        refund["parameters"]["confirm"]=client.post(path,json=refund|{"preview":True}).json()["data"]["review"]["confirm"]
+        assert client.post(path,json=refund).status_code==200
+        for headers in ({},{"X-WHAB-Page-Fragment":"1"}):
+            linked=client.get(detail+"&property_action=payment_set&property_record="+payment["paymentId"],headers=headers)
+            assert "This payment has refunds" in linked.text and 'name="refundOf"' not in linked.text
+    copy=tmp_path/"homes.whab"
+    copy.write_bytes(blob)
+    opened=BudgetSession.open(tmp_path/"restored","sandbox",copy)
+    other=create_app(settings=settings(tmp_path/"restored"),budget_session=opened)
+    with TestClient(other,base_url=BASE) as client:
+        assert client.get(url,params=params).content==raw
+        service=other.state.ledger_service
+        assert get(service,maple["propertyId"])["payments"]==[payment]
+        write(service,"document_unlink","unlink",**params)
+        assert client.get(url,params=params).status_code==400
+        assert len(service.transactions("personal"))==1

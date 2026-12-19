@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "plugin_id": "property",
-  "summary": "Local homes, accounts, occupancy and sourced valuation history. No online valuation service.",
+  "summary": "Local homes, manual valuations, linked payments, projects, escrow and private PDFs.",
   "delegates": [],
   "operations": [
     {
@@ -293,6 +293,389 @@
     },
     {
       "kind": "feature-query",
+      "name": "activity",
+      "summary": "Reconcile linked cash, escrow, principal, projects and current equity. Excludes changed or missing postings.",
+      "input": {
+        "type": "object",
+        "description": "Exact property and account.",
+        "properties": {
+          "propertyId": {
+            "type": "string",
+            "description": "Permanent property ID from property list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "Exact manual Home account ID from property list or get.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          }
+        },
+        "required": [
+          "propertyId",
+          "accountId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Current activity.",
+        "properties": {
+          "documents": {
+            "type": "array",
+            "description": "Saved documents with permanent IDs and linked details.",
+            "items": {
+              "type": "object"
+            }
+          },
+          "projects": {
+            "type": "array",
+            "description": "Current records. Payments include a verified flag and projects include netPaid.",
+            "items": {
+              "type": "object"
+            }
+          },
+          "payments": {
+            "type": "array",
+            "description": "Current records. Payments include a verified flag and projects include netPaid.",
+            "items": {
+              "type": "object"
+            }
+          },
+          "disbursements": {
+            "type": "array",
+            "description": "Current records. Payments include a verified flag and projects include netPaid.",
+            "items": {
+              "type": "object"
+            }
+          },
+          "mortgages": {
+            "type": "array",
+            "description": "Current records. Payments include a verified flag and projects include netPaid.",
+            "items": {
+              "type": "object"
+            }
+          },
+          "cashFlow": {
+            "type": "integer",
+            "description": "Rent less linked net costs including principal and deposits."
+          },
+          "principalReduction": {
+            "type": "integer",
+            "description": "Regular and extra principal, net of refunds."
+          },
+          "escrowDeposits": {
+            "type": "integer",
+            "description": "Escrow funding from payments."
+          },
+          "actualTaxes": {
+            "type": "integer",
+            "description": "Direct and escrow-paid county taxes."
+          },
+          "actualInsurance": {
+            "type": "integer",
+            "description": "Direct and escrow-paid insurance."
+          },
+          "unverified": {
+            "type": "integer",
+            "description": "Changed or missing payment associations excluded from totals."
+          },
+          "equity": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Minor units or null if unknown."
+          },
+          "debt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Minor units or null if unknown."
+          },
+          "marketBalance": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Minor units or null if unknown."
+          },
+          "escrowPaid": {
+            "type": "object",
+            "description": "Net minor units by classification."
+          },
+          "breakdown": {
+            "type": "object",
+            "description": "Net minor units by classification."
+          },
+          "mortgage": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Selected eligible loan or null."
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO account currency, no conversion.",
+            "pattern": "^[A-Z]{3}$"
+          }
+        },
+        "required": [
+          "documents",
+          "projects",
+          "payments",
+          "disbursements",
+          "mortgages",
+          "cashFlow",
+          "principalReduction",
+          "escrowDeposits",
+          "actualTaxes",
+          "actualInsurance",
+          "unverified",
+          "equity",
+          "debt",
+          "marketBalance",
+          "escrowPaid",
+          "breakdown",
+          "mortgage",
+          "currency"
+        ],
+        "additionalProperties": false
+      },
+      "examples": [
+        {
+          "input": {
+            "propertyId": "home-maple",
+            "accountId": "account-maple"
+          },
+          "output": {
+            "documents": [],
+            "projects": [],
+            "payments": [],
+            "disbursements": [],
+            "mortgages": [],
+            "cashFlow": 0,
+            "principalReduction": 0,
+            "escrowDeposits": 0,
+            "actualTaxes": 0,
+            "actualInsurance": 0,
+            "unverified": 0,
+            "equity": null,
+            "debt": null,
+            "marketBalance": null,
+            "escrowPaid": {},
+            "breakdown": {},
+            "mortgage": null,
+            "currency": "USD"
+          }
+        }
+      ],
+      "side_effects": "Read only.",
+      "scope": "One local personal budget and its portable property namespace. Money is in account minor units.",
+      "permissions": "Budget read permission.",
+      "availability": "Enable Properties on the local authority and reopen if required. Unavailable in Demo.",
+      "errors": [
+        "Invalid input or unavailable feature. Check the selected budget, account, dates, currency and IDs."
+      ],
+      "retry": "Read-only. Repeat after correcting inputs."
+    },
+    {
+      "kind": "feature-query",
+      "name": "documents",
+      "summary": "List private PDF metadata with documentId, target, targetId, filename, size and digest. No contents.",
+      "input": {
+        "type": "object",
+        "description": "Exact property and account.",
+        "properties": {
+          "propertyId": {
+            "type": "string",
+            "description": "Permanent property ID from property list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "Exact manual Home account ID from property list or get.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          }
+        },
+        "required": [
+          "propertyId",
+          "accountId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Current activity.",
+        "properties": {
+          "documents": {
+            "type": "array",
+            "description": "Saved documents with permanent IDs and linked details.",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "documents"
+        ],
+        "additionalProperties": false
+      },
+      "examples": [
+        {
+          "input": {
+            "propertyId": "home-maple",
+            "accountId": "account-maple"
+          },
+          "output": {
+            "documents": []
+          }
+        }
+      ],
+      "side_effects": "Read only.",
+      "scope": "One local personal budget and its portable property namespace. Money is in account minor units.",
+      "permissions": "Budget read permission.",
+      "availability": "Enable Properties on the local authority and reopen if required. Unavailable in Demo.",
+      "errors": [
+        "Invalid input or unavailable feature. Check the selected budget, account, dates, currency and IDs."
+      ],
+      "retry": "Read-only. Repeat after correcting inputs."
+    },
+    {
+      "kind": "feature-query",
+      "name": "candidates",
+      "summary": "Find posted same-currency non-transfer payments by category, tag, memo, address or ID.",
+      "input": {
+        "type": "object",
+        "description": "Intersect all supplied criteria.",
+        "properties": {
+          "propertyId": {
+            "type": "string",
+            "description": "Permanent property ID from property list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "Exact manual Home account ID from property list or get.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "category": {
+            "type": "string",
+            "description": "Exact category ID or name.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "tag": {
+            "type": "string",
+            "description": "Exact tag ID or name.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "memo": {
+            "type": "string",
+            "description": "Memo substring.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "address": {
+            "type": "boolean",
+            "description": "Match stored property address in memo or merchant."
+          },
+          "transactionId": {
+            "type": "string",
+            "description": "Exact posted transaction ID.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "offset": {
+            "type": "integer",
+            "description": "Skip this many matches, in pages of 50.",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "propertyId",
+          "accountId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Page of matches.",
+        "properties": {
+          "matches": {
+            "type": "array",
+            "description": "Up to 50 posted transactions including ID, date, memo, tags, amount, allocated and remaining.",
+            "items": {
+              "type": "object"
+            }
+          },
+          "offset": {
+            "type": "integer",
+            "description": "Skip this many matches, in pages of 50.",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "description": "Number of matches."
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO account currency, no conversion.",
+            "pattern": "^[A-Z]{3}$"
+          }
+        },
+        "required": [
+          "matches",
+          "total",
+          "offset",
+          "currency"
+        ],
+        "additionalProperties": false
+      },
+      "examples": [
+        {
+          "input": {
+            "propertyId": "home-maple",
+            "accountId": "account-maple",
+            "memo": "maple"
+          },
+          "output": {
+            "matches": [],
+            "total": 0,
+            "offset": 0,
+            "currency": "USD"
+          }
+        }
+      ],
+      "side_effects": "Read only. No changes to classifications.",
+      "scope": "One local personal budget and its portable property namespace. Money is in account minor units.",
+      "permissions": "Budget read permission.",
+      "availability": "Enable Properties on the local authority and reopen if required. Unavailable in Demo.",
+      "errors": [
+        "Invalid input or unavailable feature. Check the selected budget, account, dates, currency and IDs."
+      ],
+      "retry": "Read-only. Repeat after correcting inputs."
+    },
+    {
+      "kind": "feature-query",
       "name": "preview",
       "summary": "Validate a proposed edit and inspect the corresponding ledger change.",
       "input": {
@@ -308,7 +691,16 @@
               "archive",
               "period_set",
               "period_remove",
-              "value"
+              "value",
+              "payment_remove",
+              "project_remove",
+              "disbursement_remove",
+              "document_unlink",
+              "mortgage_set",
+              "project_set",
+              "disbursement_set",
+              "payment_set",
+              "document_attach"
             ]
           },
           "parameters": {
@@ -963,6 +1355,846 @@
                 "additionalProperties": false
               }
             }
+          },
+          {
+            "properties": {
+              "action": {
+                "const": "payment_remove",
+                "description": "Command name."
+              },
+              "parameters": {
+                "type": "object",
+                "description": "Remove a saved payment link. Detach dependent records first.",
+                "properties": {
+                  "budgetId": {
+                    "type": "string",
+                    "description": "Permanent ID of the opened budget from budget list.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "description": "ISO account currency, no conversion.",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "description": "Stable ID for one change. Use the same ID in the command envelope.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "propertyId": {
+                    "type": "string",
+                    "description": "Permanent property ID from property list.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "accountId": {
+                    "type": "string",
+                    "description": "Exact manual Home account ID from property list or get.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "paymentId": {
+                    "type": "string",
+                    "description": "Exact ID from this home\u2019s activity.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  }
+                },
+                "required": [
+                  "budgetId",
+                  "currency",
+                  "requestId",
+                  "propertyId",
+                  "accountId",
+                  "paymentId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "properties": {
+              "action": {
+                "const": "project_remove",
+                "description": "Command name."
+              },
+              "parameters": {
+                "type": "object",
+                "description": "Remove a saved project link. Detach dependent records first.",
+                "properties": {
+                  "budgetId": {
+                    "type": "string",
+                    "description": "Permanent ID of the opened budget from budget list.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "description": "ISO account currency, no conversion.",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "description": "Stable ID for one change. Use the same ID in the command envelope.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "propertyId": {
+                    "type": "string",
+                    "description": "Permanent property ID from property list.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "accountId": {
+                    "type": "string",
+                    "description": "Exact manual Home account ID from property list or get.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "projectId": {
+                    "type": "string",
+                    "description": "Exact ID from this home\u2019s activity.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  }
+                },
+                "required": [
+                  "budgetId",
+                  "currency",
+                  "requestId",
+                  "propertyId",
+                  "accountId",
+                  "projectId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "properties": {
+              "action": {
+                "const": "disbursement_remove",
+                "description": "Command name."
+              },
+              "parameters": {
+                "type": "object",
+                "description": "Remove a saved disbursement link. Detach dependent records first.",
+                "properties": {
+                  "budgetId": {
+                    "type": "string",
+                    "description": "Permanent ID of the opened budget from budget list.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "description": "ISO account currency, no conversion.",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "description": "Stable ID for one change. Use the same ID in the command envelope.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "propertyId": {
+                    "type": "string",
+                    "description": "Permanent property ID from property list.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "accountId": {
+                    "type": "string",
+                    "description": "Exact manual Home account ID from property list or get.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "disbursementId": {
+                    "type": "string",
+                    "description": "Exact ID from this home\u2019s activity.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  }
+                },
+                "required": [
+                  "budgetId",
+                  "currency",
+                  "requestId",
+                  "propertyId",
+                  "accountId",
+                  "disbursementId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "properties": {
+              "action": {
+                "const": "document_unlink",
+                "description": "Command name."
+              },
+              "parameters": {
+                "type": "object",
+                "description": "Remove a saved document link. Detach dependent records first.",
+                "properties": {
+                  "budgetId": {
+                    "type": "string",
+                    "description": "Permanent ID of the opened budget from budget list.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "description": "ISO account currency, no conversion.",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "description": "Stable ID for one change. Use the same ID in the command envelope.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "propertyId": {
+                    "type": "string",
+                    "description": "Permanent property ID from property list.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "accountId": {
+                    "type": "string",
+                    "description": "Exact manual Home account ID from property list or get.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "documentId": {
+                    "type": "string",
+                    "description": "Exact ID from this home\u2019s activity.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  }
+                },
+                "required": [
+                  "budgetId",
+                  "currency",
+                  "requestId",
+                  "propertyId",
+                  "accountId",
+                  "documentId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "properties": {
+              "action": {
+                "const": "mortgage_set",
+                "description": "Command name."
+              },
+              "parameters": {
+                "type": "object",
+                "description": "Select an unused mortgage in this currency. Null clears the link.",
+                "properties": {
+                  "budgetId": {
+                    "type": "string",
+                    "description": "Permanent ID of the opened budget from budget list.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "description": "ISO account currency, no conversion.",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "description": "Stable ID for one change. Use the same ID in the command envelope.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "propertyId": {
+                    "type": "string",
+                    "description": "Permanent property ID from property list.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "accountId": {
+                    "type": "string",
+                    "description": "Exact manual Home account ID from property list or get.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "mortgageId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "ID from the available mortgages in activity, or null.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  }
+                },
+                "required": [
+                  "budgetId",
+                  "currency",
+                  "requestId",
+                  "propertyId",
+                  "accountId",
+                  "mortgageId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "properties": {
+              "action": {
+                "const": "project_set",
+                "description": "Command name."
+              },
+              "parameters": {
+                "type": "object",
+                "description": "Create or replace one project. Costs are never added to the linked payments.",
+                "properties": {
+                  "budgetId": {
+                    "type": "string",
+                    "description": "Permanent ID of the opened budget from budget list.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "description": "ISO account currency, no conversion.",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "description": "Stable ID for one change. Use the same ID in the command envelope.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "propertyId": {
+                    "type": "string",
+                    "description": "Permanent property ID from property list.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "accountId": {
+                    "type": "string",
+                    "description": "Exact manual Home account ID from property list or get.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "projectId": {
+                    "type": "string",
+                    "description": "Replace this project from activity. Omit to add.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "Work classification.",
+                    "enum": [
+                      "hoa",
+                      "hoa-special",
+                      "closing",
+                      "repair",
+                      "maintenance",
+                      "appliance",
+                      "improvement"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Short project name.",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "date": {
+                    "type": "string",
+                    "description": "Project start YYYY-MM-DD.",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "inService": {
+                    "type": "string",
+                    "description": "Date placed in service if known.",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "cost": {
+                    "type": "integer",
+                    "description": "Documented project cost if known. Kept separate from linked cash.",
+                    "minimum": 0,
+                    "maximum": 1000000000000
+                  },
+                  "review": {
+                    "type": "string",
+                    "description": "Review status for a person to confirm.",
+                    "enum": [
+                      "pending",
+                      "confirmed",
+                      "needs-review"
+                    ]
+                  },
+                  "source": {
+                    "type": "string",
+                    "description": "Citation or statement reference.",
+                    "minLength": 1,
+                    "maxLength": 300,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  }
+                },
+                "required": [
+                  "budgetId",
+                  "currency",
+                  "requestId",
+                  "propertyId",
+                  "accountId",
+                  "name",
+                  "date",
+                  "kind",
+                  "review"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "properties": {
+              "action": {
+                "const": "disbursement_set",
+                "description": "Command name."
+              },
+              "parameters": {
+                "type": "object",
+                "description": "Record a tax or insurance payment out of escrow. No second cash movement.",
+                "properties": {
+                  "budgetId": {
+                    "type": "string",
+                    "description": "Permanent ID of the opened budget from budget list.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "description": "ISO account currency, no conversion.",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "description": "Stable ID for one change. Use the same ID in the command envelope.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "propertyId": {
+                    "type": "string",
+                    "description": "Permanent property ID from property list.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "accountId": {
+                    "type": "string",
+                    "description": "Exact manual Home account ID from property list or get.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "disbursementId": {
+                    "type": "string",
+                    "description": "Exact existing disbursement ID to replace, omit to create.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "amount": {
+                    "type": "integer",
+                    "description": "Positive allocation in the account currency minor units.",
+                    "minimum": 1,
+                    "maximum": 1000000000000
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "Actual bill type.",
+                    "enum": [
+                      "county-tax",
+                      "insurance"
+                    ]
+                  },
+                  "date": {
+                    "type": "string",
+                    "description": "Payment date YYYY-MM-DD.",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "source": {
+                    "type": "string",
+                    "description": "Citation or statement reference.",
+                    "minLength": 1,
+                    "maxLength": 300,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "reference": {
+                    "type": "string",
+                    "description": "Unique bill or installment identifier for tax and insurance.",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "period": {
+                    "type": "string",
+                    "description": "Covered period or tax year.",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "payee": {
+                    "type": "string",
+                    "description": "Actual recipient.",
+                    "minLength": 1,
+                    "maxLength": 150,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  }
+                },
+                "required": [
+                  "budgetId",
+                  "currency",
+                  "requestId",
+                  "propertyId",
+                  "accountId",
+                  "kind",
+                  "amount",
+                  "date",
+                  "source",
+                  "reference",
+                  "period",
+                  "payee"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "properties": {
+              "action": {
+                "const": "payment_set",
+                "description": "Command name."
+              },
+              "parameters": {
+                "type": "object",
+                "description": "Preview this allocation first. Save with the returned review.confirm code. Tax and insurance require bill details.",
+                "properties": {
+                  "budgetId": {
+                    "type": "string",
+                    "description": "Permanent ID of the opened budget from budget list.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "description": "ISO account currency, no conversion.",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "description": "Stable ID for one change. Use the same ID in the command envelope.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "propertyId": {
+                    "type": "string",
+                    "description": "Permanent property ID from property list.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "accountId": {
+                    "type": "string",
+                    "description": "Exact manual Home account ID from property list or get.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "paymentId": {
+                    "type": "string",
+                    "description": "Replace the complete payment by ID from activity. Omit to add.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "transactionId": {
+                    "type": "string",
+                    "description": "Posted transaction ID from candidates.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "amount": {
+                    "type": "integer",
+                    "description": "Positive allocation in the account currency minor units.",
+                    "minimum": 1,
+                    "maximum": 1000000000000
+                  },
+                  "lines": {
+                    "type": "array",
+                    "description": "Parts must sum to amount.",
+                    "items": {
+                      "type": "object",
+                      "description": "A positive component, reversed for refunds.",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "description": "One part of the payment.",
+                          "enum": [
+                            "principal",
+                            "extra-principal",
+                            "interest",
+                            "escrow",
+                            "fees",
+                            "county-tax",
+                            "insurance",
+                            "rent",
+                            "hoa",
+                            "hoa-special",
+                            "closing",
+                            "repair",
+                            "maintenance",
+                            "appliance",
+                            "improvement"
+                          ]
+                        },
+                        "amount": {
+                          "type": "integer",
+                          "description": "Positive allocation in the account currency minor units.",
+                          "minimum": 1,
+                          "maximum": 1000000000000
+                        },
+                        "label": {
+                          "type": "string",
+                          "description": "Closing item or other line detail.",
+                          "minLength": 1,
+                          "maxLength": 120,
+                          "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "amount"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                  },
+                  "projectId": {
+                    "type": "string",
+                    "description": "Optional project ID for expenses or their refunds. Omit for rent and rent refunds.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "refundOf": {
+                    "type": "string",
+                    "description": "Original payment ID for a reversal. A payment with refunds cannot become a refund.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "source": {
+                    "type": "string",
+                    "description": "Citation or statement reference.",
+                    "minLength": 1,
+                    "maxLength": 300,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "reference": {
+                    "type": "string",
+                    "description": "Unique bill or installment identifier for tax and insurance.",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "period": {
+                    "type": "string",
+                    "description": "Covered period or tax year.",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "payee": {
+                    "type": "string",
+                    "description": "Actual recipient.",
+                    "minLength": 1,
+                    "maxLength": 150,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "review": {
+                    "type": "string",
+                    "description": "Review status for a person to confirm.",
+                    "enum": [
+                      "pending",
+                      "confirmed",
+                      "needs-review"
+                    ]
+                  },
+                  "confirm": {
+                    "type": "string",
+                    "description": "Confirmation code returned by preview for these inputs.",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "budgetId",
+                  "currency",
+                  "requestId",
+                  "propertyId",
+                  "accountId",
+                  "transactionId",
+                  "amount",
+                  "lines",
+                  "review"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "properties": {
+              "action": {
+                "const": "document_attach",
+                "description": "Command name."
+              },
+              "parameters": {
+                "type": "object",
+                "description": "Private PDF upload only. Send raw application/pdf with the property metadata header. The adapter supplies digest.",
+                "properties": {
+                  "budgetId": {
+                    "type": "string",
+                    "description": "Permanent ID of the opened budget from budget list.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "description": "ISO account currency, no conversion.",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "description": "Stable ID for one change. Use the same ID in the command envelope.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "propertyId": {
+                    "type": "string",
+                    "description": "Permanent property ID from property list.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "accountId": {
+                    "type": "string",
+                    "description": "Exact manual Home account ID from property list or get.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "target": {
+                    "type": "string",
+                    "description": "Type of linked object.",
+                    "enum": [
+                      "property",
+                      "project",
+                      "payment",
+                      "disbursement"
+                    ]
+                  },
+                  "targetId": {
+                    "type": "string",
+                    "description": "ID from property get or activity.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "Document type.",
+                    "enum": [
+                      "mortgage",
+                      "escrow",
+                      "1098",
+                      "county-bill",
+                      "county-receipt",
+                      "insurance",
+                      "closing",
+                      "invoice",
+                      "other"
+                    ]
+                  },
+                  "filename": {
+                    "type": "string",
+                    "description": "Display name of the PDF. No directory components.",
+                    "pattern": "^[^/\\\\\\x00-\\x1f]{1,120}\\.[pP][dD][fF]$"
+                  },
+                  "digest": {
+                    "type": "string",
+                    "description": "SHA-256 computed by the local binary adapter from the uploaded PDF, up to 5 MiB.",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "budgetId",
+                  "currency",
+                  "requestId",
+                  "propertyId",
+                  "accountId",
+                  "target",
+                  "targetId",
+                  "kind",
+                  "filename",
+                  "digest"
+                ],
+                "additionalProperties": false
+              }
+            }
           }
         ]
       },
@@ -987,6 +2219,13 @@
               "null"
             ],
             "description": "Proposed ledger command fields or null."
+          },
+          "review": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Transaction, amount and confirmation code for payments. Null for other operations."
           }
         },
         "required": [
@@ -1020,7 +2259,8 @@
               "history": []
             },
             "ledgerOperation": null,
-            "ledgerPayload": null
+            "ledgerPayload": null,
+            "review": null
           }
         }
       ],
@@ -1320,6 +2560,41 @@
                 "items": {
                   "type": "object"
                 }
+              },
+              "payments": {
+                "type": "array",
+                "description": "Saved payments with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "projects": {
+                "type": "array",
+                "description": "Saved projects with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "disbursements": {
+                "type": "array",
+                "description": "Saved disbursements with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "documents": {
+                "type": "array",
+                "description": "Saved documents with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "mortgageId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Selected loan, null if cleared."
               }
             },
             "required": [
@@ -1684,6 +2959,41 @@
                 "items": {
                   "type": "object"
                 }
+              },
+              "payments": {
+                "type": "array",
+                "description": "Saved payments with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "projects": {
+                "type": "array",
+                "description": "Saved projects with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "disbursements": {
+                "type": "array",
+                "description": "Saved disbursements with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "documents": {
+                "type": "array",
+                "description": "Saved documents with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "mortgageId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Selected loan, null if cleared."
               }
             },
             "required": [
@@ -1932,6 +3242,41 @@
                 "items": {
                   "type": "object"
                 }
+              },
+              "payments": {
+                "type": "array",
+                "description": "Saved payments with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "projects": {
+                "type": "array",
+                "description": "Saved projects with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "disbursements": {
+                "type": "array",
+                "description": "Saved disbursements with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "documents": {
+                "type": "array",
+                "description": "Saved documents with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "mortgageId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Selected loan, null if cleared."
               }
             },
             "required": [
@@ -2210,6 +3555,41 @@
                 "items": {
                   "type": "object"
                 }
+              },
+              "payments": {
+                "type": "array",
+                "description": "Saved payments with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "projects": {
+                "type": "array",
+                "description": "Saved projects with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "disbursements": {
+                "type": "array",
+                "description": "Saved disbursements with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "documents": {
+                "type": "array",
+                "description": "Saved documents with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "mortgageId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Selected loan, null if cleared."
               }
             },
             "required": [
@@ -2477,6 +3857,41 @@
                 "items": {
                   "type": "object"
                 }
+              },
+              "payments": {
+                "type": "array",
+                "description": "Saved payments with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "projects": {
+                "type": "array",
+                "description": "Saved projects with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "disbursements": {
+                "type": "array",
+                "description": "Saved disbursements with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "documents": {
+                "type": "array",
+                "description": "Saved documents with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "mortgageId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Selected loan, null if cleared."
               }
             },
             "required": [
@@ -2768,6 +4183,41 @@
                 "items": {
                   "type": "object"
                 }
+              },
+              "payments": {
+                "type": "array",
+                "description": "Saved payments with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "projects": {
+                "type": "array",
+                "description": "Saved projects with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "disbursements": {
+                "type": "array",
+                "description": "Saved disbursements with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "documents": {
+                "type": "array",
+                "description": "Saved documents with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "mortgageId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Selected loan, null if cleared."
               }
             },
             "required": [
@@ -2854,6 +4304,3169 @@
       "scope": "One local personal budget and its portable property namespace. Money is in account minor units.",
       "permissions": "Budget edit permission.",
       "availability": "Enable Properties on the local authority and reopen if required. Unavailable in Demo.",
+      "errors": [
+        "Invalid input or unavailable feature. Check the selected budget, account, dates, currency and IDs.",
+        "Refresh after a stale revision. After an uncertain save, inspect property list/get and history before retrying."
+      ],
+      "retry": "Reuse the original request ID, revision and exact parameters for a transport retry. After restart inspect the record and refresh the revision. A reused ID with different parameters fails."
+    },
+    {
+      "kind": "feature-command",
+      "name": "payment_remove",
+      "summary": "Remove a saved payment link. Detach dependent records first.",
+      "input": {
+        "type": "object",
+        "description": "Remove a saved payment link. Detach dependent records first.",
+        "properties": {
+          "budgetId": {
+            "type": "string",
+            "description": "Permanent ID of the opened budget from budget list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO account currency, no conversion.",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Stable ID for one change. Use the same ID in the command envelope.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "propertyId": {
+            "type": "string",
+            "description": "Permanent property ID from property list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "Exact manual Home account ID from property list or get.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "paymentId": {
+            "type": "string",
+            "description": "Exact ID from this home\u2019s activity.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          }
+        },
+        "required": [
+          "budgetId",
+          "currency",
+          "requestId",
+          "propertyId",
+          "accountId",
+          "paymentId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Saved property and durable retry status.",
+        "properties": {
+          "property": {
+            "type": "object",
+            "description": "Exact home, lifecycle and valuation records, including prior changes.",
+            "properties": {
+              "propertyId": {
+                "type": "string",
+                "description": "Permanent property ID from property list.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "accountId": {
+                "type": "string",
+                "description": "Exact manual Home account ID from property list or get.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "name": {
+                "type": "string",
+                "description": "Home display name.",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Street address or location.",
+                "minLength": 1,
+                "maxLength": 300,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "state": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Two-letter US state or DC.",
+                "minLength": 1,
+                "maxLength": 2,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "county": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "County name.",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "parcelId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "County parcel identifier.",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "purchaseDate": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Purchase date YYYY-MM-DD, through today.",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "purchasePrice": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Purchase price in account minor units, separate from opening balance.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "purchaseSource": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Purchase evidence or citation.",
+                "minLength": 1,
+                "maxLength": 500,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "currency": {
+                "type": "string",
+                "description": "ISO account currency, no conversion.",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "archived": {
+                "type": "boolean",
+                "description": "Read-only historical home."
+              },
+              "periods": {
+                "type": "array",
+                "description": "Period IDs, status, nullable dates, current flag.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "valuations": {
+                "type": "array",
+                "description": "Valuation IDs, dates, prior balance, amount, delta, source, rationale, author and nullable transaction ID.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "history": {
+                "type": "array",
+                "description": "Action, UTC timestamp, request ID and submitted fields in order.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "payments": {
+                "type": "array",
+                "description": "Saved payments with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "projects": {
+                "type": "array",
+                "description": "Saved projects with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "disbursements": {
+                "type": "array",
+                "description": "Saved disbursements with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "documents": {
+                "type": "array",
+                "description": "Saved documents with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "mortgageId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Selected loan, null if cleared."
+              }
+            },
+            "required": [
+              "propertyId",
+              "accountId",
+              "name",
+              "currency",
+              "archived",
+              "periods",
+              "valuations",
+              "history"
+            ],
+            "additionalProperties": false
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "Previously applied with this request ID."
+          }
+        },
+        "required": [
+          "property",
+          "replayed"
+        ],
+        "additionalProperties": false
+      },
+      "examples": [
+        {
+          "input": {
+            "budgetId": "practice",
+            "currency": "USD",
+            "requestId": "maple-1",
+            "propertyId": "home-maple",
+            "accountId": "account-maple",
+            "paymentId": "payment-one"
+          },
+          "output": {
+            "property": {
+              "propertyId": "home-maple",
+              "accountId": "account-maple",
+              "name": "Maple House",
+              "currency": "USD",
+              "archived": false,
+              "periods": [],
+              "valuations": [],
+              "history": [
+                {
+                  "action": "payment_remove",
+                  "requestId": "maple-1",
+                  "at": "2024-03-12T12:00:00+00:00",
+                  "fields": {
+                    "currency": "USD",
+                    "accountId": "account-maple",
+                    "paymentId": "payment-one"
+                  }
+                }
+              ]
+            },
+            "replayed": false
+          }
+        }
+      ],
+      "side_effects": "Changes this home's records and history only. No edits to linked transactions, accounts or classifications.",
+      "scope": "One local personal budget and its portable property namespace. Money is in account minor units.",
+      "permissions": "Budget edit permission.",
+      "availability": "Enable Properties on the local authority and reopen if required. Unavailable in Demo.",
+      "errors": [
+        "Invalid input or unavailable feature. Check the selected budget, account, dates, currency and IDs.",
+        "Refresh after a stale revision. After an uncertain save, inspect property list/get and history before retrying."
+      ],
+      "retry": "Reuse the original request ID, revision and exact parameters for a transport retry. After restart inspect the record and refresh the revision. A reused ID with different parameters fails."
+    },
+    {
+      "kind": "feature-command",
+      "name": "project_remove",
+      "summary": "Remove a saved project link. Detach dependent records first.",
+      "input": {
+        "type": "object",
+        "description": "Remove a saved project link. Detach dependent records first.",
+        "properties": {
+          "budgetId": {
+            "type": "string",
+            "description": "Permanent ID of the opened budget from budget list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO account currency, no conversion.",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Stable ID for one change. Use the same ID in the command envelope.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "propertyId": {
+            "type": "string",
+            "description": "Permanent property ID from property list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "Exact manual Home account ID from property list or get.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "projectId": {
+            "type": "string",
+            "description": "Exact ID from this home\u2019s activity.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          }
+        },
+        "required": [
+          "budgetId",
+          "currency",
+          "requestId",
+          "propertyId",
+          "accountId",
+          "projectId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Saved property and durable retry status.",
+        "properties": {
+          "property": {
+            "type": "object",
+            "description": "Exact home, lifecycle and valuation records, including prior changes.",
+            "properties": {
+              "propertyId": {
+                "type": "string",
+                "description": "Permanent property ID from property list.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "accountId": {
+                "type": "string",
+                "description": "Exact manual Home account ID from property list or get.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "name": {
+                "type": "string",
+                "description": "Home display name.",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Street address or location.",
+                "minLength": 1,
+                "maxLength": 300,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "state": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Two-letter US state or DC.",
+                "minLength": 1,
+                "maxLength": 2,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "county": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "County name.",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "parcelId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "County parcel identifier.",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "purchaseDate": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Purchase date YYYY-MM-DD, through today.",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "purchasePrice": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Purchase price in account minor units, separate from opening balance.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "purchaseSource": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Purchase evidence or citation.",
+                "minLength": 1,
+                "maxLength": 500,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "currency": {
+                "type": "string",
+                "description": "ISO account currency, no conversion.",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "archived": {
+                "type": "boolean",
+                "description": "Read-only historical home."
+              },
+              "periods": {
+                "type": "array",
+                "description": "Period IDs, status, nullable dates, current flag.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "valuations": {
+                "type": "array",
+                "description": "Valuation IDs, dates, prior balance, amount, delta, source, rationale, author and nullable transaction ID.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "history": {
+                "type": "array",
+                "description": "Action, UTC timestamp, request ID and submitted fields in order.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "payments": {
+                "type": "array",
+                "description": "Saved payments with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "projects": {
+                "type": "array",
+                "description": "Saved projects with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "disbursements": {
+                "type": "array",
+                "description": "Saved disbursements with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "documents": {
+                "type": "array",
+                "description": "Saved documents with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "mortgageId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Selected loan, null if cleared."
+              }
+            },
+            "required": [
+              "propertyId",
+              "accountId",
+              "name",
+              "currency",
+              "archived",
+              "periods",
+              "valuations",
+              "history"
+            ],
+            "additionalProperties": false
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "Previously applied with this request ID."
+          }
+        },
+        "required": [
+          "property",
+          "replayed"
+        ],
+        "additionalProperties": false
+      },
+      "examples": [
+        {
+          "input": {
+            "budgetId": "practice",
+            "currency": "USD",
+            "requestId": "maple-1",
+            "propertyId": "home-maple",
+            "accountId": "account-maple",
+            "projectId": "project-one"
+          },
+          "output": {
+            "property": {
+              "propertyId": "home-maple",
+              "accountId": "account-maple",
+              "name": "Maple House",
+              "currency": "USD",
+              "archived": false,
+              "periods": [],
+              "valuations": [],
+              "history": [
+                {
+                  "action": "project_remove",
+                  "requestId": "maple-1",
+                  "at": "2024-03-12T12:00:00+00:00",
+                  "fields": {
+                    "currency": "USD",
+                    "accountId": "account-maple",
+                    "projectId": "project-one"
+                  }
+                }
+              ]
+            },
+            "replayed": false
+          }
+        }
+      ],
+      "side_effects": "Changes this home's records and history only. No edits to linked transactions, accounts or classifications.",
+      "scope": "One local personal budget and its portable property namespace. Money is in account minor units.",
+      "permissions": "Budget edit permission.",
+      "availability": "Enable Properties on the local authority and reopen if required. Unavailable in Demo.",
+      "errors": [
+        "Invalid input or unavailable feature. Check the selected budget, account, dates, currency and IDs.",
+        "Refresh after a stale revision. After an uncertain save, inspect property list/get and history before retrying."
+      ],
+      "retry": "Reuse the original request ID, revision and exact parameters for a transport retry. After restart inspect the record and refresh the revision. A reused ID with different parameters fails."
+    },
+    {
+      "kind": "feature-command",
+      "name": "disbursement_remove",
+      "summary": "Remove a saved disbursement link. Detach dependent records first.",
+      "input": {
+        "type": "object",
+        "description": "Remove a saved disbursement link. Detach dependent records first.",
+        "properties": {
+          "budgetId": {
+            "type": "string",
+            "description": "Permanent ID of the opened budget from budget list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO account currency, no conversion.",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Stable ID for one change. Use the same ID in the command envelope.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "propertyId": {
+            "type": "string",
+            "description": "Permanent property ID from property list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "Exact manual Home account ID from property list or get.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "disbursementId": {
+            "type": "string",
+            "description": "Exact ID from this home\u2019s activity.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          }
+        },
+        "required": [
+          "budgetId",
+          "currency",
+          "requestId",
+          "propertyId",
+          "accountId",
+          "disbursementId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Saved property and durable retry status.",
+        "properties": {
+          "property": {
+            "type": "object",
+            "description": "Exact home, lifecycle and valuation records, including prior changes.",
+            "properties": {
+              "propertyId": {
+                "type": "string",
+                "description": "Permanent property ID from property list.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "accountId": {
+                "type": "string",
+                "description": "Exact manual Home account ID from property list or get.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "name": {
+                "type": "string",
+                "description": "Home display name.",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Street address or location.",
+                "minLength": 1,
+                "maxLength": 300,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "state": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Two-letter US state or DC.",
+                "minLength": 1,
+                "maxLength": 2,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "county": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "County name.",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "parcelId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "County parcel identifier.",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "purchaseDate": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Purchase date YYYY-MM-DD, through today.",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "purchasePrice": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Purchase price in account minor units, separate from opening balance.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "purchaseSource": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Purchase evidence or citation.",
+                "minLength": 1,
+                "maxLength": 500,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "currency": {
+                "type": "string",
+                "description": "ISO account currency, no conversion.",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "archived": {
+                "type": "boolean",
+                "description": "Read-only historical home."
+              },
+              "periods": {
+                "type": "array",
+                "description": "Period IDs, status, nullable dates, current flag.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "valuations": {
+                "type": "array",
+                "description": "Valuation IDs, dates, prior balance, amount, delta, source, rationale, author and nullable transaction ID.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "history": {
+                "type": "array",
+                "description": "Action, UTC timestamp, request ID and submitted fields in order.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "payments": {
+                "type": "array",
+                "description": "Saved payments with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "projects": {
+                "type": "array",
+                "description": "Saved projects with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "disbursements": {
+                "type": "array",
+                "description": "Saved disbursements with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "documents": {
+                "type": "array",
+                "description": "Saved documents with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "mortgageId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Selected loan, null if cleared."
+              }
+            },
+            "required": [
+              "propertyId",
+              "accountId",
+              "name",
+              "currency",
+              "archived",
+              "periods",
+              "valuations",
+              "history"
+            ],
+            "additionalProperties": false
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "Previously applied with this request ID."
+          }
+        },
+        "required": [
+          "property",
+          "replayed"
+        ],
+        "additionalProperties": false
+      },
+      "examples": [
+        {
+          "input": {
+            "budgetId": "practice",
+            "currency": "USD",
+            "requestId": "maple-1",
+            "propertyId": "home-maple",
+            "accountId": "account-maple",
+            "disbursementId": "disbursement-one"
+          },
+          "output": {
+            "property": {
+              "propertyId": "home-maple",
+              "accountId": "account-maple",
+              "name": "Maple House",
+              "currency": "USD",
+              "archived": false,
+              "periods": [],
+              "valuations": [],
+              "history": [
+                {
+                  "action": "disbursement_remove",
+                  "requestId": "maple-1",
+                  "at": "2024-03-12T12:00:00+00:00",
+                  "fields": {
+                    "currency": "USD",
+                    "accountId": "account-maple",
+                    "disbursementId": "disbursement-one"
+                  }
+                }
+              ]
+            },
+            "replayed": false
+          }
+        }
+      ],
+      "side_effects": "Changes this home's records and history only. No edits to linked transactions, accounts or classifications.",
+      "scope": "One local personal budget and its portable property namespace. Money is in account minor units.",
+      "permissions": "Budget edit permission.",
+      "availability": "Enable Properties on the local authority and reopen if required. Unavailable in Demo.",
+      "errors": [
+        "Invalid input or unavailable feature. Check the selected budget, account, dates, currency and IDs.",
+        "Refresh after a stale revision. After an uncertain save, inspect property list/get and history before retrying."
+      ],
+      "retry": "Reuse the original request ID, revision and exact parameters for a transport retry. After restart inspect the record and refresh the revision. A reused ID with different parameters fails."
+    },
+    {
+      "kind": "feature-command",
+      "name": "document_unlink",
+      "summary": "Remove a saved document link. Detach dependent records first.",
+      "input": {
+        "type": "object",
+        "description": "Remove a saved document link. Detach dependent records first.",
+        "properties": {
+          "budgetId": {
+            "type": "string",
+            "description": "Permanent ID of the opened budget from budget list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO account currency, no conversion.",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Stable ID for one change. Use the same ID in the command envelope.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "propertyId": {
+            "type": "string",
+            "description": "Permanent property ID from property list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "Exact manual Home account ID from property list or get.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "documentId": {
+            "type": "string",
+            "description": "Exact ID from this home\u2019s activity.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          }
+        },
+        "required": [
+          "budgetId",
+          "currency",
+          "requestId",
+          "propertyId",
+          "accountId",
+          "documentId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Saved property and durable retry status.",
+        "properties": {
+          "property": {
+            "type": "object",
+            "description": "Exact home, lifecycle and valuation records, including prior changes.",
+            "properties": {
+              "propertyId": {
+                "type": "string",
+                "description": "Permanent property ID from property list.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "accountId": {
+                "type": "string",
+                "description": "Exact manual Home account ID from property list or get.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "name": {
+                "type": "string",
+                "description": "Home display name.",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Street address or location.",
+                "minLength": 1,
+                "maxLength": 300,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "state": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Two-letter US state or DC.",
+                "minLength": 1,
+                "maxLength": 2,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "county": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "County name.",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "parcelId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "County parcel identifier.",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "purchaseDate": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Purchase date YYYY-MM-DD, through today.",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "purchasePrice": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Purchase price in account minor units, separate from opening balance.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "purchaseSource": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Purchase evidence or citation.",
+                "minLength": 1,
+                "maxLength": 500,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "currency": {
+                "type": "string",
+                "description": "ISO account currency, no conversion.",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "archived": {
+                "type": "boolean",
+                "description": "Read-only historical home."
+              },
+              "periods": {
+                "type": "array",
+                "description": "Period IDs, status, nullable dates, current flag.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "valuations": {
+                "type": "array",
+                "description": "Valuation IDs, dates, prior balance, amount, delta, source, rationale, author and nullable transaction ID.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "history": {
+                "type": "array",
+                "description": "Action, UTC timestamp, request ID and submitted fields in order.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "payments": {
+                "type": "array",
+                "description": "Saved payments with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "projects": {
+                "type": "array",
+                "description": "Saved projects with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "disbursements": {
+                "type": "array",
+                "description": "Saved disbursements with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "documents": {
+                "type": "array",
+                "description": "Saved documents with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "mortgageId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Selected loan, null if cleared."
+              }
+            },
+            "required": [
+              "propertyId",
+              "accountId",
+              "name",
+              "currency",
+              "archived",
+              "periods",
+              "valuations",
+              "history"
+            ],
+            "additionalProperties": false
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "Previously applied with this request ID."
+          }
+        },
+        "required": [
+          "property",
+          "replayed"
+        ],
+        "additionalProperties": false
+      },
+      "examples": [
+        {
+          "input": {
+            "budgetId": "practice",
+            "currency": "USD",
+            "requestId": "maple-1",
+            "propertyId": "home-maple",
+            "accountId": "account-maple",
+            "documentId": "document-one"
+          },
+          "output": {
+            "property": {
+              "propertyId": "home-maple",
+              "accountId": "account-maple",
+              "name": "Maple House",
+              "currency": "USD",
+              "archived": false,
+              "periods": [],
+              "valuations": [],
+              "history": [
+                {
+                  "action": "document_unlink",
+                  "requestId": "maple-1",
+                  "at": "2024-03-12T12:00:00+00:00",
+                  "fields": {
+                    "currency": "USD",
+                    "accountId": "account-maple",
+                    "documentId": "document-one"
+                  }
+                }
+              ]
+            },
+            "replayed": false
+          }
+        }
+      ],
+      "side_effects": "Removes the PDF and its link. Retains the event metadata in change history.",
+      "scope": "One local personal budget and its portable property namespace. Money is in account minor units.",
+      "permissions": "Budget edit permission.",
+      "availability": "Enable Properties on the local authority and reopen if required. Unavailable in Demo.",
+      "errors": [
+        "Invalid input or unavailable feature. Check the selected budget, account, dates, currency and IDs.",
+        "Refresh after a stale revision. After an uncertain save, inspect property list/get and history before retrying."
+      ],
+      "retry": "Reuse the original request ID, revision and exact parameters for a transport retry. After restart inspect the record and refresh the revision. A reused ID with different parameters fails."
+    },
+    {
+      "kind": "feature-command",
+      "name": "mortgage_set",
+      "summary": "Select an unused mortgage in this currency. Null clears the link.",
+      "input": {
+        "type": "object",
+        "description": "Select an unused mortgage in this currency. Null clears the link.",
+        "properties": {
+          "budgetId": {
+            "type": "string",
+            "description": "Permanent ID of the opened budget from budget list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO account currency, no conversion.",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Stable ID for one change. Use the same ID in the command envelope.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "propertyId": {
+            "type": "string",
+            "description": "Permanent property ID from property list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "Exact manual Home account ID from property list or get.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "mortgageId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ID from the available mortgages in activity, or null.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          }
+        },
+        "required": [
+          "budgetId",
+          "currency",
+          "requestId",
+          "propertyId",
+          "accountId",
+          "mortgageId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Saved property and durable retry status.",
+        "properties": {
+          "property": {
+            "type": "object",
+            "description": "Exact home, lifecycle and valuation records, including prior changes.",
+            "properties": {
+              "propertyId": {
+                "type": "string",
+                "description": "Permanent property ID from property list.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "accountId": {
+                "type": "string",
+                "description": "Exact manual Home account ID from property list or get.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "name": {
+                "type": "string",
+                "description": "Home display name.",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Street address or location.",
+                "minLength": 1,
+                "maxLength": 300,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "state": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Two-letter US state or DC.",
+                "minLength": 1,
+                "maxLength": 2,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "county": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "County name.",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "parcelId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "County parcel identifier.",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "purchaseDate": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Purchase date YYYY-MM-DD, through today.",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "purchasePrice": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Purchase price in account minor units, separate from opening balance.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "purchaseSource": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Purchase evidence or citation.",
+                "minLength": 1,
+                "maxLength": 500,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "currency": {
+                "type": "string",
+                "description": "ISO account currency, no conversion.",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "archived": {
+                "type": "boolean",
+                "description": "Read-only historical home."
+              },
+              "periods": {
+                "type": "array",
+                "description": "Period IDs, status, nullable dates, current flag.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "valuations": {
+                "type": "array",
+                "description": "Valuation IDs, dates, prior balance, amount, delta, source, rationale, author and nullable transaction ID.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "history": {
+                "type": "array",
+                "description": "Action, UTC timestamp, request ID and submitted fields in order.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "payments": {
+                "type": "array",
+                "description": "Saved payments with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "projects": {
+                "type": "array",
+                "description": "Saved projects with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "disbursements": {
+                "type": "array",
+                "description": "Saved disbursements with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "documents": {
+                "type": "array",
+                "description": "Saved documents with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "mortgageId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Selected loan, null if cleared."
+              }
+            },
+            "required": [
+              "propertyId",
+              "accountId",
+              "name",
+              "currency",
+              "archived",
+              "periods",
+              "valuations",
+              "history"
+            ],
+            "additionalProperties": false
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "Previously applied with this request ID."
+          }
+        },
+        "required": [
+          "property",
+          "replayed"
+        ],
+        "additionalProperties": false
+      },
+      "examples": [
+        {
+          "input": {
+            "budgetId": "practice",
+            "currency": "USD",
+            "requestId": "maple-1",
+            "propertyId": "home-maple",
+            "accountId": "account-maple",
+            "mortgageId": "loan-one"
+          },
+          "output": {
+            "property": {
+              "propertyId": "home-maple",
+              "accountId": "account-maple",
+              "name": "Maple House",
+              "currency": "USD",
+              "archived": false,
+              "periods": [],
+              "valuations": [],
+              "history": [
+                {
+                  "action": "mortgage_set",
+                  "requestId": "maple-1",
+                  "at": "2024-03-12T12:00:00+00:00",
+                  "fields": {
+                    "currency": "USD",
+                    "accountId": "account-maple",
+                    "mortgageId": "loan-one"
+                  }
+                }
+              ]
+            },
+            "replayed": false
+          }
+        }
+      ],
+      "side_effects": "Changes this home's records and history only. No edits to linked transactions, accounts or classifications.",
+      "scope": "One local personal budget and its portable property namespace. Money is in account minor units.",
+      "permissions": "Budget edit permission.",
+      "availability": "Enable Properties on the local authority and reopen if required. Unavailable in Demo.",
+      "errors": [
+        "Invalid input or unavailable feature. Check the selected budget, account, dates, currency and IDs.",
+        "Refresh after a stale revision. After an uncertain save, inspect property list/get and history before retrying."
+      ],
+      "retry": "Reuse the original request ID, revision and exact parameters for a transport retry. After restart inspect the record and refresh the revision. A reused ID with different parameters fails."
+    },
+    {
+      "kind": "feature-command",
+      "name": "project_set",
+      "summary": "Create or replace one project. Costs are never added to the linked payments.",
+      "input": {
+        "type": "object",
+        "description": "Create or replace one project. Costs are never added to the linked payments.",
+        "properties": {
+          "budgetId": {
+            "type": "string",
+            "description": "Permanent ID of the opened budget from budget list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO account currency, no conversion.",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Stable ID for one change. Use the same ID in the command envelope.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "propertyId": {
+            "type": "string",
+            "description": "Permanent property ID from property list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "Exact manual Home account ID from property list or get.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "projectId": {
+            "type": "string",
+            "description": "Replace this project from activity. Omit to add.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "kind": {
+            "type": "string",
+            "description": "Work classification.",
+            "enum": [
+              "hoa",
+              "hoa-special",
+              "closing",
+              "repair",
+              "maintenance",
+              "appliance",
+              "improvement"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "Short project name.",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "date": {
+            "type": "string",
+            "description": "Project start YYYY-MM-DD.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "inService": {
+            "type": "string",
+            "description": "Date placed in service if known.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "cost": {
+            "type": "integer",
+            "description": "Documented project cost if known. Kept separate from linked cash.",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "review": {
+            "type": "string",
+            "description": "Review status for a person to confirm.",
+            "enum": [
+              "pending",
+              "confirmed",
+              "needs-review"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "description": "Citation or statement reference.",
+            "minLength": 1,
+            "maxLength": 300,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          }
+        },
+        "required": [
+          "budgetId",
+          "currency",
+          "requestId",
+          "propertyId",
+          "accountId",
+          "name",
+          "date",
+          "kind",
+          "review"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Saved property and durable retry status.",
+        "properties": {
+          "property": {
+            "type": "object",
+            "description": "Exact home, lifecycle and valuation records, including prior changes.",
+            "properties": {
+              "propertyId": {
+                "type": "string",
+                "description": "Permanent property ID from property list.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "accountId": {
+                "type": "string",
+                "description": "Exact manual Home account ID from property list or get.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "name": {
+                "type": "string",
+                "description": "Home display name.",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Street address or location.",
+                "minLength": 1,
+                "maxLength": 300,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "state": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Two-letter US state or DC.",
+                "minLength": 1,
+                "maxLength": 2,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "county": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "County name.",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "parcelId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "County parcel identifier.",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "purchaseDate": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Purchase date YYYY-MM-DD, through today.",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "purchasePrice": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Purchase price in account minor units, separate from opening balance.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "purchaseSource": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Purchase evidence or citation.",
+                "minLength": 1,
+                "maxLength": 500,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "currency": {
+                "type": "string",
+                "description": "ISO account currency, no conversion.",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "archived": {
+                "type": "boolean",
+                "description": "Read-only historical home."
+              },
+              "periods": {
+                "type": "array",
+                "description": "Period IDs, status, nullable dates, current flag.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "valuations": {
+                "type": "array",
+                "description": "Valuation IDs, dates, prior balance, amount, delta, source, rationale, author and nullable transaction ID.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "history": {
+                "type": "array",
+                "description": "Action, UTC timestamp, request ID and submitted fields in order.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "payments": {
+                "type": "array",
+                "description": "Saved payments with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "projects": {
+                "type": "array",
+                "description": "Saved projects with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "disbursements": {
+                "type": "array",
+                "description": "Saved disbursements with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "documents": {
+                "type": "array",
+                "description": "Saved documents with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "mortgageId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Selected loan, null if cleared."
+              }
+            },
+            "required": [
+              "propertyId",
+              "accountId",
+              "name",
+              "currency",
+              "archived",
+              "periods",
+              "valuations",
+              "history"
+            ],
+            "additionalProperties": false
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "Previously applied with this request ID."
+          }
+        },
+        "required": [
+          "property",
+          "replayed"
+        ],
+        "additionalProperties": false
+      },
+      "examples": [
+        {
+          "input": {
+            "budgetId": "practice",
+            "currency": "USD",
+            "requestId": "maple-1",
+            "propertyId": "home-maple",
+            "accountId": "account-maple",
+            "kind": "repair",
+            "name": "Maple roof",
+            "date": "2024-03-01",
+            "review": "confirmed"
+          },
+          "output": {
+            "property": {
+              "propertyId": "home-maple",
+              "accountId": "account-maple",
+              "name": "Maple House",
+              "currency": "USD",
+              "archived": false,
+              "periods": [],
+              "valuations": [],
+              "history": [
+                {
+                  "action": "project_set",
+                  "requestId": "maple-1",
+                  "at": "2024-03-12T12:00:00+00:00",
+                  "fields": {
+                    "currency": "USD",
+                    "accountId": "account-maple",
+                    "kind": "repair",
+                    "name": "Maple roof",
+                    "date": "2024-03-01",
+                    "review": "confirmed"
+                  }
+                }
+              ]
+            },
+            "replayed": false
+          }
+        }
+      ],
+      "side_effects": "Changes this home's records and history only. No edits to linked transactions, accounts or classifications.",
+      "scope": "One local personal budget and its portable property namespace. Money is in account minor units.",
+      "permissions": "Budget edit permission.",
+      "availability": "Enable Properties on the local authority and reopen if required. Unavailable in Demo.",
+      "errors": [
+        "Invalid input or unavailable feature. Check the selected budget, account, dates, currency and IDs.",
+        "Refresh after a stale revision. After an uncertain save, inspect property list/get and history before retrying."
+      ],
+      "retry": "Reuse the original request ID, revision and exact parameters for a transport retry. After restart inspect the record and refresh the revision. A reused ID with different parameters fails."
+    },
+    {
+      "kind": "feature-command",
+      "name": "disbursement_set",
+      "summary": "Record a tax or insurance payment out of escrow. No second cash movement.",
+      "input": {
+        "type": "object",
+        "description": "Record a tax or insurance payment out of escrow. No second cash movement.",
+        "properties": {
+          "budgetId": {
+            "type": "string",
+            "description": "Permanent ID of the opened budget from budget list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO account currency, no conversion.",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Stable ID for one change. Use the same ID in the command envelope.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "propertyId": {
+            "type": "string",
+            "description": "Permanent property ID from property list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "Exact manual Home account ID from property list or get.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "disbursementId": {
+            "type": "string",
+            "description": "Exact existing disbursement ID to replace, omit to create.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "amount": {
+            "type": "integer",
+            "description": "Positive allocation in the account currency minor units.",
+            "minimum": 1,
+            "maximum": 1000000000000
+          },
+          "kind": {
+            "type": "string",
+            "description": "Actual bill type.",
+            "enum": [
+              "county-tax",
+              "insurance"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "description": "Payment date YYYY-MM-DD.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "source": {
+            "type": "string",
+            "description": "Citation or statement reference.",
+            "minLength": 1,
+            "maxLength": 300,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "reference": {
+            "type": "string",
+            "description": "Unique bill or installment identifier for tax and insurance.",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "period": {
+            "type": "string",
+            "description": "Covered period or tax year.",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "payee": {
+            "type": "string",
+            "description": "Actual recipient.",
+            "minLength": 1,
+            "maxLength": 150,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          }
+        },
+        "required": [
+          "budgetId",
+          "currency",
+          "requestId",
+          "propertyId",
+          "accountId",
+          "kind",
+          "amount",
+          "date",
+          "source",
+          "reference",
+          "period",
+          "payee"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Saved property and durable retry status.",
+        "properties": {
+          "property": {
+            "type": "object",
+            "description": "Exact home, lifecycle and valuation records, including prior changes.",
+            "properties": {
+              "propertyId": {
+                "type": "string",
+                "description": "Permanent property ID from property list.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "accountId": {
+                "type": "string",
+                "description": "Exact manual Home account ID from property list or get.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "name": {
+                "type": "string",
+                "description": "Home display name.",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Street address or location.",
+                "minLength": 1,
+                "maxLength": 300,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "state": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Two-letter US state or DC.",
+                "minLength": 1,
+                "maxLength": 2,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "county": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "County name.",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "parcelId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "County parcel identifier.",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "purchaseDate": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Purchase date YYYY-MM-DD, through today.",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "purchasePrice": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Purchase price in account minor units, separate from opening balance.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "purchaseSource": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Purchase evidence or citation.",
+                "minLength": 1,
+                "maxLength": 500,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "currency": {
+                "type": "string",
+                "description": "ISO account currency, no conversion.",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "archived": {
+                "type": "boolean",
+                "description": "Read-only historical home."
+              },
+              "periods": {
+                "type": "array",
+                "description": "Period IDs, status, nullable dates, current flag.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "valuations": {
+                "type": "array",
+                "description": "Valuation IDs, dates, prior balance, amount, delta, source, rationale, author and nullable transaction ID.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "history": {
+                "type": "array",
+                "description": "Action, UTC timestamp, request ID and submitted fields in order.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "payments": {
+                "type": "array",
+                "description": "Saved payments with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "projects": {
+                "type": "array",
+                "description": "Saved projects with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "disbursements": {
+                "type": "array",
+                "description": "Saved disbursements with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "documents": {
+                "type": "array",
+                "description": "Saved documents with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "mortgageId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Selected loan, null if cleared."
+              }
+            },
+            "required": [
+              "propertyId",
+              "accountId",
+              "name",
+              "currency",
+              "archived",
+              "periods",
+              "valuations",
+              "history"
+            ],
+            "additionalProperties": false
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "Previously applied with this request ID."
+          }
+        },
+        "required": [
+          "property",
+          "replayed"
+        ],
+        "additionalProperties": false
+      },
+      "examples": [
+        {
+          "input": {
+            "budgetId": "practice",
+            "currency": "USD",
+            "requestId": "maple-1",
+            "propertyId": "home-maple",
+            "accountId": "account-maple",
+            "kind": "county-tax",
+            "amount": 50100,
+            "date": "2024-04-02",
+            "payee": "Example County",
+            "period": "2024",
+            "reference": "Example-24-A",
+            "source": "Practice statement"
+          },
+          "output": {
+            "property": {
+              "propertyId": "home-maple",
+              "accountId": "account-maple",
+              "name": "Maple House",
+              "currency": "USD",
+              "archived": false,
+              "periods": [],
+              "valuations": [],
+              "history": [
+                {
+                  "action": "disbursement_set",
+                  "requestId": "maple-1",
+                  "at": "2024-03-12T12:00:00+00:00",
+                  "fields": {
+                    "currency": "USD",
+                    "accountId": "account-maple",
+                    "kind": "county-tax",
+                    "amount": 50100,
+                    "date": "2024-04-02",
+                    "payee": "Example County",
+                    "period": "2024",
+                    "reference": "Example-24-A",
+                    "source": "Practice statement"
+                  }
+                }
+              ]
+            },
+            "replayed": false
+          }
+        }
+      ],
+      "side_effects": "Changes this home's records and history only. No edits to linked transactions, accounts or classifications.",
+      "scope": "One local personal budget and its portable property namespace. Money is in account minor units.",
+      "permissions": "Budget edit permission.",
+      "availability": "Enable Properties on the local authority and reopen if required. Unavailable in Demo.",
+      "errors": [
+        "Invalid input or unavailable feature. Check the selected budget, account, dates, currency and IDs.",
+        "Refresh after a stale revision. After an uncertain save, inspect property list/get and history before retrying."
+      ],
+      "retry": "Reuse the original request ID, revision and exact parameters for a transport retry. After restart inspect the record and refresh the revision. A reused ID with different parameters fails."
+    },
+    {
+      "kind": "feature-command",
+      "name": "payment_set",
+      "summary": "Preview this allocation first. Save with the returned review.confirm code. Tax and insurance require bill details.",
+      "input": {
+        "type": "object",
+        "description": "Preview this allocation first. Save with the returned review.confirm code. Tax and insurance require bill details.",
+        "properties": {
+          "budgetId": {
+            "type": "string",
+            "description": "Permanent ID of the opened budget from budget list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO account currency, no conversion.",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Stable ID for one change. Use the same ID in the command envelope.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "propertyId": {
+            "type": "string",
+            "description": "Permanent property ID from property list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "Exact manual Home account ID from property list or get.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "paymentId": {
+            "type": "string",
+            "description": "Replace the complete payment by ID from activity. Omit to add.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "transactionId": {
+            "type": "string",
+            "description": "Posted transaction ID from candidates.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "amount": {
+            "type": "integer",
+            "description": "Positive allocation in the account currency minor units.",
+            "minimum": 1,
+            "maximum": 1000000000000
+          },
+          "lines": {
+            "type": "array",
+            "description": "Parts must sum to amount.",
+            "items": {
+              "type": "object",
+              "description": "A positive component, reversed for refunds.",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "description": "One part of the payment.",
+                  "enum": [
+                    "principal",
+                    "extra-principal",
+                    "interest",
+                    "escrow",
+                    "fees",
+                    "county-tax",
+                    "insurance",
+                    "rent",
+                    "hoa",
+                    "hoa-special",
+                    "closing",
+                    "repair",
+                    "maintenance",
+                    "appliance",
+                    "improvement"
+                  ]
+                },
+                "amount": {
+                  "type": "integer",
+                  "description": "Positive allocation in the account currency minor units.",
+                  "minimum": 1,
+                  "maximum": 1000000000000
+                },
+                "label": {
+                  "type": "string",
+                  "description": "Closing item or other line detail.",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                }
+              },
+              "required": [
+                "kind",
+                "amount"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 32
+          },
+          "projectId": {
+            "type": "string",
+            "description": "Optional project ID for expenses or their refunds. Omit for rent and rent refunds.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "refundOf": {
+            "type": "string",
+            "description": "Original payment ID for a reversal. A payment with refunds cannot become a refund.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "source": {
+            "type": "string",
+            "description": "Citation or statement reference.",
+            "minLength": 1,
+            "maxLength": 300,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "reference": {
+            "type": "string",
+            "description": "Unique bill or installment identifier for tax and insurance.",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "period": {
+            "type": "string",
+            "description": "Covered period or tax year.",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "payee": {
+            "type": "string",
+            "description": "Actual recipient.",
+            "minLength": 1,
+            "maxLength": 150,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "review": {
+            "type": "string",
+            "description": "Review status for a person to confirm.",
+            "enum": [
+              "pending",
+              "confirmed",
+              "needs-review"
+            ]
+          },
+          "confirm": {
+            "type": "string",
+            "description": "Confirmation code returned by preview for these inputs.",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "budgetId",
+          "currency",
+          "requestId",
+          "propertyId",
+          "accountId",
+          "transactionId",
+          "amount",
+          "lines",
+          "review",
+          "confirm"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Saved property and durable retry status.",
+        "properties": {
+          "property": {
+            "type": "object",
+            "description": "Exact home, lifecycle and valuation records, including prior changes.",
+            "properties": {
+              "propertyId": {
+                "type": "string",
+                "description": "Permanent property ID from property list.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "accountId": {
+                "type": "string",
+                "description": "Exact manual Home account ID from property list or get.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "name": {
+                "type": "string",
+                "description": "Home display name.",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Street address or location.",
+                "minLength": 1,
+                "maxLength": 300,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "state": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Two-letter US state or DC.",
+                "minLength": 1,
+                "maxLength": 2,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "county": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "County name.",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "parcelId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "County parcel identifier.",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "purchaseDate": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Purchase date YYYY-MM-DD, through today.",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "purchasePrice": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Purchase price in account minor units, separate from opening balance.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "purchaseSource": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Purchase evidence or citation.",
+                "minLength": 1,
+                "maxLength": 500,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "currency": {
+                "type": "string",
+                "description": "ISO account currency, no conversion.",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "archived": {
+                "type": "boolean",
+                "description": "Read-only historical home."
+              },
+              "periods": {
+                "type": "array",
+                "description": "Period IDs, status, nullable dates, current flag.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "valuations": {
+                "type": "array",
+                "description": "Valuation IDs, dates, prior balance, amount, delta, source, rationale, author and nullable transaction ID.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "history": {
+                "type": "array",
+                "description": "Action, UTC timestamp, request ID and submitted fields in order.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "payments": {
+                "type": "array",
+                "description": "Saved payments with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "projects": {
+                "type": "array",
+                "description": "Saved projects with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "disbursements": {
+                "type": "array",
+                "description": "Saved disbursements with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "documents": {
+                "type": "array",
+                "description": "Saved documents with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "mortgageId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Selected loan, null if cleared."
+              }
+            },
+            "required": [
+              "propertyId",
+              "accountId",
+              "name",
+              "currency",
+              "archived",
+              "periods",
+              "valuations",
+              "history"
+            ],
+            "additionalProperties": false
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "Previously applied with this request ID."
+          }
+        },
+        "required": [
+          "property",
+          "replayed"
+        ],
+        "additionalProperties": false
+      },
+      "examples": [
+        {
+          "input": {
+            "budgetId": "practice",
+            "currency": "USD",
+            "requestId": "maple-1",
+            "propertyId": "home-maple",
+            "accountId": "account-maple",
+            "transactionId": "posted-one",
+            "amount": 10000,
+            "lines": [
+              {
+                "kind": "repair",
+                "amount": 10000
+              }
+            ],
+            "review": "pending",
+            "confirm": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "output": {
+            "property": {
+              "propertyId": "home-maple",
+              "accountId": "account-maple",
+              "name": "Maple House",
+              "currency": "USD",
+              "archived": false,
+              "periods": [],
+              "valuations": [],
+              "history": [
+                {
+                  "action": "payment_set",
+                  "requestId": "maple-1",
+                  "at": "2024-03-12T12:00:00+00:00",
+                  "fields": {
+                    "currency": "USD",
+                    "accountId": "account-maple",
+                    "transactionId": "posted-one",
+                    "amount": 10000,
+                    "lines": [
+                      {
+                        "kind": "repair",
+                        "amount": 10000
+                      }
+                    ],
+                    "review": "pending",
+                    "confirm": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                  }
+                }
+              ]
+            },
+            "replayed": false
+          }
+        }
+      ],
+      "side_effects": "Changes this home's records and history only. No edits to linked transactions, accounts or classifications.",
+      "scope": "One local personal budget and its portable property namespace. Money is in account minor units.",
+      "permissions": "Budget edit permission.",
+      "availability": "Enable Properties on the local authority and reopen if required. Unavailable in Demo.",
+      "errors": [
+        "Invalid input or unavailable feature. Check the selected budget, account, dates, currency and IDs.",
+        "Refresh after a stale revision. After an uncertain save, inspect property list/get and history before retrying."
+      ],
+      "retry": "Reuse the original request ID, revision and exact parameters for a transport retry. After restart inspect the record and refresh the revision. A reused ID with different parameters fails."
+    },
+    {
+      "kind": "feature-command",
+      "name": "document_attach",
+      "summary": "Private PDF upload only. Send raw application/pdf with the property metadata header. The adapter supplies digest.",
+      "input": {
+        "type": "object",
+        "description": "Private PDF upload only. Send raw application/pdf with the property metadata header. The adapter supplies digest.",
+        "properties": {
+          "budgetId": {
+            "type": "string",
+            "description": "Permanent ID of the opened budget from budget list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO account currency, no conversion.",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Stable ID for one change. Use the same ID in the command envelope.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "propertyId": {
+            "type": "string",
+            "description": "Permanent property ID from property list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "Exact manual Home account ID from property list or get.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "target": {
+            "type": "string",
+            "description": "Type of linked object.",
+            "enum": [
+              "property",
+              "project",
+              "payment",
+              "disbursement"
+            ]
+          },
+          "targetId": {
+            "type": "string",
+            "description": "ID from property get or activity.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "kind": {
+            "type": "string",
+            "description": "Document type.",
+            "enum": [
+              "mortgage",
+              "escrow",
+              "1098",
+              "county-bill",
+              "county-receipt",
+              "insurance",
+              "closing",
+              "invoice",
+              "other"
+            ]
+          },
+          "filename": {
+            "type": "string",
+            "description": "Display name of the PDF. No directory components.",
+            "pattern": "^[^/\\\\\\x00-\\x1f]{1,120}\\.[pP][dD][fF]$"
+          },
+          "digest": {
+            "type": "string",
+            "description": "SHA-256 computed by the local binary adapter from the uploaded PDF, up to 5 MiB.",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "budgetId",
+          "currency",
+          "requestId",
+          "propertyId",
+          "accountId",
+          "target",
+          "targetId",
+          "kind",
+          "filename",
+          "digest"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Saved property and durable retry status.",
+        "properties": {
+          "property": {
+            "type": "object",
+            "description": "Exact home, lifecycle and valuation records, including prior changes.",
+            "properties": {
+              "propertyId": {
+                "type": "string",
+                "description": "Permanent property ID from property list.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "accountId": {
+                "type": "string",
+                "description": "Exact manual Home account ID from property list or get.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "name": {
+                "type": "string",
+                "description": "Home display name.",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Street address or location.",
+                "minLength": 1,
+                "maxLength": 300,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "state": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Two-letter US state or DC.",
+                "minLength": 1,
+                "maxLength": 2,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "county": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "County name.",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "parcelId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "County parcel identifier.",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "purchaseDate": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Purchase date YYYY-MM-DD, through today.",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "purchasePrice": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Purchase price in account minor units, separate from opening balance.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "purchaseSource": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Purchase evidence or citation.",
+                "minLength": 1,
+                "maxLength": 500,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "currency": {
+                "type": "string",
+                "description": "ISO account currency, no conversion.",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "archived": {
+                "type": "boolean",
+                "description": "Read-only historical home."
+              },
+              "periods": {
+                "type": "array",
+                "description": "Period IDs, status, nullable dates, current flag.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "valuations": {
+                "type": "array",
+                "description": "Valuation IDs, dates, prior balance, amount, delta, source, rationale, author and nullable transaction ID.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "history": {
+                "type": "array",
+                "description": "Action, UTC timestamp, request ID and submitted fields in order.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "payments": {
+                "type": "array",
+                "description": "Saved payments with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "projects": {
+                "type": "array",
+                "description": "Saved projects with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "disbursements": {
+                "type": "array",
+                "description": "Saved disbursements with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "documents": {
+                "type": "array",
+                "description": "Saved documents with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "mortgageId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Selected loan, null if cleared."
+              }
+            },
+            "required": [
+              "propertyId",
+              "accountId",
+              "name",
+              "currency",
+              "archived",
+              "periods",
+              "valuations",
+              "history"
+            ],
+            "additionalProperties": false
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "Previously applied with this request ID."
+          }
+        },
+        "required": [
+          "property",
+          "replayed"
+        ],
+        "additionalProperties": false
+      },
+      "examples": [
+        {
+          "input": {
+            "budgetId": "practice",
+            "currency": "USD",
+            "requestId": "maple-1",
+            "propertyId": "home-maple",
+            "accountId": "account-maple",
+            "target": "property",
+            "targetId": "home-maple",
+            "kind": "closing",
+            "filename": "closing.pdf",
+            "digest": "1111111111111111111111111111111111111111111111111111111111111111"
+          },
+          "output": {
+            "property": {
+              "propertyId": "home-maple",
+              "accountId": "account-maple",
+              "name": "Maple House",
+              "currency": "USD",
+              "archived": false,
+              "periods": [],
+              "valuations": [],
+              "history": [
+                {
+                  "action": "document_attach",
+                  "requestId": "maple-1",
+                  "at": "2024-03-12T12:00:00+00:00",
+                  "fields": {
+                    "currency": "USD",
+                    "accountId": "account-maple",
+                    "target": "property",
+                    "targetId": "home-maple",
+                    "kind": "closing",
+                    "filename": "closing.pdf",
+                    "digest": "1111111111111111111111111111111111111111111111111111111111111111"
+                  }
+                }
+              ]
+            },
+            "replayed": false
+          }
+        }
+      ],
+      "side_effects": "Stores validated PDF bytes privately in the selected budget. No document extraction or external service.",
+      "scope": "One local personal budget and its portable property namespace. Money is in account minor units.",
+      "permissions": "Budget edit permission.",
+      "availability": "Enable Properties on the local authority and reopen if required. Unavailable in Demo.",
+      "errors": [
+        "Invalid input or unavailable feature. Check the selected budget, account, dates, currency and IDs.",
+        "Refresh after a stale revision. After an uncertain save, inspect property list/get and history before retrying."
+      ],
+      "retry": "Reuse the original request ID, revision and exact parameters for a transport retry. After restart inspect the record and refresh the revision. A reused ID with different parameters fails."
+    },
+    {
+      "kind": "local",
+      "name": "document_download",
+      "summary": "Download the original PDF to a new private file or use --output - for verified PDF-only noninteractive stdout. Keep diagnostics separate.",
+      "input": {
+        "type": "object",
+        "description": "Budget-scoped PDF download.",
+        "properties": {
+          "propertyId": {
+            "type": "string",
+            "description": "Permanent property ID from property list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "Exact manual Home account ID from property list or get.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "documentId": {
+            "type": "string",
+            "description": "Document ID from documents.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          }
+        },
+        "required": [
+          "propertyId",
+          "accountId",
+          "documentId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "PDF file returned by document download. The console prints metadata only.",
+        "properties": {
+          "document": {
+            "type": "object",
+            "description": "Document metadata with the checked ID and SHA-256."
+          }
+        },
+        "required": [
+          "document"
+        ],
+        "additionalProperties": false
+      },
+      "examples": [
+        {
+          "input": {
+            "propertyId": "home-maple",
+            "accountId": "account-maple",
+            "documentId": "doc-1"
+          },
+          "output": {
+            "document": {
+              "documentId": "doc-1",
+              "filename": "closing.pdf"
+            }
+          }
+        }
+      ],
+      "side_effects": "Write one private local PDF exclusively, or a PDF-only stream on explicit request. No budget change.",
+      "scope": "One local personal budget and its portable property namespace. Money is in account minor units.",
+      "permissions": "Budget read permission.",
+      "availability": "Local GET at /api/local/v1/property/evidence or budget-authorized GET /api/property/evidence. No remote file route.",
+      "errors": [
+        "Invalid input or unavailable feature. Check the selected budget, account, dates, currency and IDs."
+      ],
+      "retry": "Read-only. Repeat after correcting inputs."
+    },
+    {
+      "kind": "local",
+      "name": "document_upload",
+      "summary": "Upload a private PDF of up to 5 MiB. The host calculates its content digest.",
+      "input": {
+        "type": "object",
+        "description": "Base64 UTF-8 JSON in X-WHAB-Property. Send PDF bytes as the application/pdf body.",
+        "properties": {
+          "parameters": {
+            "type": "object",
+            "description": "Destination and document metadata.",
+            "properties": {
+              "budgetId": {
+                "type": "string",
+                "description": "Permanent ID of the opened budget from budget list.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "currency": {
+                "type": "string",
+                "description": "ISO account currency, no conversion.",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "requestId": {
+                "type": "string",
+                "description": "Stable ID for one change. Use the same ID in the command envelope.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "propertyId": {
+                "type": "string",
+                "description": "Permanent property ID from property list.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "accountId": {
+                "type": "string",
+                "description": "Exact manual Home account ID from property list or get.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "target": {
+                "type": "string",
+                "description": "Type of linked object.",
+                "enum": [
+                  "property",
+                  "project",
+                  "payment",
+                  "disbursement"
+                ]
+              },
+              "targetId": {
+                "type": "string",
+                "description": "ID from property get or activity.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "kind": {
+                "type": "string",
+                "description": "Document type.",
+                "enum": [
+                  "mortgage",
+                  "escrow",
+                  "1098",
+                  "county-bill",
+                  "county-receipt",
+                  "insurance",
+                  "closing",
+                  "invoice",
+                  "other"
+                ]
+              },
+              "filename": {
+                "type": "string",
+                "description": "Display name of the PDF. No directory components.",
+                "pattern": "^[^/\\\\\\x00-\\x1f]{1,120}\\.[pP][dD][fF]$"
+              }
+            },
+            "required": [
+              "budgetId",
+              "currency",
+              "requestId",
+              "propertyId",
+              "accountId",
+              "target",
+              "targetId",
+              "kind",
+              "filename"
+            ],
+            "additionalProperties": false
+          },
+          "revision": {
+            "type": "string",
+            "description": "Observed revision.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "preview": {
+            "type": "boolean",
+            "description": "Validate without saving.",
+            "default": false
+          }
+        },
+        "required": [
+          "revision",
+          "parameters"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "The standard property response for document_attach or preview."
+      },
+      "examples": [
+        {
+          "input": {
+            "revision": "r1",
+            "parameters": {
+              "budgetId": "practice",
+              "currency": "USD",
+              "requestId": "maple-1",
+              "propertyId": "home-maple",
+              "accountId": "account-maple",
+              "target": "property",
+              "targetId": "home-maple",
+              "kind": "closing",
+              "filename": "closing.pdf"
+            }
+          },
+          "output": {
+            "property": {
+              "propertyId": "home-maple",
+              "accountId": "account-maple",
+              "name": "Maple House",
+              "currency": "USD",
+              "archived": false,
+              "periods": [],
+              "valuations": [],
+              "history": []
+            },
+            "replayed": false
+          }
+        }
+      ],
+      "side_effects": "Save one file under its generated ID. No register changes or file extraction.",
+      "scope": "One local personal budget and its portable property namespace. Money is in account minor units.",
+      "permissions": "Budget edit permission.",
+      "availability": "Local PUT /api/local/v1/property/evidence or budget-authorized PUT /api/property/evidence. No remote file route.",
       "errors": [
         "Invalid input or unavailable feature. Check the selected budget, account, dates, currency and IDs.",
         "Refresh after a stale revision. After an uncertain save, inspect property list/get and history before retrying."

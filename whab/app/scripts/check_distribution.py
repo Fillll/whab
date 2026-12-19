@@ -336,6 +336,9 @@ with TestClient(create_app(settings=property_settings), base_url="https://127.0.
     assert created.status_code == 200, created.status_code
     page = client.get("/budgets/home/accounts?properties=list")
     assert page.status_code == 200 and "data-property-card" in page.text and "Practice Maple" in page.text
+    selected = created.json()["data"]["property"]["propertyId"]
+    activity = client.get("/budgets/home/accounts", params={"properties":selected, "property_action":"activity"})
+    assert activity.status_code == 200 and "Link payment" in activity.text and "Attach PDF" in activity.text
 chart_settings = replace(json_settings, home=settings.home / "monthly-insight", plugins=("monthly-spending", "cash-flow"))
 with TestClient(create_app(settings=chart_settings), base_url="https://127.0.0.1:5173") as client:
     account = client.post("/api/accounts", json={

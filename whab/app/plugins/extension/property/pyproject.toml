@@ -1,12 +1,12 @@
 [project]
 name = "whab_plugin_property"
-version = "1.0.0"
-description = "Local home portfolio, occupancy history and manual market valuations for WHAB"
+version = "1.1.0"
+description = "Local homes, valuations, linked payments, projects and private PDFs for WHAB"
 readme = "README.md"
 requires-python = ">=3.15,<3.16"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["whab>=2.117,<3"]
+dependencies = ["whab>=2.118,<3"]
 
 [project.entry-points."whab.plugins"]
 property = "whab_plugin_property.plugin:plugin"

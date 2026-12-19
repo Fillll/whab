@@ -9,10 +9,22 @@ export function proposal(form, budgetId, requestId, minorAmount) {
   for (const input of form.elements) {
     if (!input.name || input.name === 'currency' || input.disabled) continue;
     const value = input.value.trim();
-    if (input.type === 'checkbox') params[input.name] = input.checked;
+    if (['part','portion','detail'].includes(input.name)) continue;
+    if (input.name === 'attachment') [params.target, params.targetId] = value.split(':');
+    else if (input.name === 'pdf') params.filename = input.files[0].name;
+    else if (input.name === 'mortgageId') params.mortgageId = value || null;
+    else if (input.type === 'checkbox') params[input.name] = input.checked;
     else if (!value && action === 'edit') params[input.name] = null;
     else if (value) params[input.name] = input.hasAttribute('data-property-money') ? minorAmount(value, digits)
       : input.name === 'state' ? value.toUpperCase() : value;
+  }
+  if (action === 'payment_set') {
+    if (!params.transactionId) throw new Error('Choose a transaction before reviewing this payment.');
+    params.lines = [...form.querySelectorAll('.property-line')].map(line => {
+      const label = line.querySelector('[name=detail]').value.trim();
+      return {kind:line.querySelector('[name=part]').value,
+        amount:minorAmount(line.querySelector('[name=portion]').value, digits), ...(label ? {label} : {})};
+    });
   }
   return {action, parameters: params};
 }
@@ -21,6 +33,12 @@ export function previewMessage(action, result, digits) {
   const home = result.proposed;
   const amount = value => new Intl.NumberFormat('en-US', {style: 'currency', currency: home.currency,
     minimumFractionDigits: digits, maximumFractionDigits: digits}).format(value / 10 ** digits);
+  if (action === 'payment_set' && result.review) {
+    const {transaction, allocation} = result.review;
+    return 'Allocate ' + amount(allocation) + ' of ' + amount(Math.abs(transaction.amount)) + ' · ' +
+      transaction.date + ' · ' + transaction.merchant + ' · ' + transaction.account + '. The register stays unchanged.';
+  }
+  if (action === 'document_unlink') return 'Remove this PDF from the budget.';
   if (action === 'value') {
     const row = home.valuations.at(-1);
     const effect = row.delta ? 'Record one adjustment of ' + amount(row.delta) : 'No entry needed';
@@ -70,9 +88,9 @@ export function initProperties(panel, {api, getContext, minorAmount, notify, nav
   const submit = form.querySelector('[type="submit"]');
   const message = form.querySelector('[data-property-preview]');
   const error = form.querySelector('.field-error');
-  let reviewed = null;
+  let reviewed = null, confirmation = null;
   function invalidate() {
-    reviewed = null;
+    reviewed = confirmation = null;
     message.hidden = error.hidden = true;
     // Replacing even identical button text during blur cancels WebKit's pending click.
     if (submit.textContent !== 'Review change') submit.textContent = 'Review change';
@@ -80,6 +98,9 @@ export function initProperties(panel, {api, getContext, minorAmount, notify, nav
   }
   form.addEventListener('input', invalidate);
   form.addEventListener('change', invalidate);
+  if (form.dataset.propertyForm === 'payment_set') {
+    paymentPicker(form, {api, budgetId, revision, error, invalidate, samePage});
+  }
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (!samePage() || form.dataset.busy) return;
@@ -93,19 +114,26 @@ export function initProperties(panel, {api, getContext, minorAmount, notify, nav
       }
       form.dataset.busy = 'true';
       form.inert = true;
-      const response = await api('/property', {...draft, revision, workspace: 'personal', preview: !saving});
+      const parameters = confirmation ? {...draft.parameters, confirm:confirmation} : draft.parameters;
+      const response = draft.action === 'document_attach'
+        ? await uploadDocument(apiPrefix, form.elements.pdf.files[0], {parameters, revision, preview: !saving})
+        : await api('/property', {...draft, parameters, revision, workspace: 'personal', preview: !saving});
       if (!samePage()) return;
       if (response.budgetId !== budgetId) throw new Error('Budget changed. Reload before continuing.');
       if (!saving) {
         const digits = Number(currency?.selectedOptions[0].dataset.digits ?? form.dataset.digits);
-        message.textContent = previewMessage(draft.action, response.data, digits);
-        if (response.data.ledgerOperation || draft.action === 'value') message.dataset.privateContent = 'Amounts hidden. Show amounts to review the change.';
+        message.textContent = draft.action === 'document_attach'
+          ? 'Attach ' + draft.parameters.filename + ' to ' + form.elements.attachment.selectedOptions[0].textContent + '?'
+          : previewMessage(draft.action, response.data, digits);
+        if (response.data.ledgerOperation || draft.action === 'value' || draft.action === 'payment_set') message.dataset.privateContent = 'Amounts hidden. Show amounts to review the change.';
         message.hidden = false;
         reviewed = draft;
+        confirmation = response.data.review?.confirm;
         submit.textContent = 'Confirm and save';
       } else {
         const target = new URL(portfolio, location.href);
         target.searchParams.set('properties', response.data.property.propertyId);
+        if (form.dataset.returnActivity !== undefined) target.searchParams.set('property_action','activity');
         delete form.dataset.busy;
         notify('Property saved');
         if (!await navigate(target) && samePage()) location.assign(target);
@@ -118,5 +146,112 @@ export function initProperties(panel, {api, getContext, minorAmount, notify, nav
       form.inert = false;
       if (samePage()) submit.focus();
     }
+  });
+}
+
+
+async function uploadDocument(apiPrefix, file, info) {
+  if (!file || !file.size || file.size > 5 * 1024 * 1024) throw new Error('Choose a PDF up to 5 MiB.');
+  const header = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(info))));
+  const response = await fetch(apiPrefix + '/property/evidence', {method:'PUT',
+    headers:{'Content-Type':'application/pdf','X-WHAB-Property':header}, body:file});
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    if (response.status === 403) window.dispatchEvent(new Event('whab:access-check'));
+    throw new Error(result.error || result.detail || 'Could not attach the PDF.');
+  }
+  return result;
+}
+
+function updateProject(parts, project) {
+  const rent = [...parts.querySelectorAll('[name=part]')].some(input => input.value === 'rent');
+  if (rent) project.value = '';
+  project.disabled = rent;
+}
+
+function paymentPicker(form, {api, budgetId, revision, error, invalidate, samePage}) {
+  const parts = form.querySelector('[data-lines]');
+  const add = form.querySelector('[data-add-part]');
+  parts.addEventListener('change', updateLines);
+  function updateLines() {
+    updateProject(parts, form.elements.projectId);
+    for (const remove of parts.querySelectorAll('[data-drop-part]')) remove.disabled = parts.children.length === 1;
+    add.disabled = parts.children.length >= 32;
+  }
+  add.addEventListener('click', () => {
+    const line = parts.firstElementChild.cloneNode(true);
+    for (const input of line.querySelectorAll('input')) input.value = '';
+    parts.append(line);
+    updateLines();
+    invalidate();
+    line.querySelector('select').focus();
+  });
+  parts.addEventListener('click', event => {
+    if (event.target.matches('[data-drop-part]') && parts.children.length > 1) {
+      event.target.closest('.property-line').remove();
+      updateLines();
+      invalidate();
+      add.focus();
+    }
+  });
+  updateLines();
+  const {propertyId, accountId, currency, digits} = form.dataset;
+  const search = form.querySelector('[data-find-payments]');
+  const more = form.querySelector('[data-more-payments]');
+  const list = form.querySelector('[data-payment-options]');
+  const status = form.querySelector('[data-found]');
+  const picked = form.querySelector('[data-picked]');
+  const format = value => new Intl.NumberFormat('en-US',{style:'currency',currency,
+    minimumFractionDigits:Number(digits),maximumFractionDigits:Number(digits)}).format(value / 10 ** Number(digits));
+  let parameters = null;
+  async function find(append) {
+    if (search.disabled || !samePage()) return;
+    if (!append) {
+      parameters = {propertyId, accountId};
+      for (const input of form.querySelectorAll('[data-find]')) {
+        const value = input.type === 'checkbox' ? input.checked : input.value.trim();
+        if (value) parameters[input.dataset.find] = value;
+      }
+      list.replaceChildren();
+    }
+    search.disabled = more.disabled = true;
+    more.hidden = error.hidden = true;
+    status.textContent = 'Finding payments…';
+    try {
+      const reply = await api('/property/candidates',{budgetId,parameters:{...parameters,offset:list.children.length}});
+      if (!samePage()) return;
+      if (reply.budgetId !== budgetId || reply.revision !== revision) throw new Error('Budget changed. Reopen this home.');
+      for (const row of reply.data.matches) {
+        const option = document.createElement('button');
+        option.className = 'property-candidate'; option.type = 'button';
+        const copy = document.createElement('span'), value = document.createElement('strong');
+        copy.textContent = [row.date,row.merchant,row.account,row.category,row.memo,...row.tags.map(t=>t.name)].filter(Boolean).join(' · ');
+        value.dataset.privateAmount = '';
+        value.textContent = (row.amount < 0 ? 'In ' : 'Out ') + format(Math.abs(row.amount)) +
+          (row.allocated ? ' · ' + format(row.remaining) + ' left' : '');
+        option.append(copy,value);
+        option.addEventListener('click', () => {
+          form.elements.transactionId.value = row.transactionId;
+          picked.textContent = 'Selected · ' + copy.textContent;
+          const amount = form.elements.amount;
+          if (!form.elements.paymentId) amount.value = (row.remaining / 10 ** Number(digits)).toFixed(Number(digits));
+          invalidate();
+          list.replaceChildren(); more.hidden = true; status.textContent = '';
+          amount.focus();
+        });
+        list.append(option);
+      }
+      status.textContent = list.children.length + ' of ' + reply.data.total + ' matches';
+      more.hidden = list.children.length >= reply.data.total;
+    } catch (failure) {
+      error.textContent = failure.message; error.hidden = false; status.textContent = '';
+    } finally {
+      search.disabled = more.disabled = false;
+    }
+  }
+  search.addEventListener('click', () => find(false));
+  more.addEventListener('click', () => find(true));
+  for (const input of form.querySelectorAll('[data-find]')) input.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {event.preventDefault(); find(false);}
   });
 }

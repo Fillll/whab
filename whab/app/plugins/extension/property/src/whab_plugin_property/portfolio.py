@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from whab.plugins import StoreError
 
+from . import activity, evidence
 from .homes import FACTS, eligible, facts, new_home, period_change, valuation
 
 FILE = "portfolio.json"
@@ -57,7 +58,7 @@ def recovery_result(service, change):
 def projection(home, accounts, *, detail=False):
     account = accounts.get(home["accountId"])
     active = account and eligible(account) and account["currency"] == home["currency"]
-    row = dict(home) if detail else {k: v for k, v in home.items() if k not in ("history", "periods", "valuations")}
+    row = dict(home) if detail else {k: v for k, v in home.items() if k not in ("history", "periods", "valuations", *activity.RECORDS.values())}
     return {**row, "accountName": account and account["name"], "balance": account["balance"] if active else None,
             "currentStatus": next((p["status"] for p in home["periods"] if p["current"]), None),
             "latestValuation": home["valuations"][-1] if home["valuations"] else None}
@@ -111,8 +112,12 @@ class Portfolio:
                         or len({h["accountId"] for h in state["homes"].values()}) != len(state["homes"])):
                     raise ValueError()
                 if pending := state.pop("pending", None):
-                    if result := recovery_result(self.service, pending):
+                    result = (evidence.committed(self.budget, pending) if "document" in pending
+                              else recovery_result(self.service, pending))
+                    if result:
                         complete(state, pending, result)
+            except StoreError:
+                raise
             except (AttributeError, KeyError, TypeError, ValueError):
                 raise StoreError("Cannot read this property portfolio. Restore a verified copy before editing.") from None
         accounts = self.service.query("accounts", workspace)["data"]
@@ -130,10 +135,20 @@ class Portfolio:
             return portfolio(state["homes"], accounts, params)
         if action == "get":
             return projection(find(state["homes"], params), accounts, detail=True)
-        change = self.prepare(state, accounts, params["action"], params["parameters"])
-        return {"proposed": change["home"], "ledgerOperation": change["operation"], "ledgerPayload": change["payload"]}
+        if action in ("activity", "candidates", "documents"):
+            home = find(state["homes"], params)
+            if home["accountId"] != params["accountId"]:
+                raise StoreError("Open this property with its own Home account ID.")
+            if action == "documents":
+                return {"documents": home.get("documents", [])}
+            if action == "candidates":
+                return activity.candidates(self.service, home, state["homes"], accounts, params)
+            return activity.activity(self.service, home, state["homes"], accounts, projection(home, accounts)["balance"])
+        change = self.prepare(state, accounts, params["action"], params["parameters"], preview=True)
+        return {"proposed": change["home"], "ledgerOperation": change["operation"] if "document" not in change else None,
+                "ledgerPayload": change["payload"], "review": change.get("review")}
 
-    def prepare(self, state, accounts, action, params):
+    def prepare(self, state, accounts, action, params, *, preview=False):
         if params["budgetId"] != self.service.budget_id:
             raise StoreError("Wrong budget. Refresh this property before editing.")
         homes = state["homes"]
@@ -143,7 +158,7 @@ class Portfolio:
             if receipt["fingerprint"] != fingerprint:
                 raise StoreError("This request ID already belongs to a different property change.")
             return {"home": homes[receipt["propertyId"]], "operation": None, "payload": None, "replayed": True}
-        ledger = None
+        ledger = review = document = None
         if action == "create":
             home, ledger = new_home(accounts, homes, params)
         else:
@@ -156,7 +171,11 @@ class Portfolio:
             account = accounts.get(home["accountId"])
             if not account or not eligible(account) or account["currency"] != home["currency"]:
                 raise StoreError("Choose an open, manual off-budget Home account with a known balance in this currency.")
-        if action == "edit":
+        if action in ("document_attach", "document_unlink"):
+            document = evidence.prepare(home, action, params)
+        elif action in activity.ACTIONS:
+            review = activity.change(home, homes, accounts, self.service, action, params, preview=preview)
+        elif action == "edit":
             facts(home, params)
         elif action == "archive":
             home["archived"] = True
@@ -164,12 +183,17 @@ class Portfolio:
             period_change(home, action, params)
         elif action == "value":
             ledger = valuation(home, account, params)
-        fields = {k: v for k, v in params.items() if k not in {"budgetId", "propertyId", "requestId"}}
+        fields = {k: v for k, v in params.items() if k not in {"budgetId", "propertyId", "requestId", "confirm"}}
+        if action in ("project_set", "payment_set", "disbursement_set", "document_attach"):
+            kind = action.split("_")[0]
+            identifier = kind + "Id"
+            fields[identifier] = home[activity.RECORDS[kind]][-1][identifier]
         home["history"].append({"action": action, "at": datetime.now(UTC).isoformat(), "fields": fields,
                                 "requestId": params["requestId"]})
         operation, payload = ledger or (None, None)
         return {"requestId": params["requestId"], "fingerprint": fingerprint, "home": home,
-                "operation": operation, "payload": payload}
+                "operation": action if document else operation, "payload": payload, "review": review,
+                **({"document": document} if document else {})}
 
     def command(self, workspace, action, params):
         state, accounts = self.load(workspace)
@@ -177,7 +201,10 @@ class Portfolio:
         if change.get("replayed"):
             return {"property": change["home"], "replayed": True}
         result = None
-        if change["operation"]:
+        if "document" in change:
+            self.save({**state, "pending": change})
+            evidence.apply(self.budget, change)
+        elif change["operation"]:
             # Save the complete proposed record before the only ledger write.
             # A lost reply or failed final checkpoint is resolved by request ID.
             change["ledgerRequestId"] = "property-" + str(uuid4())

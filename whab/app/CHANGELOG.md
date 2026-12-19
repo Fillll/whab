@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.118.0 — 2026-12-19
+
+PR: [#274](https://github.com/Fillll/whab/pull/274)
+
+- Serve bounded private PDF transfers for enabled Properties budgets and expose the selected transactions’ public tag labels to local plugin callbacks. Existing financial records and plugin selections stay unchanged.
+
 ## 2.117.0 — 2026-12-19
 
 PR: [#273](https://github.com/Fillll/whab/pull/273)

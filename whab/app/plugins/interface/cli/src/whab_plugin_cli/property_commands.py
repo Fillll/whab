@@ -4,6 +4,7 @@ import argparse
 import json
 import re
 
+from . import property_activity
 from .transaction_commands import checked
 
 GUIDE = """Setup and discovery (fictional example)
@@ -23,6 +24,9 @@ List returns the current revision, properties with propertyId and accountId,
 eligible availableAccounts and separate totals by currency. Get returns
 periods with periodId, valuations with transactionId and full change history.
 Copy IDs exactly. Reads require budget read permission. Demo is unavailable.
+Find posted IDs with property candidates. Read property activity for linked
+payments, projects, disbursements, mortgage options and equity. Run property
+document --help for private evidence. Use property payment set --dry-run first.
 Use whab plugin list for offline machine-readable operation schemas."""
 
 WRITE = """Writes require edit permission. Use the revision from the reviewed read,
@@ -58,8 +62,8 @@ class PropertyParser(argparse.ArgumentParser):
 
 
 def add_property(commands):
-    root = commands.add_parser("property", help="Manage homes, occupancy and manual valuations",
-        description="Track multiple homes with an eligible manual off-budget Home account each.",
+    root = commands.add_parser("property", help="Manage homes, valuations, payments, projects and private PDFs",
+        description="Track homes, payments, projects, escrow and private PDFs with one manual off-budget Home account per property.",
         epilog=GUIDE, formatter_class=argparse.RawDescriptionHelpFormatter)
     actions = root.add_subparsers(dest="property_action", required=True, parser_class=PropertyParser)
     target = "HOME_ID --account-id ACCOUNT_ID --currency USD"
@@ -80,7 +84,7 @@ def add_property(commands):
 
     def write(group, verb, summary, example, note):
         parser = group.add_parser(verb, help=summary, description=summary + ". " + note,
-            epilog=f"Example after substituting the IDs and revision from your read\n  whab Practice property {example} --revision REV --request-id maple-{verb}-1\n\n" + WRITE + "\n\n" + GUIDE,
+            epilog=f"Example after substituting the IDs and revision from your read\n  whab Practice property {example} --revision REV --request-id maple-{example.split()[0]}-{verb}-1\n\n" + WRITE + "\n\n" + GUIDE,
             formatter_class=argparse.RawDescriptionHelpFormatter)
         if verb != "create":
             parser.add_argument("propertyId", metavar="HOME_ID", help="Exact propertyId from property list")
@@ -91,6 +95,7 @@ def add_property(commands):
         parser.add_argument("--dry-run", action="store_true", help="Validate and show the ledger effect without writing")
         return parser
 
+    property_activity.add_activity(actions, write, GUIDE)
     create = write(actions, "create", "Register a home and return its permanent ID",
         'create --name Maple --new-account "Maple Home" --currency USD --opening-balance 25000000',
         "Bind one unused open manual off-budget Home with known balance or open one at an explicit balance. No starting entry is added.")
@@ -140,10 +145,23 @@ def execute_property(connection, identifier, prefix, args, exchange, error):
         action += "_" + args.period_action
     if action == "search":
         action = "list"
-    params = {k: v for k, v in vars(args).items() if k in FIELDS and (v is not None or k in FACTS)}
-    read = action in ("list", "get")
+    if getattr(args, "activity_action", None):
+        action += "_" + args.activity_action
+    if action == "document_list":
+        action = "documents"
+    params = {k: v for k, v in vars(args).items() if k in FIELDS | property_activity.FIELDS
+              and (v is not None or action == "edit" and k in FACTS)}
+    if action == "document_download":
+        return property_activity.download(connection, identifier, prefix, args, params, exchange, error)
+    if action == "mortgage_set" and args.clear:
+        params["mortgageId"] = None
+    read = action in ("list", "get", "activity", "candidates", "documents")
     if not read:
         params["budgetId"] = identifier
+        if action == "document_attach":
+            return checked(property_activity.upload(connection, prefix, args, params, exchange, error), identifier, error)
+        if action == "payment_set" and not args.dry_run and not args.confirm:
+            raise error("Run payment set with --dry-run, then supply --confirm from data.review.confirm.")
         if action == "create" and (("newAccount" in params) != ("openingBalance" in params)):
             raise error("Supply --opening-balance only and always with --new-account.")
         if args.dry_run:

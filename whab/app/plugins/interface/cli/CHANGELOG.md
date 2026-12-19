@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.39.0 — 2026-12-19
+
+PR: [#274](https://github.com/Fillll/whab/pull/274)
+
+- Find candidate transactions, preview and confirm payment allocations, inspect activity, manage projects and transfer private PDF evidence under `whab BUDGET property`. Use `--file -` and `--output -` for noninteractive transfers.
+
 ## 2.38.0 — 2026-12-19
 
 PR: [#273](https://github.com/Fillll/whab/pull/273)

@@ -1,0 +1,178 @@
+{% set a = property_activity %}
+{% set code = home.currency %}
+{% set writing = editable and home.balance is not none %}
+{% set action = section %}
+{% set record_id = request.query_params.get('property_record') %}
+{% set kind = action.split('_')[0] %}
+{% set id_key = kind ~ 'Id' %}
+{% set rows = a.get(kind ~ 's', []) %}
+{% set record = rows|selectattr(id_key, 'equalto', record_id)|first|default({}) if record_id else {} %}
+{% set activity_url = url('accounts',properties=property_view,property_action='activity') %}
+{% set classifications = {'hoa':'Regular HOA','hoa-special':'Special assessment','closing':'Closing cost','repair':'Repair','maintenance':'Maintenance','appliance':'Appliance','improvement':'Capital improvement'} %}
+{% set lines = {'principal':'Regular principal','extra-principal':'Extra principal','interest':'Interest','escrow':'Escrow deposit','fees':'Fees','county-tax':'County tax','insurance':'Insurance','rent':'Rent'} %}
+{% set _ = lines.update(classifications) %}
+{% set descriptions = {'mortgage':'Mortgage statement','escrow':'Escrow statement','1098':'Form 1098','county-bill':'County bill','county-receipt':'County receipt','insurance':'Insurance','closing':'Closing statement','invoice':'Invoice','other':'Other document'} %}
+{% set reviews = {'pending':'Pending','confirmed':'Confirmed','needs-review':'Needs review'} %}
+{% macro buttons(key,id) %}
+  {% if writing %}<div class="button-group">
+    <a class="button secondary" href="{{ url('accounts',properties=property_view,property_action=key ~ '_set',property_record=id) }}">Edit</a>
+    <a class="button secondary" href="{{ url('accounts',properties=property_view,property_action=key ~ '_remove',property_record=id) }}">Remove</a>
+  </div>{% endif %}
+{% endmacro %}
+{% macro entry_name(key, row) -%}
+  {%- if key=='payment' -%}{{ row.posted.date }} · {{ row.posted.merchant }} · {{ row.paymentId[:8] }}
+  {%- elif key=='project' -%}{{ row.name }} · {{ row.projectId[:8] }}
+  {%- elif key=='disbursement' -%}{{ row.payee }} · {{ row.reference }}
+  {%- else -%}{{ home.name }}{%- endif -%}
+{%- endmacro %}
+{% macro choice(name,label,options,value) %}
+  <label>{{ label }}<select name="{{ name }}">{% for key,title in options.items() %}<option value="{{ key }}" {% if key==value %}selected{% endif %}>{{ title }}</option>{% endfor %}</select></label>
+{% endmacro %}
+{% macro field(key,label,required=false,type='text',amount=false) %}
+  {% set value = record.get(key) %}
+  <label>{{ label }}{% if amount %} · {{ code }}{% endif %}<input name="{{ key }}" type="{{ type }}" {% if required %}required{% endif %} {% if amount %}inputmode="decimal" data-property-money data-private-amount{% endif %} value="{{ currency_input(value,code) if amount and value is not none else value if value is not none else '' }}"></label>
+{% endmacro %}
+<a href="{{ detail_url if action=='activity' else activity_url }}" class="text-link">← Back to {{ home.name if action=='activity' else 'Payments & projects' }}</a>
+<header class="page-title-row"><div><h1>{{ activity_sections[action] }}</h1><p>{{ home.name }} · {{ home.accountName or 'Account unavailable' }} · {{ code }}</p></div>
+  {% if action=='activity' and writing %}<a class="button primary" href="{{ url('accounts',properties=property_view,property_action='payment_set') }}">Link payment</a>{% endif %}
+</header>
+{% if action == 'activity' %}
+  <dl class="property-totals">
+    {% for key,title in [('cashFlow','Net cash flow'),('principalReduction','Principal repaid'),('equity','Current equity')] %}
+      <div><dt>{{ title }}</dt><dd>{{ money(a[key],code) }}</dd></div>
+    {% endfor %}
+  </dl>
+  {% if a.unverified %}<p class="field-error" role="alert">{{ a.unverified }} linked payments need review and are excluded from totals.</p>{% endif %}
+  <section class="property-block">
+    <div class="property-bar"><h2>Mortgage &amp; escrow</h2>{% if writing %}{{ link('Change mortgage' if home.mortgageId else 'Link mortgage','mortgage_set') }}{% endif %}</div>
+    <p>{{ a.mortgage.name if a.mortgage else 'Linked mortgage unavailable' if home.mortgageId else 'Link a mortgage to see equity.' }}</p>
+    <dl class="property-facts">
+    {% for key,title in [('marketBalance','Current home value'),('debt','Mortgage owed'),('escrowDeposits','Deposited into escrow'),('actualTaxes','County taxes paid'),('actualInsurance','Insurance paid')] %}
+      <div><dt>{{ title }}</dt><dd>{{ money(a[key],code) }}</dd></div>
+    {% endfor %}</dl>
+    <p>Cash flow includes escrow deposits. Tax and insurance totals combine direct payments and actual escrow payouts. Payouts never reduce cash twice.</p>
+  </section>
+  <section class="property-block">
+    <h2>Linked payments</h2>
+    <p>All posted dates. Rent less costs, deposits and principal, net of refunds. Valuations stay separate.</p>
+    {% for p in a.payments|sort(attribute='posted.date',reverse=true) %}
+      <details class="property-event"><summary>{{ p.posted.date }} · {{ p.posted.merchant }} · {{ 'Refund · ' if p.refundOf else '' }}{{ money(p.amount,code) }}{% if not p.verified %} · Check transaction{% endif %}</summary>
+        <p>{{ reviews[p.review] }} · Transaction {{ p.transactionId }} · Payment {{ p.paymentId[:8] }}</p>
+        {% if p.projectId %}<p>Project · {{ (a.projects|selectattr('projectId','equalto',p.projectId)|first).name }}</p>{% endif %}
+        {% if p.refundOf %}<p>Reverses payment {{ p.refundOf[:8] }}</p>{% endif %}
+        {% for item in p.lines %}<div class="property-bar"><span>{{ lines[item.kind] }}{% if item.label %} · {{ item.label }}{% endif %}</span>{{ money(item.amount,code) }}</div>{% endfor %}
+        {% if p.source or p.reference %}<p>{{ p.payee }} {{ p.period }} · {{ p.reference }} {{ p.source }}</p>{% endif %}
+        {{ buttons('payment',p.paymentId) }}
+      </details>
+    {% else %}<p>No payments linked yet.</p>{% endfor %}
+    {% if a.breakdown %}<details class="property-event"><summary>Totals by classification</summary>
+      {% for key,total in a.breakdown.items() %}<div class="property-bar"><span>{{ lines[key] }}</span>{{ money(total,code) }}</div>{% endfor %}
+    </details>{% endif %}
+  </section>
+  <section class="property-block">
+    <div class="property-bar"><h2>Projects</h2>{% if writing %}{{ link('Add project','project_set') }}{% endif %}</div>
+    {% for p in a.projects %}
+      <details class="property-event"><summary>{{ p.name }} · {{ classifications[p.kind] }} · {{ money(p.netPaid,code) }} paid</summary>
+        <p>{{ reviews[p.review] }} · Started {{ p.date }} · In service {{ p.inService or 'Unknown' }}</p>
+        <p>Documented cost {{ money(p.get('cost'),code) }} · {{ p.source or 'No source recorded' }}</p>
+        {% for charge in a.payments if charge.projectId==p.projectId %}<p>{{ entry_name('payment',charge) }} · {{ money(charge.amount,code) }} {{ 'Refund' if charge.refundOf else '' }}{{ ' · Check transaction' if not charge.verified else '' }}</p>{% endfor %}
+        {{ buttons('project',p.projectId) }}
+      </details>
+    {% else %}<p>Group several payments or refunds into a project. Documented cost stays separate from net payments.</p>{% endfor %}
+  </section>
+  <section class="property-block">
+    <div class="property-bar"><h2>Paid from escrow</h2>{% if writing %}{{ link('Add payout','disbursement_set') }}{% endif %}</div>
+    {% for p in a.disbursements %}
+      <details class="property-event"><summary>{{ p.date }} · {{ p.payee }} · {{ money(p.amount,code) }}</summary>
+        <p>{{ lines[p.kind] }} · {{ p.period }} · {{ p.reference }} · {{ p.source }}</p>{{ buttons('disbursement',p.disbursementId) }}
+      </details>
+    {% else %}<p>Record actual bills paid by the servicer. For direct payments, link the bank transaction above.</p>{% endfor %}
+  </section>
+  <section class="property-block">
+    <div class="property-bar"><h2>Supporting PDFs</h2>{% if writing %}{{ link('Attach PDF','document_attach') }}{% endif %}</div>
+    {% for doc in a.documents %}
+      {% set attached = a.get(doc.target ~ 's',[])|selectattr(doc.target ~ 'Id','equalto',doc.targetId)|first %}
+      <div class="property-bar property-event"><div><strong>{{ doc.filename }}</strong><p>{{ descriptions[doc.kind] }} · {{ entry_name(doc.target,attached) }}</p></div>
+        <div class="button-group"><a class="button secondary" download href="{{ api_prefix }}/property/evidence?propertyId={{ home.propertyId|urlencode }}&amp;accountId={{ home.accountId|urlencode }}&amp;documentId={{ doc.documentId|urlencode }}">Download</a>
+        {% if writing %}<a class="button secondary" href="{{ url('accounts',properties=property_view,property_action='document_unlink',property_record=doc.documentId) }}">Unlink</a>{% endif %}</div>
+      </div>
+    {% else %}<p>No documents attached. Files stay private to this budget.</p>{% endfor %}
+  </section>
+{% elif not writing or record_id and not record or (action.endswith('_remove') or action=='document_unlink') and not record %}
+  <p role="alert">This record is unavailable. Return to payments and check the selected home.</p>
+{% else %}
+  <form class="property-block property-editor" data-property-form="{{ action }}" data-property-id="{{ home.propertyId }}" data-account-id="{{ home.accountId }}" data-currency="{{ code }}" data-digits="{{ dict(currency_choices)[code] }}" data-return-activity autocomplete="off">
+    {% if record %}<input type="hidden" name="{{ id_key }}" value="{{ record_id }}">{% endif %}
+    {% if action.endswith('_remove') or action=='document_unlink' %}
+      <p>Remove {{ record.filename if kind=='document' else entry_name(kind,record) }}? {{ 'The PDF will be removed from this budget.' if kind=='document' else 'The register stays unchanged.' }} The earlier event stays in history.</p>
+    {% elif action=='mortgage_set' %}
+      <p>Current equity subtracts the selected mortgage balance from the Home account. A missing balance leaves equity unknown.</p>
+      <div class="property-fields"><label>Mortgage account<select name="mortgageId"><option value="">No linked mortgage</option>
+        {% for loan in a.mortgages %}<option value="{{ loan.id }}" {% if loan.id==home.mortgageId %}selected{% endif %}>{{ loan.name }} · {{ code }}</option>{% endfor %}
+      </select></label></div>
+    {% elif action=='document_attach' %}
+      <p>Choose a PDF up to 5 MiB. The file stays with this budget. WHAB never extracts its text.</p>
+      <div class="property-fields">
+        <label>Attach to<select name="attachment">
+          <option value="property:{{ home.propertyId }}">Home · {{ home.name }}</option>
+          {% for key,title in [('payment','Payment'),('project','Project'),('disbursement','Escrow')] %}
+            {% for r in a[key ~ 's'] %}<option value="{{ key }}:{{ r[key ~ 'Id'] }}">{{ title }} · {{ entry_name(key,r) }}</option>{% endfor %}
+          {% endfor %}
+        </select></label>
+        {{ choice('kind','Document type',descriptions,'mortgage') }}
+        <label>PDF file<input type="file" name="pdf" required accept=".pdf,application/pdf"></label>
+      </div>
+    {% elif action=='project_set' %}
+      <div class="property-fields">
+        {{ field('name','Project name',true) }}{{ choice('kind','Classification',classifications,record.kind) }}
+        {{ field('date','Start date',true,'date') }}{{ field('inService','In service since',false,'date') }}
+        {{ field('cost','Documented cost',false,'text',true) }}{{ field('source','Source') }}
+        {{ choice('review','Review status',reviews,record.review) }}
+      </div>
+    {% else %}
+      {% if action=='payment_set' %}
+        <fieldset class="property-picker"><legend>Find a posted transaction</legend>
+          <div class="property-fields">
+            <label>Category<input data-find="category" placeholder="Exact name or ID"></label>
+            <label>Tag<input data-find="tag" placeholder="Exact name or ID"></label>
+            <label>Memo contains<input data-find="memo"></label>
+            {% if home.address %}<label class="property-check"><input type="checkbox" data-find="address"> Match home address</label>{% endif %}
+          </div>
+          <div class="button-group"><button class="button secondary" type="button" data-find-payments>Search payments</button><button type="button" class="button secondary" data-more-payments hidden>Show more</button></div>
+          <p data-found role="status"></p><div data-payment-options></div>
+          <input type="hidden" name="transactionId" value="{{ record.transactionId or '' }}">
+          <p data-picked role="status">{{ entry_name('payment',record) if record else 'No transaction selected' }}</p>
+        </fieldset>
+        <div class="property-fields">
+          {{ field('amount','Amount allocated',true,'text',true) }}
+          <label>Project<select name="projectId"><option value="">No project</option>{% for project in a.projects %}<option value="{{ project.projectId }}" {% if project.projectId==record.projectId %}selected{% endif %}>{{ project.name }}</option>{% endfor %}</select></label>
+          {% set has_refunds = record_id and a.payments | selectattr('refundOf','defined') | selectattr('refundOf','equalto',record_id) | first %}
+          {% if has_refunds %}<p>This payment has refunds. Remove those links before making it a refund.</p>
+          {% else %}<label>Refund of<select name="refundOf"><option value="">Original payment</option>{% for p in a.payments if not p.refundOf and p.paymentId!=record.paymentId %}<option value="{{ p.paymentId }}" {% if p.paymentId==record.refundOf %}selected{% endif %}>{{ entry_name('payment',p) }}</option>{% endfor %}</select></label>{% endif %}
+          {{ choice('review','Review status',reviews,record.review) }}
+        </div>
+        <h2>Breakdown</h2><p>Use positive amounts. All lines must add up to the allocation. Select an original payment for a refund. Rent and rent refunds stay separate from projects.</p>
+        {% macro line_editor(item) %}<div class="property-line">
+          {{ choice('part','Type',lines,item.kind) }}
+          <label>Amount · {{ code }}<input name="portion" data-property-money data-private-amount inputmode="decimal" required value="{{ currency_input(item.amount,code) if item else '' }}"></label>
+          <label>Detail<input name="detail" maxlength="120" value="{{ item.label or '' }}"></label>
+          <button type="button" class="button secondary" data-drop-part>Remove line</button>
+        </div>{% endmacro %}
+        <div data-lines>{% for item in record.lines or [{}] %}{{ line_editor(item) }}{% endfor %}</div>
+        <button class="button secondary" type="button" data-add-part>Add line</button>
+        <h2 class="property-bill">Bill details</h2><p>For county taxes and insurance paid directly, complete all four fields. Use a unique reference for each bill or installment.</p>
+      {% else %}
+        <p>Record only amounts paid from escrow. This adds no bank transaction.</p>
+        <div class="property-fields">
+          {{ field('date','Date paid',true,'date') }}{{ field('amount','Amount paid',true,'text',true) }}
+          {{ choice('kind','Bill type',{'county-tax':'County tax','insurance':'Insurance'},record.kind) }}
+        </div>
+      {% endif %}
+      {% set bill = action=='disbursement_set' %}
+      <div class="property-fields">{{ field('payee','Payee',bill) }}{{ field('period','Tax year or covered period',bill) }}{{ field('reference','Bill or installment reference',bill) }}{{ field('source','Source',bill) }}</div>
+    {% endif %}
+    <p class="property-preview" data-property-preview role="status" hidden></p>
+    <p class="field-error" role="alert" hidden></p>
+    <div class="button-group"><button type="submit" class="button primary">Review change</button><a class="button secondary" href="{{ activity_url }}">Cancel</a></div>
+  </form>
+{% endif %}

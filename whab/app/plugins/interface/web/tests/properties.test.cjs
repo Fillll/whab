@@ -69,3 +69,42 @@ test('unchanged blur does not replace the pending WebKit click target, retries k
   assert.equal(calls[1].revision,'observed');
   assert.equal(target.searchParams.get('properties'),'home-one');
 });
+
+test('allocations require a selected posting and preserve line details in minor units', () => {
+  const form = make('payment_set',field('amount','12.50',true));
+  assert.throws(()=>proposed(form),/Choose a transaction/);
+  form.elements.push(field('transactionId','posted'));
+  const part=(kind,amount,label)=>({querySelector:selector=>({value:selector.includes('detail')?label:selector.includes('part]')?kind:amount})});
+  form.querySelectorAll=()=>[part('principal','12',''),part('fees','0.50','Escrow service')];
+  const params=proposed(form);
+  assert.equal(params.amount,1250);
+  assert.deepEqual(JSON.parse(JSON.stringify(params.lines)),[
+    {kind:'principal',amount:1200},{kind:'fees',amount:50,label:'Escrow service'}]);
+  const review = {transaction:{date:'2024-09-21',merchant:'Example Lender',account:'Checking',amount:1400},allocation:1250};
+  assert.match(runtime.previewMessage('payment_set',{proposed:{currency:'USD'},review},2),/12.50 of .*14.00.*Example Lender/);
+});
+
+test('rent clears and disables the project until all rent lines are gone', () => {
+  const kinds = [{value:'repair'}, {value:'rent'}];
+  const parts = {querySelectorAll: () => kinds};
+  const project = {value:'roof', disabled:false};
+  runtime.updateProject(parts, project);
+  assert.equal(project.value, '');
+  assert.equal(project.disabled, true);
+  kinds.pop();
+  runtime.updateProject(parts, project);
+  assert.equal(project.disabled, false);
+  project.value='roof';
+  runtime.updateProject(parts, project);
+  assert.equal(project.value, 'roof');
+});
+
+test('a PDF names its exact record and mortgage clearing is explicit',()=>{
+  const file = {...field('pdf','fakepath'),files:[{name:'bill.pdf'}]};
+  const params=proposed(make('document_attach',field('attachment','disbursement:tax'),file));
+  assert.equal(params.target,'disbursement');
+  assert.equal(params.targetId,'tax');
+  assert.equal(params.filename,'bill.pdf');
+  assert.equal(proposed(make('mortgage_set',field('mortgageId',''))).mortgageId,null);
+  assert.equal(proposed(make('mortgage_set',field('mortgageId','loan'))).mortgageId,'loan');
+});

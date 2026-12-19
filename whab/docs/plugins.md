@@ -864,6 +864,14 @@ The budget service's `query("features", workspace)` lists enabled feature IDs an
 
 Optional `FeatureOperations.adapter` is a public local collaboration capability, retrieved through `service.feature_adapter(plugin_id)`. From WHAB 2.54, installed plugins use scoped IPC for this collaboration; implementation objects remain in their owning child. The adapter is never exposed in discovery or remote responses. Cooperating adapters use the shared reentrant `service.operation_lock` consistently before taking their own locks. A named dependent must declare its package and manifest dependency and use the owning plugin's documented public API. Registration/collaboration remains restart-scoped; process separation does not make these interfaces live-upgradeable.
 
+WHAB 2.118 adds a read-only local `service.transaction_labels(workspace, ids)`
+capability for enabled in-process and isolated plugin callbacks. Pass a list of
+transaction IDs from the current workspace. The result maps tagged IDs to
+lists of public tag IDs and names. It omits untagged rows and makes no label
+changes. A feature adapter may expose a mapping of named callables for
+local binary operations. The [Properties file contract](../app/plugins/extension/property/README.md#private-pdfs)
+uses that mapping to keep binary payloads out of ordinary ledger commands.
+
 The authenticated remote interface supports these operations through existing command envelopes and an additive `POST /remote/v1/budgets/{budget_id}/queries` body `{operation, workspace, month?, parameters?}`. Existing GET queries remain compatible. Only `feature` queries accept `parameters`; provider credential routes remain local. Remote clients forward feature discovery, reads and commands to their authority. [Subscriptions](../app/plugins/automation/subscriptions/README.md#public-labelreport-api) supplies the first model-free feature operations. The independently installed [CLI Interface plugin](../app/plugins/interface/cli/README.md) uses these public HTTPS operations and requires no visual interface or AI account.
 
 ## Remote interface and client

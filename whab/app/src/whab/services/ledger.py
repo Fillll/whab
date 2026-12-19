@@ -211,6 +211,18 @@ class LedgerService:
     def tagged_subscriptions(self, workspace, query, ids):
         return self.tags.tagged_subscriptions(workspace, query, ids)
 
+    def transaction_labels(self, workspace, ids):
+        """Public tag IDs and names for a local plugin's transaction selection."""
+        self._workspace(workspace)
+        if type(ids) is not list or any(type(key) is not str for key in ids):
+            raise StoreError("Choose a list of transaction IDs.")
+        with self._lock:
+            if not self.tags:
+                return {}
+            index = self.tags.index(workspace)
+            return {key: [{"id": tag, "name": index.definitions[tag]["name"]} for tag in labels]
+                    for key in ids if (labels := index.ids(key))}
+
     def tag_rows(self, workspace, ids, peers=False):
         """The local adapter may request public payment fields for matching candidates."""
         self._workspace(workspace)

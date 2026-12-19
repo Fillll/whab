@@ -4,15 +4,19 @@ from fastapi import APIRouter
 
 from whab.plugins import Capability, FeatureOperations, Interface, Plugin, PluginContract
 
+from .evidence import Evidence
 from .portfolio import Portfolio
 
 
 def register(context):
     portfolio = Portfolio(context)
+    files = Evidence(portfolio)
     context.service.register_feature("property", FeatureOperations(
-        queries=("list", "get", "preview"),
-        commands=("create", "edit", "archive", "period_set", "period_remove", "value"),
-        query=portfolio.query, command=portfolio.command,
+        queries=("list", "get", "preview", "activity", "candidates", "documents"),
+        commands=("create", "edit", "archive", "period_set", "period_remove", "value",
+                  "mortgage_set", "payment_set", "payment_remove", "project_set", "project_remove",
+                  "disbursement_set", "disbursement_remove", "document_attach", "document_unlink"),
+        query=portfolio.query, command=portfolio.command, adapter={"upload": files.upload, "download": files.download},
     ))
     return APIRouter()
 
