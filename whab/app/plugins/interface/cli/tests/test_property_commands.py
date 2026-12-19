@@ -21,7 +21,11 @@ def test_offline_agent_can_follow_property_manuscript(tmp_path, monkeypatch, cap
     assert "BUDGET property" in help_text()
     assert "property" in help_text("Practice")
     root = help_text("Practice", "property")
-    assert "plugin enable property" in root and "property list" in root
+    steps = ("plugin enable property", "plugin status", "restart_required", "without polling",
+             "plugin status", "active: true", "property list --include-archived")
+    offset = 0
+    for step in steps:
+        offset = root.index(step, offset) + len(step)
     for command in ("list", "search", "get", "create", "edit", "archive", "value", "period set", "period remove"):
         text = help_text("Practice", "property", *command.split())
         assert "whab Practice property " + command in text and "JSON" in text

@@ -10,10 +10,15 @@ GUIDE = """Setup and discovery (fictional example)
   whab budget list
   whab Practice plugin enable property
   whab Practice plugin status
+If property is enabled but inactive and restart_required is true, pause.
+Let the temporary CLI authority exit after several idle seconds without polling.
+For a persistent app, ask its operator to restart it. Reopen and check once.
+  whab Practice plugin status
+Continue only when property shows active: true. Read a fresh revision.
   whab Practice property list --include-archived
   whab Practice property get HOME_ID
 Use a saved budget name or permanent ID. Installation and activation require
-local owner access. If restart_required is true, reopen the authority first.
+local owner access.
 List returns the current revision, properties with propertyId and accountId,
 eligible availableAccounts and separate totals by currency. Get returns
 periods with periodId, valuations with transactionId and full change history.

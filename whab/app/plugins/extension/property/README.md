@@ -21,14 +21,27 @@ practice budget create Practice
 practice budget list
 practice Practice plugin enable property
 practice Practice plugin status
-practice Practice property list
 ```
 
 Only an installation operator can activate plugins through the local console.
-Check that `property` is active. If `restart_required` is true, reopen the
-authority after the selection is saved. A temporary CLI authority closes once
-idle. The next invocation opens the selected plugins. Use a running authority
-for interactive review across calls. Reopening rotates the budget revision.
+Find `property` in the status output. If it shows `enabled: true` and
+`active: false` with `restart_required: true`, pause here. Leave the
+temporary CLI authority idle for several seconds without polling. Each call
+resets the idle timer. If a persistent app holds the budget open, have its
+operator restart it after saving the selection.
+
+Run this once to reopen the temporary authority and check activation.
+
+```sh
+practice Practice plugin status
+```
+
+Continue only when `property` shows `active: true`. Reopening rotates the
+budget revision, so read a fresh portfolio before making changes.
+
+```sh
+practice Practice property list
+```
 
 For a browser, enable Web on this budget if needed with
 `practice Practice plugin enable web`. In a running Web session, enable
