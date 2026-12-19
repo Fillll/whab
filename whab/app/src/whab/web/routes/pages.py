@@ -303,7 +303,10 @@ def create_router(
             )
 
         if page == "accounts":
-            context.update(properties(service, request.query_params.get("properties"), workspace))
+            selection = request.query_params.get("properties")
+            if selection == "new" and request.scope.get("whab.read_only"):
+                raise HTTPException(403, "Adding a home requires budget editing permission.")
+            context.update(properties(service, selection, workspace))
         context["category_suggestions"] = category_suggestions
         context["url"] = url
         context["asset_prefix"] = asset_prefix

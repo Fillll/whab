@@ -107,6 +107,12 @@ def test_household_property_isolation_and_personal_workspace(tmp_path, role):
         detail = client.get(url)
         assert detail.status_code == 200 and "Fictional Maple" in detail.text
         assert ("Record valuation" in detail.text) == (role=="edit")
+        for headers in ({}, {"X-WHAB-Page-Fragment": "1"}):
+            add_form = client.get(path + "/accounts?properties=new", headers=headers)
+            assert add_form.status_code == (200 if role == "edit" else 403)
+            assert ("data-property-form" in add_form.text) == (role == "edit")
+            edit_form = client.get(url + "&property_action=edit", headers=headers)
+            assert ("data-property-form" in edit_form.text) == (role == "edit")
         assert client.get("/budgets/"+other+"/accounts?properties=list").status_code == 403
         assert client.post("/budgets/"+other+"/api/property",json=body(service,maple)).status_code == 403
         # The new budget inherits optional activation, never the first portfolio.
