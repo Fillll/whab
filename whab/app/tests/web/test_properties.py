@@ -150,9 +150,10 @@ def test_household_property_isolation_and_personal_workspace(tmp_path, role):
 
 
 def evidence_body(service,home,**overrides):
+    import json
     from base64 import b64encode
     from io import BytesIO
-    import json
+
     from pypdf import PdfWriter
 
     writer=PdfWriter()

@@ -339,6 +339,7 @@ def test_allocation_correction_guards(sample):
 
 def fixture_pdf(width=100):
     from io import BytesIO
+
     from pypdf import PdfWriter
     writer = PdfWriter()
     writer.add_blank_page(width=width,height=80)

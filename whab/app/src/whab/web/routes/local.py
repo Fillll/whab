@@ -65,7 +65,6 @@ class CreateBudgetBody(BaseModel):
 
 def create_router(app, preferences):
     from whab.web.household_setup import operator_router
-
     from whab.web.properties import evidence_router
 
     router = APIRouter(prefix=PREFIX)

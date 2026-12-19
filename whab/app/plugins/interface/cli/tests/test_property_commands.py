@@ -1,11 +1,11 @@
 """Offline command discovery through a fictional CLI transport."""
 
 import base64
-from hashlib import sha256
 import io
 import json
 import sys
 from contextlib import contextmanager
+from hashlib import sha256
 
 import httpx
 import pytest
@@ -153,8 +153,9 @@ def test_agent_reads_previews_and_sends_exact_feature_commands(tmp_path, monkeyp
 
 def test_file_failure_and_invalid_lines(tmp_path,monkeypatch):
     import argparse
-    from whab_plugin_cli import property_activity as activity
     from types import SimpleNamespace
+
+    from whab_plugin_cli import property_activity as activity
 
     with pytest.raises(argparse.ArgumentTypeError):
         activity.component("unknown=3")
