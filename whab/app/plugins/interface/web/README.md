@@ -34,6 +34,15 @@ Settings, where **Visual interface → Headless** previews and applies disabling
 through the existing browser coordination flow. Visual interfaces do not appear
 in the bank/report optional-selection form. CLI remains available when Web is off.
 
+## Properties
+
+Enable [Properties](../../extension/property/README.md) for a personal budget
+on WHAB 2.117 or newer. **Accounts → Properties** shows the portfolio by
+currency. Open a home for its facts, valuation history and occupancy timeline.
+Review each change before confirming it. The browser keeps each form tied to
+the property, account and budget revision that opened it. After a stale edit,
+reopen the home and verify its current balance before trying again.
+
 ## Cash flow
 
 Enable [Cash flow](../../insight/cash-flow/README.md) in the selected budget

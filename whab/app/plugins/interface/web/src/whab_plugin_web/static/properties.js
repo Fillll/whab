@@ -74,7 +74,8 @@ export function initProperties(panel, {api, getContext, minorAmount, notify, nav
   function invalidate() {
     reviewed = null;
     message.hidden = error.hidden = true;
-    submit.textContent = 'Review change';
+    // Replacing even identical button text during blur cancels WebKit's pending click.
+    if (submit.textContent !== 'Review change') submit.textContent = 'Review change';
     updateFields();
   }
   form.addEventListener('input', invalidate);

@@ -3,6 +3,7 @@
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import JSONResponse
 
 from whab.domain.errors import StoreError
 from whab.services.ledger import RequestConflict, RevisionConflict
@@ -58,7 +59,7 @@ def property_router(service):
                 result = service.command("feature", "personal", payload,
                     request_id=body.parameters.get("requestId"), expected_revision=body.revision)
         except (RevisionConflict, RequestConflict) as error:
-            raise HTTPException(409, str(error)) from None
+            return JSONResponse({"error": str(error)}, status_code=409)
         return {"budgetId": service.budget_id, **result}
 
     return router

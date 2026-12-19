@@ -53,7 +53,7 @@ async function requireSavedEdits() {
   if (!(await flushEdits())) throw new Error('Save the transaction or budget edit before continuing.');
 }
 function navigationReady() {
-  return !document.querySelector('dialog[open]') &&
+  return !document.querySelector('dialog[open]') && !document.querySelector('[data-property-form][data-busy]') &&
     document.dispatchEvent(new CustomEvent('whab:before-navigate', {cancelable: true}));
 }
 initBudgetSourceLinks();
@@ -656,9 +656,10 @@ function initPageControls(root = document) {
   initMonthlyInsights({root, monthUrl: month => pageUrl({month}), navigate: (url, focus = '[data-monthly-insight-filters] button[type="submit"]') =>
     accountNavigation.navigate(url, {focus})});
   initSubscriptionInsight(root);
-  const properties = root.querySelector('[data-properties]');
-  if (properties) initProperties(properties, {api, getContext, minorAmount, notify,
-    navigate: url => accountNavigation.navigate(url, {history: 'replace', refresh: true})});
+  for (const properties of root.querySelectorAll('[data-properties]')) {
+    initProperties(properties, {api, getContext, minorAmount, notify,
+      navigate: url => accountNavigation.navigate(url, {history: 'replace', refresh: true})});
+  }
   currentAccounts = initAccountList({root, api, updateFields: updateAccountFields, onDraft: () => accountNavigation.cancelPending()});
   monthRange = initMonthRange({root, async navigate(url, cancel, handle) {
     const handled = await accountNavigation.navigate(url, {onCancel: cancel, focus: `[data-range-handle="${handle}"]`});

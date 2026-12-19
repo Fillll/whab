@@ -209,6 +209,13 @@ This prototype requests **Transactions**. Investments import is the next separat
 - **Manage** uses Link update mode for existing healthy connections; **Reconnect** repairs expired authorization. The frontend checks institution/account name/mask before exchanging a likely duplicate connection. This is a practical safeguard, not complete joint-account deduplication across different logins.
 - Core supports multiple currencies with separate totals and no conversion; the bundled Plaid and YNAB importers currently accept USD only. CSV exports retain `amount_cents` for compatibility, containing integer currency minor units, and append a `currency` column. Text cells are protected against spreadsheet formula injection.
 
+## Property records
+
+Enable **Properties** in **Settings → Plugins** for one personal budget. Under
+**Accounts → Properties** add a home, choose its manual off-budget Home account
+and record an occupancy period or valuation. The [Properties guide](../app/plugins/extension/property/README.md)
+covers console commands, manual values, archiving and recovery.
+
 ## Manual historical registers
 
 Use an empty manual register when an old account is absent from an import and its

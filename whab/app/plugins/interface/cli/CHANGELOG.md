@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.38.0 — 2026-12-19
+
+PR: [#273](https://github.com/Fillll/whab/pull/273)
+
+- Add `whab BUDGET property` with offline help, JSON discovery, validation previews and revision-checked commands for home details, occupancy, manual values and archiving.
+
 ## 2.37.0 — 2026-12-15
 
 PR: [#268](https://github.com/Fillll/whab/pull/268)

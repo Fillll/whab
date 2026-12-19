@@ -6244,7 +6244,9 @@ dialog.audit-panel {
 .properties h2 { font-size: 17px; line-height: 1.4; }
 .properties p, .property-card-copy span, .properties dt, .properties small { color: var(--muted); font-size: 13px; line-height: 1.55; }
 .properties p { margin-top: 5px; }
-.properties .button, [data-properties-link] { text-decoration: none; }
+.properties .button, .properties .page-title-row > .button, [data-properties-link] { text-decoration: none; font-size: 13px; padding: 9px 13px; }
+.properties > .text-link { font-size: 13px; }
+.properties .property-card + .property-card { border-top-left-radius: 0; border-top-right-radius: 0; }
 .property-totals, .property-facts, .property-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 17px; }
 .properties .property-totals { margin: 0 0 24px; padding: 20px; background: var(--current); border: 1px solid var(--line); border-radius: 12px; }
 .property-totals dd { font-size: clamp(20px, 2.3vw, 27px); line-height: 1.4; font-weight: 650; font-variant-numeric: tabular-nums; }
