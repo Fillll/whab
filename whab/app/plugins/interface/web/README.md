@@ -49,6 +49,13 @@ project history and supporting PDFs. Viewers can read and download within
 their budget. Changes require budget editing permission. Amount privacy applies
 to amounts in candidate rows, details, history and confirmation screens.
 
+With WHAB 2.119 and Properties 1.2, choose **Annual portfolio** or open a
+home's **Annual report**. Review linked records, save a yearly worksheet,
+model a sale without posting and export accountant JSON. Household viewers
+can read reports and calculate scenarios. Changing assumptions or downloading
+the accountant packet requires editing permission. See the [annual guide](../../extension/property/README.md#annual-reports-and-sale-scenarios)
+for scope and calculation limits.
+
 ## Cash flow
 
 Enable [Cash flow](../../insight/cash-flow/README.md) in the selected budget

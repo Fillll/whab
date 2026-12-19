@@ -218,6 +218,10 @@ covers console commands, manual values, archiving and recovery. Choose
 **Payments & projects** on a home to link posted transactions, reconcile
 mortgage and escrow costs, track work and attach supporting PDFs. Review
 allocations before saving. No additional cash transaction is posted.
+Open **Annual portfolio** to compare currency totals, or **Annual report**
+on a home to review a year, save sourced assumptions and calculate a
+hypothetical sale. See the [annual reporting guide](../app/plugins/extension/property/README.md#annual-reports-and-sale-scenarios)
+for exclusions, missing information and private accountant exports.
 
 ## Manual historical registers
 

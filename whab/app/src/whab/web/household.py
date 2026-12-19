@@ -216,6 +216,7 @@ class HouseholdAccess:
                         "api/subscriptions/report",
                         "api/history/search",
                         "api/transfers/query",
+                        "api/property/sale",
                     }
                 )
             ):

@@ -1,0 +1,30 @@
+<form class="property-block property-editor" data-property-sale method="post" autocomplete="off" data-property-id="{{ home.propertyId }}" data-account-id="{{ home.accountId }}" data-currency="{{ code }}" data-digits="{{ dict(currency_choices)[code] }}" data-year="{{ year }}">
+  <h2>What if you sold {{ home.name }}?</h2>
+  <p>Use the sale price of the real estate alone. The scenario stays on this page and makes no entries.</p>
+  <div class="property-fields">
+    <label>Closing date<input type="date" name="saleDate" min="{{ year }}-01-01" max="{{ year }}-12-31" required></label>
+    {{ amount_field('price','Sale price',true) }}{{ amount_field('sellingCosts','Selling expenses') }}{{ amount_field('payoff','Loan payoff') }}
+    <label>Residence exclusion<select name="relief"><option value="">Unsure</option><option value="none">Assume no exclusion</option><option value="full">I meet all full exclusion tests</option></select></label>
+    {{ amount_field('nonqualifiedGain','Gain allocated to nonqualified use') }}
+  </div>
+  <p data-relief-note hidden>Confirm ownership, qualifying use by both spouses if filing jointly, no recent exclusion and no other disqualification. Enter the reviewed nonqualified gain after depreciation, including zero if confirmed. Partial relief needs separate review.</p>
+  <p>Using {{ year }} adjusted basis {{ money(report.basis.adjusted,code) }} and cumulative depreciation {{ money(report.basis.depreciation,code) }}. Verify these figures through the proposed sale.</p>
+  {% include "property-rates.html" %}
+  <p role="alert" class="field-error" hidden></p>
+  <div class="button-group"><button type="submit" class="button primary">Calculate sale</button><a class="button secondary" href="{{ report_url }}">Back to report</a></div>
+</form>
+<section data-sale-result hidden class="property-block" tabindex="-1" aria-live="polite">
+  <h2>Sale estimate</h2>
+  <dl class="property-totals">
+    {% for key,label in [('proceeds','Cash before tax'),('gain','Gain comparison'),('afterTax','Cash after estimated tax')] %}<div><dt>{{ label }}</dt><dd><span data-private-amount data-sale-amount="{{ key }}"></span></dd></div>{% endfor %}
+  </dl>
+  <p>Loan payoff changes the cash you keep. It does not reduce gain.</p>
+  <dl class="property-facts">
+    {% for key,label in [('amountRealized','Price less selling costs'),('adjustedBasis','Adjusted basis'),('depreciationGain','Gain linked to depreciation'),('excluded','Potential residence exclusion'),('taxableGain','Taxable gain'),('otherGain','Other taxable gain'),('federalTax','Estimated federal tax'),('stateTax','Estimated state tax'),('estimatedTax','Total estimated tax')] %}
+    <div><dt>{{ label }}</dt><dd><span data-private-amount data-sale-amount="{{ key }}"></span></dd></div>
+    {% endfor %}
+  </dl>
+  <p data-sale-days></p>
+  <ul data-sale-review></ul>
+  <p data-sale-limits></p>
+</section>

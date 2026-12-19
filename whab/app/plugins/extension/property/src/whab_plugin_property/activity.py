@@ -171,6 +171,8 @@ def change(home, homes, accounts, service, action, params, *, preview):
         before = lookup(home, kind, params[identity])
         rows.remove(before)
         if verb == "remove":
+            if kind == "project" and any(params[identity] in sheet.get("improvements", []) for sheet in home.get("worksheets", {}).values()):
+                raise StoreError("Remove this improvement from the annual worksheets first.")
             if (any(d["targetId"] == params[identity] for d in home.get("documents", []))
                     or any(params[identity] in (p.get("projectId"), p.get("refundOf")) for p in home.get("payments", []))):
                 raise StoreError("Remove linked evidence, refunds or allocations first.")
@@ -192,12 +194,13 @@ def change(home, homes, accounts, service, action, params, *, preview):
         raise StoreError("An in-service date cannot precede the project start.")
 
 
-def activity(service, home, homes, accounts, value):
+def activity(service, home, homes, accounts, value, *, ledger=None):
     options = loans(home, homes, accounts)
     loan = next((a for a in options if a["id"] == home.get("mortgageId")), None)
     owed = loan and loan["balance"]
     equity = value - owed if value is not None and owed is not None else None
-    ledger = register(service, home, accounts) if home.get("payments") else {}
+    if ledger is None:
+        ledger = register(service, home, accounts) if home.get("payments") else {}
     valid = {p["paymentId"] for p in home.get("payments", [])
              if p["transactionId"] in ledger and snapshot(ledger[p["transactionId"]]) == p["posted"]}
     totals, projects, escrow = Counter(), Counter(), Counter()

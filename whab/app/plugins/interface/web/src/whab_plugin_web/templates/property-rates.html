@@ -1,0 +1,2 @@
+<p>Filing status · {{ filing.get(sheet.filingStatus,'Unknown') }} · Income before sale {{ money(sheet.taxableIncome|default(none),code) }}</p>
+<p class="property-rates">{% for key,label in [('gainRate','Federal gain'),('depreciationRate','Depreciation'),('stateRate','State')] %}<span>{{ label }} <span data-private-amount="XX%">{{ (sheet[key] / 100) ~ '%' if sheet.get(key) is not none else 'unknown' }}</span></span>{% endfor %}</p>

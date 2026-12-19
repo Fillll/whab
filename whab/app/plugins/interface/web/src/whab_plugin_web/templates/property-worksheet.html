@@ -1,0 +1,48 @@
+<form class="property-block property-editor" method="post" autocomplete="off" data-property-form="{{ section }}" data-property-id="{{ home.propertyId }}" data-account-id="{{ home.accountId }}" data-currency="{{ code }}" data-digits="{{ dict(currency_choices)[code] }}" data-report-url="{{ report_url }}">
+  <input type="hidden" name="year" value="{{ year }}">
+  {% if section=='worksheet_remove' %}
+    <p>Remove {{ year }} assumptions for {{ home.name }}? Linked activity, documents, history and the register will be preserved.</p>
+  {% else %}
+    <h2>Review the year</h2>
+    <p>Save one complete worksheet for {{ year }}. Leave uncertain figures blank. Enter zero only when confirmed.</p>
+    <div class="property-fields">
+      <label>Source and assumptions<textarea name="source" rows="3" data-private-content="Notes hidden" required maxlength="500">{{ sheet.source or '' }}</textarea></label>
+      <label>Filing status<select name="filingStatus"><option value="">Unknown</option>{% for key,name in filing.items() %}<option value="{{ key }}" {% if sheet.filingStatus==key %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    </div>
+    <h2>Rental income and deductions</h2>
+    <p>Linked rent {{ money(report.cash.rent,code) }} · Expenses to review {{ money(report.cash.reviewExpenses,code) }}. Check personal use and timing. Exclude principal and escrow deposits.</p>
+    <div class="property-fields">
+      {{ amount_field('rentalIncome','Reviewed rental income') }}{{ amount_field('rentalExpenses','Deductions before depreciation') }}
+      {{ amount_field('buildingDepreciation','Building depreciation this year') }}{{ amount_field('applianceDepreciation','Appliance depreciation this year') }}
+      {{ amount_field('carryover','Prior suspended loss') }}
+    </div>
+    <h2>Land and building</h2>
+    <p>Purchase price {{ money(report.basis.purchasePrice,code) }}. Include only eligible costs that are separate from the purchase price.</p>
+    <div class="property-fields">
+      {{ amount_field('land','Land at purchase') }}{{ amount_field('closingCosts','Eligible acquisition costs') }}
+      <label>Ready for rent<input type="date" name="conversionDate" value="{{ sheet.conversionDate or '' }}" max="{{ year }}-12-31"></label>
+      {{ amount_field('conversionValue','Fair value at conversion') }}{{ amount_field('conversionLand','Land at conversion') }}{{ amount_field('conversionBuildingBasis','Adjusted building at conversion') }}
+    </div>
+    <h2>Improvements still in service</h2>
+    <p>Choose documented, confirmed capital projects with known cost and in-service date. Exclude costs already in the purchase price. Leave all unchecked if unknown.</p>
+    <div class="property-fields">
+      {% for p in report.projects if p.eligible %}<label class="property-check"><input type="checkbox" name="improvement" value="{{ p.projectId }}" {% if p.projectId in sheet.get('improvements',[]) %}checked{% endif %}>{{ p.name }} · {{ money(p.cost,code) }}</label>{% endfor %}
+      <label class="property-check"><input type="checkbox" name="noImprovements" {% if sheet.improvements == [] %}checked{% endif %}>No eligible improvements</label>
+    </div>
+    <h2>Real estate depreciation</h2><p>Cumulative through year end or the modeled closing. Leave out separate appliances. Check both figures with your tax preparer.</p>
+    <div class="property-fields">
+      {{ amount_field('depreciationAllowed','Allowed') }}{{ amount_field('depreciationAllowable','Allowable') }}
+    </div>
+    <h2>Sale tax assumptions</h2>
+    <p>Enter effective rates as percentages. Income is for review. WHAB does not infer your brackets.</p>
+    <div class="property-fields">
+      {{ amount_field('taxableIncome','Taxable income before sale') }}
+      {% for key,label,maximum in [('gainRate','Federal long-term gain',20),('depreciationRate','Unrecaptured gain',25),('stateRate','State on the same gain',100)] %}
+      <label>{{ label }} · %<input name="{{ key }}" data-rate data-private-amount="XX%" type="number" min="0" max="{{ maximum }}" step="0.01" inputmode="decimal" value="{{ sheet[key]/100 if sheet.get(key) is not none else '' }}"></label>
+      {% endfor %}
+    </div>
+  {% endif %}
+  <p class="property-preview" data-property-preview role="status" hidden></p>
+  <p class="field-error" role="alert" hidden></p>
+  <div class="button-group"><button type="submit" class="button primary">Review change</button><a class="button secondary" href="{{ report_url }}">Cancel</a></div>
+</form>

@@ -327,12 +327,225 @@ portable budget. Interrupted saves reconcile by document ID and digest.
 The portable budget's overall size and file-count limits still apply.
 WHAB does no document text extraction, OCR or external upload.
 
+## Annual reports and sale scenarios
+
+WHAB 2.119 and Properties 1.2 add **Annual portfolio** in **Accounts →
+Properties** and **Annual report** inside each home. Choose a year and open
+a home to see linked cash, current equity, the reviewed rental result and
+gain basis. Open a transaction, project or escrow payout for the underlying
+record and private PDF links. **Add worksheet** or **Edit worksheet** saves
+reviewed assumptions for this home and year. Use **Review change**, then
+**Confirm and save**. **Sale scenario** is a calculator. Closing the page
+discards the inputs. There is no automatic filing, online lookup or posting.
+
+Use `whab Practice property …` or `whab BUDGET Practice property …`. The
+latter explicitly identifies Practice as a budget name. The two forms also
+accept its permanent ID. The following commands continue the fictional
+Sandbox walkthrough with the same `practice`, `field`, `home` and `account`.
+For other homes copy `propertyId` and its own `accountId` from
+`property list --include-archived`. A report year is a calendar year from
+1900 to 2100. A property reader can repeat these read-only requests.
+
+```sh
+practice Practice property report --help
+practice BUDGET Practice property worksheet set --help
+practice Practice property sale --help
+practice Practice property export --help
+practice Practice property portfolio --year 2025
+annual() { practice Practice property report "$home" --account-id "$account" --year=2025; }
+annual
+```
+
+The portfolio includes archived homes for historical review. It excludes
+purchases after the year and keeps homes with missing purchase dates visible.
+One unknown value makes that metric unknown for its whole currency group.
+Current balances use the linked accounts today. They are separate from
+calendar-year payments. Annual cash uses the posting date and signed
+allocation amount, including refunds, deposits to escrow and principal.
+A later change to a linked posting flags it for reconciliation. The report
+omits those links from cash until corrected. Actual bills use their payment
+date, including escrow payouts. Open a linked payment to check any saved
+payee, covered period, reference and source.
+
+Occupancy counts use only recorded days. A missing endpoint makes the counts
+unknown if the period could overlap the year or the sale's five-year window.
+A period known to fall entirely outside that window leaves the counts intact.
+Later rental use does not prompt a conversion review for an earlier year.
+Check conversion details for prior rental use, an unknown rental start or
+conversion values already entered on the worksheet.
+
+### Review a worksheet
+
+Only budget editors can change a worksheet. A year has one complete set
+of assumptions. Read it first. Saving replaces that year's inputs, and
+omitted fields become unknown. Enter an explicit zero only after review.
+Use the standard revision and request ID rules below. A preview returns
+the proposed report in `data.review`. A save returns the updated property
+and preserves prior events. `worksheet remove` accepts the same home,
+account, currency, year, revision and request ID guards without the
+assumptions. It clears just that worksheet. Archived homes are read-only.
+Before correcting the purchase date or price, correct or remove any worksheet
+that would precede acquisition, place conversion or a selected improvement
+before purchase, or assign more to land than the corrected price.
+
+The fictional Maple example assumes no rental use and no qualifying
+improvements. Money is in USD cents. Rates use basis points in the CLI,
+so 1500 is 15%. The browser accepts percentages.
+
+```sh
+rev=$(annual | field revision)
+maple_year() {
+  practice Practice property worksheet set "$home" --account-id "$account" \
+    --currency USD --year 2025 --source "Practice closing costs and tax review" \
+    --land 5000000 --closing-costs 500000 --no-improvements \
+    --rental-income 0 --rental-expenses 0 --carryover 0 \
+    --building-depreciation 0 --appliance-depreciation 0 \
+    --depreciation-allowed 0 --depreciation-allowable 0 \
+    --filing-status single --taxable-income 8000000 \
+    --gain-rate 1500 --depreciation-rate 2500 --state-rate 500 \
+    --revision "$rev" --request-id maple-2025-review-1 "$@"
+}
+maple_year --dry-run
+```
+
+Read the proposed effects. If the budget revision has changed, read
+`annual` again, refresh `rev` and repeat the preview before saving.
+
+```sh
+maple_year
+annual
+```
+
+For a rental, keep the actual occupancy timeline with `property period`.
+Record the date ready for rent with `--conversion-date`, whole-property
+fair value with `--conversion-value`, its land with `--conversion-land`
+and the documented adjusted building basis at conversion with
+`--conversion-building-basis`. The initial depreciable building amount
+uses the lower of that adjusted building basis and fair value less land.
+For instance, a fictional building with a USD 190,000 adjusted basis and
+USD 210,000 whole value including USD 40,000 land starts at USD 170,000.
+This calculation does not replace the acquisition basis used for gain.
+
+- Check linked rent and potential deductions against records, dates, personal
+  use and actual bills. The review subtotal includes interest, ordinary HOA,
+  repairs, maintenance, county taxes and insurance. It never determines
+  deductibility. Supply the reviewed rental income and deductible expenses
+  **before** depreciation. The rental result subtracts those expenses and
+  the year's building and appliance depreciation. A prior suspended loss
+  is shown separately. The calculation never assumes a wage offset.
+- Allocate purchase price between land and building. Enter only eligible
+  acquisition costs outside the purchase price. Review financing costs,
+  special assessments and other adjustments separately. An appliance,
+  ordinary repair or generic closing payment never increases basis by itself.
+- Use `property activity` to find `projectId`. Repeat `--improvement ID` for
+  each documented capital improvement still in service. Each must have
+  confirmed status, cost, an in-service date from purchase through year end
+  and a source or PDF. Earlier projects stay in history. If a correction
+  makes a selected project ineligible, basis and gain remain unknown until
+  you correct the project or review the worksheet.
+  Review each cost net of reimbursements and avoid counting the same cost
+  twice. Only project cost enters basis. Linked payments remain cash.
+  Use `--no-improvements` for a confirmed empty set. Omitting both choices
+  leaves the total unknown. Recheck affected worksheets after corrections.
+- For the straight-line model, enter cumulative real estate depreciation
+  allowed and allowable through the calculation date. Use tax-benefit
+  adjusted allowed amounts from your preparer. WHAB reduces gain basis by
+  the greater amount. Keep appliance depreciation separate. Missing or
+  inconsistent figures need review. WHAB does not generate a depreciation
+  schedule or compute passive loss, at-risk or mixed-use limitations.
+
+### Model a possible sale
+
+```sh
+practice BUDGET Practice property sale "$home" --account-id "$account" \
+  --year=2025 --sale-date 2025-10-20 --price 37000000 \
+  --selling-costs 2000000 --payoff 10000000 --relief full --nonqualified-gain 0
+```
+
+For this example, USD 370,000 less USD 20,000 selling costs produces
+USD 350,000 realized. After paying off USD 100,000, cash before tax is
+USD 250,000. Adjusted basis is USD 245,000, leaving USD 105,000 gain.
+The full exclusion assumption can shelter that gain. Repeating with
+`--relief none` and omitting `--nonqualified-gain` gives the same cash and
+gain with no exclusion. Omit `--relief` if eligibility is unknown.
+
+The model covers a single long-held US home in USD purchased after May 6,
+1997 with straight-line real estate depreciation. Review cumulative
+depreciation and improvements through the proposed closing. Selling costs
+exclude the loan payoff. Enter payoff separately, even when zero. A negative
+gain comparison does not determine a deductible loss. Converted-property
+loss basis, accelerated recapture, personal property, short holdings,
+partial exclusions and special ownership situations require separate review.
+
+`full` means the user confirms all full exclusion tests, including prior
+sales, qualifying use and both spouses' requirements for a joint return.
+WHAB checks the recorded ownership date and 730 recorded qualifying
+residence days in the preceding five years. It reserves the gain linked
+to depreciation, then takes the reviewed gain allocated to nonqualified
+use out of the remaining eligible amount. Enter that allocation explicitly,
+including zero if confirmed. The modeled exclusion is capped at USD 250,000
+or USD 500,000 for an eligible joint return. Unknown or unsupported cases
+leave affected fields blank or null.
+
+Effective federal rates apply separately to the remaining long-term gain
+and the unrecaptured real estate amount. Rates are assumptions supplied by
+the user, with a maximum modeled 20% and 25% respectively. Each component
+rounds to the nearest minor unit, half up. The optional state estimate
+assumes the same taxable gain and an explicit effective rate. State and
+county come from the home record. Filing status and pre-sale taxable income
+are supplied for review. WHAB does not calculate brackets, surtaxes,
+state-specific adjustments, tax on ordinary recapture or filing liability.
+
+### Private accountant export
+
+Choose **Export for accountant · JSON** on a home report or the annual
+portfolio. This download requires editing access in the household browser.
+The trusted CLI returns a JSON packet on standard output without a host
+file path. Use one exact home and account or `--portfolio` alone. Mixed and
+incomplete choices fail. Treat the output as private. Use a trusted local
+destination and keep it out of transcripts and logs.
+
+```sh
+(
+  umask 077
+  set -C
+  out=$(mktemp -d) || exit 1
+  practice Practice property export "$home" --account-id "$account" \
+    --year 2025 > "$out/home.json" || exit 1
+  practice BUDGET Practice property export --portfolio --year=2025 \
+    > "$out/portfolio.json" || exit 1
+  printf 'Saved under %s\n' "$out"
+)
+```
+
+Check the exit status before using an export. Discard partial files.
+`data.format` is `whab-property-annual-v1`. `data.properties` contains
+the reports, transaction and project references, evidence metadata,
+review notes and saved inputs. `data.totals` stays grouped by currency.
+To include an actual PDF, use the report's document, property and account
+IDs with `property document download` separately. The export contains no
+file bytes or unsaved sale scenario. Nothing is sent to an accountant.
+
+### Rule references and limits
+
+The versioned US planning model v1 uses the IRS 2025 publications. In other
+years these are explicit planning assumptions. Verify applicable law
+and personal facts with a qualified tax professional before relying on them.
+
+- [IRS Publication 527](https://www.irs.gov/publications/p527) covers rental expenses, conversion, available dates, land and asset treatment.
+- [IRS Publication 551](https://www.irs.gov/publications/p551) explains basis adjustments for improvements and depreciation.
+- [IRS Publication 925](https://www.irs.gov/publications/p925) describes passive losses, limits and carryovers.
+- [IRS Publication 523](https://www.irs.gov/publications/p523) covers proceeds, selling costs, qualified home use, exclusions, nonqualified gain and depreciation.
+- [IRS Publication 544](https://www.irs.gov/publications/p544) covers the separate loss basis on converted property.
+- [IRS Topic 409](https://www.irs.gov/taxtopics/tc409) explains long-term gain rates and unrecaptured section 1250 gain.
+
 ## Operation documentation
 
 The [packaged property catalog](src/whab_plugin_property/operations.json)
 is the machine-readable contract for `feature` queries `list`, `get`, `preview`
-and `activity`, `candidates`, `documents`, plus commands for property facts,
-periods, valuations, linked activity and PDF attachments.
+and `activity`, `candidates`, `documents`, `report`, `portfolio`, `export` and `sale`,
+plus commands for facts, periods, valuations, linked activity, private PDFs
+and annual worksheet replacement or removal.
 `whab plugin list` includes input and output schemas and examples offline.
 The console translates `search` to `list` with a search term and
 `--dry-run` to a read-only `preview`. Use `--help` on any nested command for

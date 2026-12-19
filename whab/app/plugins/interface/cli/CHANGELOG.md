@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.40.0 — 2026-12-19
+
+PR: [#275](https://github.com/Fillll/whab/pull/275)
+
+- Add property report, portfolio, worksheet, sale and export commands with offline help and explicit private JSON export scopes.
+
 ## 2.39.0 — 2026-12-19
 
 PR: [#274](https://github.com/Fillll/whab/pull/274)

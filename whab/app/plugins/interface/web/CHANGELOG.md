@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.100.0 — 2026-12-19
+
+PR: [#275](https://github.com/Fillll/whab/pull/275)
+
+- Compare years in Properties, review linked payments and documents, save annual assumptions and model a sale. Apply the same currency mask to known and unknown amounts.
+
 ## 1.99.0 — 2026-12-19
 
 PR: [#274](https://github.com/Fillll/whab/pull/274)

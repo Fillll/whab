@@ -4,7 +4,7 @@ import argparse
 import json
 import re
 
-from . import property_activity
+from . import property_activity, property_reports
 from .transaction_commands import checked
 
 GUIDE = """Setup and discovery (fictional example)
@@ -27,6 +27,7 @@ Copy IDs exactly. Reads require budget read permission. Demo is unavailable.
 Find posted IDs with property candidates. Read property activity for linked
 payments, projects, disbursements, mortgage options and equity. Run property
 document --help for private evidence. Use property payment set --dry-run first.
+Use property report, portfolio, worksheet, sale and export for annual reports.
 Use whab plugin list for offline machine-readable operation schemas."""
 
 WRITE = """Writes require edit permission. Use the revision from the reviewed read,
@@ -62,7 +63,7 @@ class PropertyParser(argparse.ArgumentParser):
 
 
 def add_property(commands):
-    root = commands.add_parser("property", help="Manage homes, valuations, payments, projects and private PDFs",
+    root = commands.add_parser("property", help="Manage homes, payments, PDFs, annual reports and sale scenarios",
         description="Track homes, payments, projects, escrow and private PDFs with one manual off-budget Home account per property.",
         epilog=GUIDE, formatter_class=argparse.RawDescriptionHelpFormatter)
     actions = root.add_subparsers(dest="property_action", required=True, parser_class=PropertyParser)
@@ -96,6 +97,7 @@ def add_property(commands):
         return parser
 
     property_activity.add_activity(actions, write, GUIDE)
+    property_reports.add_reports(actions, write, option, GUIDE)
     create = write(actions, "create", "Register a home and return its permanent ID",
         'create --name Maple --new-account "Maple Home" --currency USD --opening-balance 25000000',
         "Bind one unused open manual off-budget Home with known balance or open one at an explicit balance. No starting entry is added.")
@@ -140,7 +142,7 @@ def add_property(commands):
 
 
 def execute_property(connection, identifier, prefix, args, exchange, error):
-    action = args.property_action
+    action = property_reports.action_name(args, error)
     if action == "period":
         action += "_" + args.period_action
     if action == "search":
@@ -149,13 +151,13 @@ def execute_property(connection, identifier, prefix, args, exchange, error):
         action += "_" + args.activity_action
     if action == "document_list":
         action = "documents"
-    params = {k: v for k, v in vars(args).items() if k in FIELDS | property_activity.FIELDS
+    params = {k: v for k, v in vars(args).items() if k in FIELDS | property_activity.FIELDS | property_reports.INPUTS
               and (v is not None or action == "edit" and k in FACTS)}
     if action == "document_download":
         return property_activity.download(connection, identifier, prefix, args, params, exchange, error)
     if action == "mortgage_set" and args.clear:
         params["mortgageId"] = None
-    read = action in ("list", "get", "activity", "candidates", "documents")
+    read = action in ("list", "get", "activity", "candidates", "documents", "report", "portfolio", "sale", "export")
     if not read:
         params["budgetId"] = identifier
         if action == "document_attach":

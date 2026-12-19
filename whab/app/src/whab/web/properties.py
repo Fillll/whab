@@ -1,6 +1,7 @@
 """Fixed, personal-workspace feature projection for Accounts, including household access."""
 
 from base64 import b64decode, b64encode
+from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
@@ -17,12 +18,19 @@ class Edit(Body):
     revision: Id
     action: Literal["create", "edit", "archive", "period_set", "period_remove", "value",
                     "mortgage_set", "payment_set", "payment_remove", "project_set", "project_remove",
-                    "disbursement_set", "disbursement_remove", "document_unlink"]
+                    "disbursement_set", "disbursement_remove", "document_unlink",
+                    "worksheet_set", "worksheet_remove"]
     parameters: dict
     preview: bool = False
 
 
-def properties(service, selection, workspace, section=None):
+class Sale(Body):
+    budgetId: Id
+    revision: Id
+    parameters: dict
+
+
+def properties(service, selection, workspace, section=None, year=None):
     if workspace != "personal":
         return {}
     try:
@@ -42,6 +50,17 @@ def properties(service, selection, workspace, section=None):
     with service.operation_lock:
         result = read(action, params)
         context = {"property_view": selection, "property_result": result}
+        if adapter and adapter.get("annual"):
+            context["property_reports_enabled"] = True
+            if section in ("report", "worksheet_set", "worksheet_remove", "sale") and selection != "new":
+                if year is None:
+                    year = str(date.today().year)
+                if not (len(year) == 4 and year.isascii() and year.isdecimal() and 1900 <= int(year) <= 2100):
+                    raise HTTPException(400, "Choose a report year from 1900 to 2100.")
+                values = {"year": int(year)}
+                if action == "get":
+                    values.update(**params, accountId=result["data"]["accountId"])
+                context["property_report"] = read("report" if action == "get" else "portfolio", values)["data"]
         if action == "get" and adapter:
             context["property_activity_enabled"] = True
             if section == "activity" or section and section.startswith(
@@ -55,6 +74,34 @@ def property_router(service):
     router = APIRouter()
 
     router.include_router(evidence_router(lambda: service), prefix="/api")
+
+    @router.post("/api/property/sale")
+    def sale(request: Request, body: Sale):
+        if request.scope.get("whab.workspace") != "personal" or body.budgetId != service.budget_id:
+            raise HTTPException(403, "Open this property's budget.")
+        service.feature_adapter("property")
+        result = service.query("feature", "personal", parameters={
+            "pluginId": "property", "action": "sale", "parameters": body.parameters})
+        if result["revision"] != body.revision:
+            raise HTTPException(409, "The worksheet changed. Reopen this annual report.")
+        return JSONResponse({"budgetId": service.budget_id, **result}, headers={"Cache-Control":"no-store"})
+
+    @router.get("/api/property/export")
+    def export(request: Request, year: int, propertyId: Id | None = None, accountId: Id | None = None,
+               portfolio: Literal["true"] | None = None):
+        if request.scope.get("whab.workspace") != "personal" or request.scope.get("whab.read_only"):
+            raise HTTPException(403, "Open an editable budget to export records.")
+        service.feature_adapter("property")
+        params = {"year": year}
+        if portfolio:
+            params["portfolio"] = True
+        if propertyId or accountId:
+            params.update(propertyId=propertyId, accountId=accountId)
+        result = service.query("feature", "personal", parameters={
+            "pluginId": "property", "action": "export", "parameters": params})
+        return JSONResponse({"budgetId": service.budget_id, **result}, headers={
+            "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": f'attachment; filename="whab-properties-{year}.json"'})
 
     @router.post("/api/property/candidates")
     def search(request: Request, body: dict):

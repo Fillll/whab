@@ -10,7 +10,17 @@ export function proposal(form, budgetId, requestId, minorAmount) {
     if (!input.name || input.name === 'currency' || input.disabled) continue;
     const value = input.value.trim();
     if (['part','portion','detail'].includes(input.name)) continue;
-    if (input.name === 'attachment') [params.target, params.targetId] = value.split(':');
+    if (input.name === 'year') params.year = Number(value);
+    else if (input.name === 'improvement') {
+      if (input.checked) (params.improvements ??= []).push(value);
+    } else if (input.name === 'noImprovements') {
+      if (input.checked) {
+        if (params.improvements?.length) throw new Error('Choose projects or confirm none, not both.');
+        params.improvements = [];
+      }
+    } else if (input.dataset?.rate !== undefined) {
+      if (value) params[input.name] = minorAmount(value,2);
+    } else if (input.name === 'attachment') [params.target, params.targetId] = value.split(':');
     else if (input.name === 'pdf') params.filename = input.files[0].name;
     else if (input.name === 'mortgageId') params.mortgageId = value || null;
     else if (input.type === 'checkbox') params[input.name] = input.checked;
@@ -38,6 +48,13 @@ export function previewMessage(action, result, digits) {
     return 'Allocate ' + amount(allocation) + ' of ' + amount(Math.abs(transaction.amount)) + ' · ' +
       transaction.date + ' · ' + transaction.merchant + ' · ' + transaction.account + '. The register stays unchanged.';
   }
+  if (action === 'worksheet_set') {
+    const report = result.review;
+    const value = n => n == null ? 'Unknown' : amount(n);
+    return 'Replace the ' + report.year + ' worksheet? Rental result ' + value(report.rental.result) +
+      ' · Adjusted basis ' + value(report.basis.adjusted) + ' · ' + report.missing.length + ' review items.';
+  }
+  if (action === 'worksheet_remove') return 'Remove the worksheet for this year and keep its history?';
   if (action === 'document_unlink') return 'Remove this PDF from the budget.';
   if (action === 'value') {
     const row = home.valuations.at(-1);
@@ -66,12 +83,26 @@ export function initProperties(panel, {api, getContext, minorAmount, notify, nav
     panel.querySelector('[data-no-properties]').hidden = matches > 0;
   });
   const form = panel.querySelector('[data-property-form]');
-  if (!form || form.dataset.bound) return;
-  form.dataset.bound = 'true';
+  const sale = panel.querySelector('[data-property-sale]');
+  const year = panel.querySelector('[data-property-year]');
+  const editor = form || sale || year;
+  if (!editor || editor.dataset.bound) return;
+  editor.dataset.bound = 'true';
   const {budgetId, revision, portfolio} = panel.dataset;
   const {apiPrefix, householdSession} = getContext();
   const samePage = () => panel.isConnected && getContext().apiPrefix === apiPrefix &&
     getContext().budgetId === budgetId && getContext().householdSession === householdSession;
+  if (year) {
+    year.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!samePage()) return;
+      const target = new URL(location.href);
+      target.searchParams.set('property_year', year.elements.property_year.value);
+      if (!await navigate(target) && samePage()) location.assign(target);
+    });
+    return;
+  }
+  if (sale) return saleCalculator(panel,sale,{api,budgetId,revision,samePage,minorAmount});
   const {accountId, currency, current, end} = form.elements;
   function updateFields() {
     if (accountId) {
@@ -83,6 +114,11 @@ export function initProperties(panel, {api, getContext, minorAmount, notify, nav
       for (const label of form.querySelectorAll('[data-money-code]')) label.textContent = currency.value;
     }
     if (end) end.disabled = current.checked;
+    if (form.elements.noImprovements) {
+      const chosen = form.querySelectorAll('[name=improvement]:checked');
+      form.elements.noImprovements.disabled = chosen.length > 0;
+      for (const box of form.querySelectorAll('[name=improvement]')) box.disabled = form.elements.noImprovements.checked;
+    }
   }
   updateFields();
   const submit = form.querySelector('[type="submit"]');
@@ -125,13 +161,13 @@ export function initProperties(panel, {api, getContext, minorAmount, notify, nav
         message.textContent = draft.action === 'document_attach'
           ? 'Attach ' + draft.parameters.filename + ' to ' + form.elements.attachment.selectedOptions[0].textContent + '?'
           : previewMessage(draft.action, response.data, digits);
-        if (response.data.ledgerOperation || draft.action === 'value' || draft.action === 'payment_set') message.dataset.privateContent = 'Amounts hidden. Show amounts to review the change.';
+        if (response.data.ledgerOperation || ['value','payment_set','worksheet_set'].includes(draft.action)) message.dataset.privateContent = 'Amounts hidden. Show amounts to review the change.';
         message.hidden = false;
         reviewed = draft;
         confirmation = response.data.review?.confirm;
         submit.textContent = 'Confirm and save';
       } else {
-        const target = new URL(portfolio, location.href);
+        const target = new URL(form.dataset.reportUrl || portfolio, location.href);
         target.searchParams.set('properties', response.data.property.propertyId);
         if (form.dataset.returnActivity !== undefined) target.searchParams.set('property_action','activity');
         delete form.dataset.busy;
@@ -253,5 +289,65 @@ function paymentPicker(form, {api, budgetId, revision, error, invalidate, samePa
   more.addEventListener('click', () => find(true));
   for (const input of form.querySelectorAll('[data-find]')) input.addEventListener('keydown', event => {
     if (event.key === 'Enter') {event.preventDefault(); find(false);}
+  });
+}
+
+function saleParameters(form, minorAmount) {
+  const {propertyId,accountId,digits,year} = form.dataset;
+  const params = {propertyId,accountId,year:Number(year)};
+  for (const input of form.elements) {
+    if (!input.name || input.disabled || !input.value.trim()) continue;
+    params[input.name] = input.hasAttribute('data-property-money') ? minorAmount(input.value,Number(digits)) : input.value;
+  }
+  return params;
+}
+
+function saleCalculator(panel, form, {api,budgetId,revision,samePage,minorAmount}) {
+  const result = panel.querySelector('[data-sale-result]');
+  const error = form.querySelector('.field-error');
+  const {relief,nonqualifiedGain} = form.elements;
+  const reset = () => {
+    result.hidden = error.hidden = true;
+    const full = relief.value === 'full';
+    nonqualifiedGain.closest('label').hidden = nonqualifiedGain.disabled = !full;
+    nonqualifiedGain.required = full;
+    form.querySelector('[data-relief-note]').hidden = !full;
+  };
+  reset();
+  form.addEventListener('input',reset);
+  form.addEventListener('change',reset);
+  form.addEventListener('submit',async event => {
+    event.preventDefault();
+    if (form.inert || !samePage()) return;
+    reset();
+    form.inert = true;
+    try {
+      const parameters = saleParameters(form,minorAmount);
+      const response = await api('/property/sale',{budgetId,revision,parameters});
+      if (!samePage()) return;
+      if (response.budgetId !== budgetId || response.revision !== revision) throw new Error('Budget changed. Reopen this report.');
+      const data = response.data;
+      const digits = Number(form.dataset.digits);
+      const format = new Intl.NumberFormat('en-US',{style:'currency',currency:form.dataset.currency,
+        minimumFractionDigits:digits,maximumFractionDigits:digits});
+      for (const label of result.querySelectorAll('[data-sale-amount]')) {
+        const value = data[label.dataset.saleAmount];
+        label.textContent = value == null ? 'Unknown' : format.format(value / 10 ** digits);
+      }
+      result.querySelector('[data-sale-days]').textContent = 'Recorded residence days in the last five years · ' + (data.ownerDays ?? 'Unknown');
+      result.querySelector('[data-sale-review]').replaceChildren(...data.missing.map(item => {
+        const li = document.createElement('li');
+        li.textContent = item;
+        return li;
+      }));
+      result.querySelector('[data-sale-limits]').textContent = data.guidance + '. ' + data.limits.join(' ');
+      result.hidden = false;
+      result.focus();
+    } catch (failure) {
+      error.textContent = failure.message;
+      error.hidden = false;
+    } finally {
+      form.inert = false;
+    }
   });
 }

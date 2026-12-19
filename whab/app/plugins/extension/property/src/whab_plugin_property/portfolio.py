@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from whab.plugins import StoreError
 
-from . import activity, evidence
+from . import activity, annual, evidence, sale
 from .homes import FACTS, eligible, facts, new_home, period_change, valuation
 
 FILE = "portfolio.json"
@@ -58,7 +58,7 @@ def recovery_result(service, change):
 def projection(home, accounts, *, detail=False):
     account = accounts.get(home["accountId"])
     active = account and eligible(account) and account["currency"] == home["currency"]
-    row = dict(home) if detail else {k: v for k, v in home.items() if k not in ("history", "periods", "valuations", *activity.RECORDS.values())}
+    row = dict(home) if detail else {k: v for k, v in home.items() if k not in ("history", "periods", "valuations", "worksheets", *activity.RECORDS.values())}
     return {**row, "accountName": account and account["name"], "balance": account["balance"] if active else None,
             "currentStatus": next((p["status"] for p in home["periods"] if p["current"]), None),
             "latestValuation": home["valuations"][-1] if home["valuations"] else None}
@@ -129,8 +129,34 @@ class Portfolio:
             raise StoreError("Property history exceeds the portable limit. No new change was staged.")
         self.budget.write_file(FILE, raw)
 
+    def reports(self, homes, accounts, action, params):
+        year = params["year"]
+        if action == "portfolio" or params.get("portfolio"):
+            selected = [h for h in homes.values() if (h.get("purchaseDate") or "") <= f"{year}-12-31"]
+        else:
+            home = find(homes, params)
+            if home["accountId"] != params["accountId"]:
+                raise StoreError("Open this property with its own Home account ID.")
+            selected = [home]
+        rows, registers = [], {}
+        for home in selected:
+            code = home["currency"]
+            if home.get("payments") and code not in registers:
+                registers[code] = activity.register(self.service, home, accounts)
+            balance = projection(home, accounts)["balance"]
+            data = activity.activity(self.service, home, homes, accounts, balance, ledger=registers.get(code, {}))
+            report = annual.annual(home, data, year)
+            if action == "sale":
+                return sale.scenario(home, report, params)
+            if action == "report":
+                return report
+            rows.append(report)
+        return annual.packet(rows, year, detail=action == "export")
+
     def query(self, workspace, action, params):
         state, accounts = self.load(workspace)
+        if action in ("report", "portfolio", "sale", "export"):
+            return self.reports(state["homes"], accounts, action, params)
         if action == "list":
             return portfolio(state["homes"], accounts, params)
         if action == "get":
@@ -173,10 +199,18 @@ class Portfolio:
                 raise StoreError("Choose an open, manual off-budget Home account with a known balance in this currency.")
         if action in ("document_attach", "document_unlink"):
             document = evidence.prepare(home, action, params)
+        elif action in ("worksheet_set", "worksheet_remove"):
+            annual.change(home, action, params)
+            if preview and action == "worksheet_set":
+                sample = activity.activity(self.service, home, homes, accounts, account["balance"])
+                review = annual.annual(home, sample, params["year"])
         elif action in activity.ACTIONS:
             review = activity.change(home, homes, accounts, self.service, action, params, preview=preview)
         elif action == "edit":
+            acquisition = home.get("purchaseDate"), home.get("purchasePrice")
             facts(home, params)
+            if acquisition != (home.get("purchaseDate"), home.get("purchasePrice")):
+                annual.check_purchase_edit(home)
         elif action == "archive":
             home["archived"] = True
         elif action.startswith("period_"):

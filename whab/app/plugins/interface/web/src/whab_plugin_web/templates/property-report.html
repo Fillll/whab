@@ -1,0 +1,122 @@
+{% set report = property_report %}
+{% set year = report.year %}
+{% set code = home.get('currency') %}
+{% set sheet = report.get('worksheet', {}) %}
+{% set report_url = url('accounts', properties=property_view, property_action='report', property_year=year) %}
+{% set can_edit = editable and home.balance is not none %}
+{% set subpage = not listing and (section == 'sale' or can_edit and section in ('worksheet_set','worksheet_remove')) %}
+{% set titles = {'worksheet_set':'Annual worksheet','worksheet_remove':'Remove worksheet','sale':'Sale scenario'} %}
+{% set filing = {'single':'Single','joint':'Married filing jointly','separate':'Married filing separately','head':'Head of household','surviving':'Qualifying surviving spouse'} %}
+{% set types = {'county-tax':'County tax','insurance':'Insurance','principal':'Principal','extra-principal':'Extra principal','interest':'Interest','escrow':'Escrow deposits','fees':'Fees','rent':'Rent','hoa':'Regular HOA','hoa-special':'Special assessment','closing':'Closing costs','repair':'Repairs','maintenance':'Maintenance','appliance':'Appliances','improvement':'Capital improvements'} %}
+{% macro action_link(label,key,primary=false) -%}
+<a class="button {{ 'primary' if primary else 'secondary' }}" href="{{ url('accounts',properties=property_view,property_action=key,property_year=year) }}">{{ label }}</a>
+{%- endmacro %}
+{% macro metrics(data, fields, currency=code, style='property-facts') %}
+<dl class="{{ style }}">{% for key,label in fields %}<div><dt>{{ label }}</dt><dd>{{ money(data.get(key),currency) }}</dd></div>{% endfor %}</dl>
+{% endmacro %}
+{% macro amount_field(key,label,required=false) %}
+<label>{{ label }} · {{ code }}<input name="{{ key }}" data-property-money data-private-amount inputmode="decimal" value="{{ currency_input(sheet[key],code) if sheet.get(key) is not none else '' }}" {% if required %}required{% endif %}></label>
+{% endmacro %}
+{% macro evidence(target) %}
+{% for doc in report.documents if doc.targetId==target %}
+<a class="text-link property-file" download href="{{ api_prefix }}/property/evidence?propertyId={{ home.propertyId|urlencode }}&amp;accountId={{ home.accountId|urlencode }}&amp;documentId={{ doc.documentId|urlencode }}">PDF · {{ doc.filename }}</a>
+{% endfor %}
+{% endmacro %}
+<a class="text-link" href="{{ report_url if subpage else detail_url }}">← Back to {{ 'annual report' if subpage else 'Properties' if listing else home.name }}</a>
+<header class="page-title-row">
+  <div><h1>{{ titles[section] if subpage else 'Annual portfolio' if listing else 'Annual report' }}</h1>
+    <p>{{ 'All homes, including archives' if listing else home.name ~ ' · ' ~ code }} · {{ year }}</p></div>
+  {% if not subpage %}
+  <form method="get" class="property-year" data-property-year>
+    <input type="hidden" name="properties" value="{{ property_view }}"><input type="hidden" name="property_action" value="report">
+    <label>Year <input name="property_year" type="number" min="1900" max="2100" step="1" value="{{ year }}" required></label>
+    <button type="submit" class="button secondary">View year</button>
+  </form>
+  {% endif %}
+</header>
+{% if subpage and section == 'sale' %}
+  {% include "property-sale.html" %}
+{% elif subpage %}
+  {% include "property-worksheet.html" %}
+{% else %}
+  <div class="button-group property-report-actions">
+    {% if not listing %}
+      {% if can_edit %}{{ action_link('Edit worksheet' if sheet else 'Add worksheet','worksheet_set',true) }}{% endif %}
+      {{ action_link('Sale scenario','sale') }}
+    {% endif %}
+    {% if not read_only|default(false) %}<a class="button secondary" download href="{{ api_prefix }}/property/export?year={{ year }}&amp;{% if listing %}portfolio=true{% else %}propertyId={{ home.propertyId|urlencode }}&amp;accountId={{ home.accountId|urlencode }}{% endif %}">Export for accountant · JSON</a>{% endif %}
+  </div>
+  {% if listing %}
+    {% for currency, total in report.totals|dictsort %}
+    <section class="property-block">
+      <h2>{{ currency }} · {{ year }}</h2>
+      {{ metrics(total,[('cashFlow','Linked cash flow'),('principalReduction','Principal repaid'),('actualTaxes','County taxes paid'),('actualInsurance','Insurance paid'),('equity','Current equity'),('debt','Current debt'),('rentalResult','Rental result before limits'),('adjustedBasis','Adjusted basis')],currency) }}
+      <div class="property-list">{% for item in report.properties if item.currency == currency %}
+        <a class="property-card" href="{{ url('accounts',properties=item.propertyId,property_action='report',property_year=year) }}">
+          <span class="property-card-copy"><strong>{{ item.name }}{{ ' · Archived' if item.archived else '' }}</strong>
+            <span>{{ item.missing }} review items · Rental result {{ money(item.rentalResult,currency) }}</span></span>
+          <span>Cash flow · {{ money(item.cashFlow,currency) }}</span>{{ icon('arrow-right',16) }}
+        </a>
+      {% endfor %}</div>
+    </section>
+    {% else %}<p>No recorded homes for this year.</p>{% endfor %}
+    <p>Totals stay unknown when any included home lacks a required figure. Open a home to see its records and review items.</p>
+  {% else %}
+    <dl class="property-totals">
+      {% for label,value in [('Linked cash flow',report.cash.cashFlow),('Rental result before limits',report.rental.result),('Current equity',report.current.equity)] %}
+      <div><dt>{{ label }}</dt><dd>{{ money(value,code) }}</dd></div>{% endfor %}
+    </dl>
+    {% if report.missing %}<details class="property-block property-review" {% if not sheet or report.cash.unverified %}open{% endif %}>
+      <summary>Review needed · {{ report.missing|length }}</summary>
+      <ul>{% for issue in report.missing %}<li>{{ issue }}</li>{% endfor %}</ul>
+    </details>{% endif %}
+    <section class="property-block">
+      <div class="property-bar"><h2>Cash and debt</h2>{{ action_link('Payments & projects','activity') }}</div>
+      {{ metrics(report.cash,[('rent','Rent net of refunds'),('principalReduction','Principal repaid'),('escrowDeposits','Deposited into escrow'),('actualTaxes','County taxes paid'),('actualInsurance','Insurance paid'),('reviewExpenses','Expenses to review')]) }}
+      {{ metrics(report.current,[('marketBalance','Current home value'),('debt','Current mortgage'),('equity','Current equity')]) }}
+      <p>Cash includes deposits into escrow. Actual bills include direct and escrow payments. Principal is separate from rental deductions.</p>
+      <details class="property-event"><summary>Linked transactions · {{ report.payments|length }}</summary>
+        {% for p in report.payments|sort(attribute='posted.date') %}
+        <details class="property-event"><summary>{{ p.posted.date }} · {{ p.posted.merchant }} · {{ money(p.amount,code) }}{{ ' · Refund' if p.refundOf else '' }}{{ ' · Excluded' if not p.verified else '' }}</summary>
+          <p>Transaction {{ p.transactionId }} · {{ p.review }} · {{ 'Inflow' if p.posted.amount < 0 else 'Outflow' }} {{ money(p.posted.amount|abs,code) }}</p>
+          {% for line in p.lines %}<div class="property-bar"><span>{{ types[line.kind] }} {{ line.label or '' }}</span>{{ money(line.amount,code) }}</div>{% endfor %}
+          {{ payment_details(p) }}
+          {{ evidence(p.paymentId) }}
+        </details>
+        {% else %}<p>No linked transactions for this year.</p>{% endfor %}
+      </details>
+      <details class="property-event"><summary>Escrow payouts · {{ report.disbursements|length }}</summary>
+        {% for b in report.disbursements %}<p>{{ b.date }} · {{ b.payee }} · {{ types[b.kind] }} {{ money(b.amount,code) }} · {{ b.period }} · {{ b.reference }} · {{ b.source }}</p>{{ evidence(b.disbursementId) }}{% else %}<p>No escrow payouts recorded.</p>{% endfor %}
+      </details>
+    </section>
+    <section class="property-block">
+      <h2>Rental result</h2>
+      <p>Recorded days in {{ year }} · {{ report.occupancy.rentedDays if report.occupancy.rentedDays is not none else 'Unknown' }} rented · {{ report.occupancy.availableDays if report.occupancy.availableDays is not none else 'Unknown' }} available</p>
+      {{ metrics(report.rental,[('rentalIncome','Reviewed income'),('rentalExpenses','Reviewed deductions'),('buildingDepreciation','Building depreciation'),('applianceDepreciation','Appliance depreciation'),('result','Rental result before limits'),('carryover','Suspended loss brought forward')]) }}
+      <p>Income less reviewed expenses and depreciation. Suspended losses stay separate. A loss does not automatically offset wages.</p>
+      <details class="property-event"><summary>Occupancy and conversion</summary>
+        {% for p in report.occupancy.periods %}<p>{{ status[p.status] }} · {{ p.start or 'Unknown' }} – {{ 'Present' if p.current else p.end or 'Unknown' }}</p>{% endfor %}
+        <p>Conversion date · {{ sheet.conversionDate or 'Unknown' }}</p>
+        {{ metrics(sheet,[('conversionValue','Conversion fair value'),('conversionLand','Land at conversion'),('conversionBuildingBasis','Adjusted building at conversion')]) }}
+        {{ metrics(report.basis,[('conversionDepreciable','Initial depreciable building basis')]) }}
+      </details>
+    </section>
+    <section class="property-block">
+      <h2>Cost basis and improvements</h2><p>{{ report.county or 'County unknown' }} · {{ report.state or 'State unknown' }} · Purchased {{ report.purchaseDate or 'date unknown' }} · {{ report.purchaseSource or 'Source unknown' }}</p>
+      {{ metrics(report.basis,[('purchasePrice','Purchase price'),('land','Land at purchase'),('building','Building at purchase'),('closingCosts','Eligible acquisition costs'),('improvements','Improvements still in service'),('adjusted','Adjusted gain basis')]) }}
+      {{ metrics(sheet,[('depreciationAllowed','Depreciation allowed to date'),('depreciationAllowable','Depreciation allowable to date')]) }}
+      <p>Basis reduction · {{ money(report.basis.depreciation,code) }}. Appliances and repairs stay separate.</p>
+      <details class="property-event"><summary>Projects and evidence · {{ report.projects|length }}</summary>
+      {% for p in report.projects %}<div class="property-event"><strong>{{ p.name }} · {{ types[p.kind] }}</strong>
+        <p>{{ p.date }} · In service {{ p.inService or 'unknown' }} · {{ p.review }}{{ ' · Included in basis' if p.projectId in sheet.get('improvements',[]) and p.eligible else '' }}</p>
+        <p>Cost {{ money(p.cost|default(none),code) }} · Net paid in {{ year }} {{ money(p.netPaid,code) }} · {{ p.source or 'Source unknown' }}</p>{{ evidence(p.projectId) }}</div>{% endfor %}
+      {{ evidence(home.propertyId) }}</details>
+    </section>
+    <section class="property-block">
+      <div class="property-bar"><h2>Assumptions</h2>{% if sheet and can_edit %}{{ action_link('Remove worksheet','worksheet_remove') }}{% endif %}</div>
+      <p data-private-content="Notes hidden">{{ sheet.source or 'No worksheet saved for this year.' }}</p>
+      {% if sheet %}{% include "property-rates.html" %}{% endif %}
+    </section>
+  {% endif %}
+  <p>{{ report.guidance }}. {{ report.limits|join(' ') }} Keep your accountant export private. It contains references to PDFs, without the files.</p>
+{% endif %}
