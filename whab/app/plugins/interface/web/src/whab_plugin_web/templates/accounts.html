@@ -1,3 +1,6 @@
+{% if property_view|default('') %}
+  {% include "properties.html" %}
+{% else %}
 {% from "account-fields.html" import account_classification with context %}
 <div data-account-management data-workspace="{{ workspace }}">
 {% set logos = account_logos|default({}) %}
@@ -9,6 +12,7 @@
     <p class="settings-notice">Closed accounts are archives: no new manual entries or bank updates. Closing does not zero or verify balances, settle debt, or change budget scope and historical reporting. Reopening permits entries and resumes configured bank history on the next sync.</p>
   </div>
   <div class="button-group account-add-actions">
+    {% if property_enabled|default(false) %}<a class="button secondary" data-properties-link href="{{ url('accounts',properties='list') }}">Properties</a>{% endif %}
     {% set bank_ids = bank_panels|default([])|map(attribute='id')|list %}
     {% set manager = plugin_management|default({'plugins': []}) %}
     {% for provider in manager.plugins|rejectattr('installed', 'equalto', false)|rejectattr('category', 'equalto', 'example')|rejectattr('id', 'equalto', 'example') if provider.id in bank_ids %}
@@ -84,3 +88,4 @@
 {% endif %}
 
 </div>
+{% endif %}

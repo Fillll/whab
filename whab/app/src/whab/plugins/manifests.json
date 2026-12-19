@@ -1,5 +1,5 @@
 {
-  "source_ref": "945531af27be12417d483a6fdec5792447306f09",
+  "source_ref": "58d65e78c497714a8e8c757cda61283ed7ecfe38",
   "plugins": [
     {
       "schema_version": 1,
@@ -116,6 +116,12 @@
       "schema_version": 1,
       "id": "plaid",
       "category": "ingestion",
+      "dependencies": []
+    },
+    {
+      "schema_version": 1,
+      "id": "property",
+      "category": "extension",
       "dependencies": []
     },
     {

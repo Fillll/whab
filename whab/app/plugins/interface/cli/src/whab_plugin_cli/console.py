@@ -49,6 +49,7 @@ lazy from .plugin_commands import (
     settings_operation,
     storage_operation,
 )
+lazy from .property_commands import add_property, execute_property
 lazy from .record_edits import add_note_parser, execute_note, note_table
 lazy from .review_commands import review_audit_table
 lazy from .runtime_commands import execute_runtime, runtime_table
@@ -103,7 +104,7 @@ def parser(options, argv=()):
         return root
     root_help = len(argv) == 1 and argv[0] in {"-h", "--help"}
     requested = argv[2] if len(argv) > 2 and argv[0] == "BUDGET" else None
-    if requested not in {"account", "category", "plan", "settings", "plugin", "bank", "history", "import", "insights", "tags", "transactions", "trnx"}:
+    if requested not in {"account", "category", "plan", "settings", "property", "plugin", "bank", "history", "import", "insights", "tags", "transactions", "trnx"}:
         requested = None
     discovery = requested in {"bank", "import", "plugin"} or bool(argv) and argv[0] == "plugin"
     action = argv[3] if requested in {"transactions", "trnx"} and len(argv) > 3 else None
@@ -139,11 +140,13 @@ def parser(options, argv=()):
     add_runtime_parser(groups)
     scoped = groups.add_parser("BUDGET", help=_ROOT_HELP["BUDGET"],
         epilog=VOID_HELP + "\n\n" + TRANSFER_HELP, formatter_class=argparse.RawDescriptionHelpFormatter,
-        usage="whab BUDGET {account,category,plan,settings,plugin,bank,history,import,insights,tags,transactions,trnx} ...")
+        usage="whab BUDGET {account,category,plan,settings,property,plugin,bank,history,import,insights,tags,transactions,trnx} ...")
     scoped.add_argument("target", help=argparse.SUPPRESS)
     commands = scoped.add_subparsers(dest="command", required=True)
     if requested in (None, "plugin"):
         add_plugin_controls(commands)
+    if requested in (None, "property"):
+        add_property(commands)
     if requested in (None, "bank"):
         add_bank_parser(commands, documentation=bank_help(argv, catalog))
     if requested in (None, "history"):
@@ -385,6 +388,8 @@ def execute(args, home, environment, ca):
             return execute_account(connection, identifier, prefix, args, exchange, CommandError)
         if args.command == "history":
             return execute_history(connection, identifier, prefix, args, exchange, CommandError)
+        if args.command == "property":
+            return execute_property(connection, identifier, prefix, args, exchange, CommandError)
         if args.command == "bank":
             method, path, kwargs = bank_request(args, identifier)
             return exchange(connection, method, path, bank_errors=True, **kwargs)

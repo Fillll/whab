@@ -1,0 +1,71 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const vm = require('node:vm');
+const source = fs.readFileSync(path.join(__dirname, '../src/whab_plugin_web/static/properties.js'), 'utf8');
+const runtime = {Intl, URL, crypto: {randomUUID: () => 'request-1'}, location: {href: 'https://example.test/budgets/maple/accounts'}};
+vm.runInNewContext(source.replaceAll('export function', 'function'), runtime);
+const field = (name, value, money = false) => ({name, value, hasAttribute: () => money});
+const minor = (value, digits) => Math.round(Number(value) * 10 ** digits);
+const make = (action, ...elements) => ({elements, dataset: {propertyForm: action, propertyId:'home-one', accountId:'home-account', currency:'USD', digits:'2'}});
+const proposed = form => runtime.proposal(form, 'orchard', 'request-1', minor).parameters;
+
+test('property editor binds the rendered home, account, amount precision, dates and clear intent', () => {
+  const edit = make('edit', field('state','or'),field('purchasePrice','12.04',true),field('parcelId',''));
+  assert.deepEqual({...proposed(edit)}, {propertyId:'home-one',accountId:'home-account',currency:'USD',budgetId:'orchard',
+    requestId:'request-1',state:'OR', purchasePrice:1204,parcelId:null});
+  const period = make('period_set', {type:'checkbox',name:'current',checked:true,value:'on'},field('start',''),{name:'end',disabled:true});
+  period.dataset.periodId='p1';
+  const params = proposed(period);
+  assert.equal(params.periodId, 'p1');
+  assert.equal(params.current,true);
+  assert(!('start' in params || 'end' in params));
+  const add = {dataset:{propertyForm:'create'},elements:[field('accountId','unused'),field('purchasePrice','501',true)]};
+  add.elements.currency={value:'JPY',selectedOptions:[{dataset:{digits:'0'}}]};
+  assert.equal(proposed(add).purchasePrice,501);
+  assert(!('propertyId' in proposed(add)));
+});
+
+test('property confirmation uses the proposed signed change, including a zero adjustment', () => {
+  const preview = {proposed:{currency:'USD',valuations:[{delta:-501,value:15000}]}};
+  assert.match(runtime.previewMessage('value',preview,2),/-\$5\.01/);
+  preview.proposed.valuations[0].delta=0;
+  assert.match(runtime.previewMessage('value',preview,2),/No entry/);
+  assert.match(runtime.previewMessage('create',preview,2),/balance stays unchanged/);
+  assert.match(runtime.previewMessage('create',{...preview,ledgerPayload:{name:'Maple',balance:5500}},2),/\$55\.00/);
+  assert.match(runtime.previewMessage('archive',preview,2),/read-only/);
+});
+
+test('unchanged blur does not replace the pending WebKit click target, retries keep their ID and stale tabs cannot submit', async () => {
+  const callbacks={}, calls=[], message={dataset:{}}, error={}, context={apiPrefix:'/api',budgetId:'orchard',householdSession:'a'};
+  let changes=0, label='Review change', target;
+  const submit={focus(){},get textContent(){return label;},set textContent(value){label=value;changes++;}};
+  const form=make('edit', field('name','Birch'));
+  form.addEventListener=(key,fn)=>callbacks[key]=fn;
+  form.querySelector=s=>s.includes('submit')?submit:s.includes('preview')?message:error;
+  const panel={isConnected:true,dataset:{revision:'observed',budgetId:'orchard',portfolio:'/budgets/maple/accounts?properties=list'},
+    querySelector:s=>s.includes('property-form')?form:null};
+  const api=async (path,body)=>{
+    calls.push(body);
+    if(calls.length===2) throw new Error('Unconfirmed save');
+    return {budgetId:'orchard', data:{property:{propertyId:'home-one'}}};
+  };
+  runtime.initProperties(panel,{api,getContext:()=>context,minorAmount:minor,notify(){},navigate(url){target=url;return true;}});
+  callbacks.change();
+  assert.equal(changes,0);
+  const send=()=>callbacks.submit({preventDefault(){}});
+  await send();
+  assert.equal(submit.textContent,'Confirm and save');
+  await send();
+  assert.match(error.textContent,/Unconfirmed/);
+  context.householdSession='b';
+  await send();
+  assert.equal(calls.length,2);
+  context.householdSession='a';
+  await send();
+  assert.equal(calls.length,3);
+  assert.deepEqual(calls[1],calls[2]);
+  assert.equal(calls[1].revision,'observed');
+  assert.equal(target.searchParams.get('properties'),'home-one');
+});

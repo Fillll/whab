@@ -26,6 +26,7 @@ from whab.web.insight_options import insight_selections, visual_insight_snapshot
 from whab.web.navigation import PAGES, budget_key, page_url
 from whab.web.payee_spending import payee_spending
 from whab.web.plugin_snapshot import build_snapshot, prior_calendar_previews
+from whab.web.properties import properties, property_router
 from whab.web.schemas import valid_month
 from whab.web.spending_overview import overview_preview, spending_overview
 from whab.web.transaction_filters import transaction_period
@@ -60,6 +61,8 @@ def create_router(
 
     service = service if service is not None else LedgerService(store, lock=getattr(store, "lock", None))
 
+    if not household_demo:
+        router.include_router(property_router(service))
     if household:
         subscriptions = None if household_demo else manual_subscriptions(service)
         if subscriptions is not None:
@@ -299,6 +302,11 @@ def create_router(
                 target_currency, account_slug=target_slug, **overrides,
             )
 
+        if page == "accounts":
+            selection = request.query_params.get("properties")
+            if selection == "new" and request.scope.get("whab.read_only"):
+                raise HTTPException(403, "Adding a home requires budget editing permission.")
+            context.update(properties(service, selection, workspace))
         context["category_suggestions"] = category_suggestions
         context["url"] = url
         context["asset_prefix"] = asset_prefix

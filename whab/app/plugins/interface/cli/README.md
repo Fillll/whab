@@ -74,6 +74,15 @@ Operational failures print JSON to stderr and exit 1; argument usage errors exit
 Keep access tokens in the named environment variable, and preserve HTTPS certificate
 verification. Read the sections below for profile precedence and remote access.
 
+## Properties
+
+Use `whab BUDGET property --help` to discover home records, purchase details,
+occupancy history and manual valuation commands. Enable `property` for the
+selected local budget. Start with `property list` and `property get HOME_ID`.
+Every write supports `--dry-run` and requires the observed revision and a
+unique request ID. See the [fictional walkthrough and recovery guidance](../../extension/property/README.md).
+Run `whab plugin list` for the full offline JSON schemas.
+
 ## Manage plugins and Settings from the CLI
 
 Run `whab plugin list` for offline documentation about installed packages. The marketplace uses the running local host and lists available versions, dependencies, compatibility and installation status.

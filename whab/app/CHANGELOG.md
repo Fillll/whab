@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.117.0 — 2026-12-19
+
+PR: [#273](https://github.com/Fillll/whab/pull/273)
+
+- Bundle the optional [Properties](plugins/extension/property/README.md) extension. Serve personal-budget Accounts views and guard preview and save requests with the selected budget and its editing permissions.
+
 ## 2.116.1 — 2026-12-17
 
 PR: [#271](https://github.com/Fillll/whab/pull/271)

@@ -1,0 +1,148 @@
+{% set portfolio = property_result.data %}
+{% set listing = property_view == 'list' %}
+{% set creating = property_view == 'new' %}
+{% set home = {} if listing or creating else portfolio %}
+{% set editable = not read_only|default(false) and not home.get('archived') %}
+{% set section = request.query_params.get('property_action') if editable else none %}
+{% set status = {'owner-occupied':'Owner occupied', 'moved-out':'Moved out', 'available':'Available for rent', 'rented':'Rented'} %}
+{% set actions = {'edit':'Edit details', 'period_set':'Occupancy period', 'period_remove':'Remove period', 'value':'Record valuation', 'archive':'Archive home'} %}
+{% set period_id = request.query_params.get('property_period') %}
+{% set period = home.get('periods', [])|selectattr('periodId','equalto',period_id)|first|default({}) %}
+{% set creating_url = url('accounts', properties='new') %}
+{% set list_url = url('accounts', properties='list') %}
+{% set detail_url = url('accounts', properties=property_view) %}
+{% macro money(value, code) -%}
+  {% if value is none %}Unknown{% else %}<span data-private-currency="{{ code }}"><span data-private-amount>{{ exact_money(value, code) }}</span></span>{% endif %}
+{%- endmacro %}
+{% macro link(label, action, id=none) -%}
+<a class="button secondary" href="{{ url('accounts',properties=property_view,property_action=action,property_period=id) }}">{{ label }}</a>
+{%- endmacro %}
+{% macro fact(label, text) %}<div><dt>{{ label }}</dt><dd>{{ text or 'Unknown' }}</dd></div>{% endmacro %}
+{% macro card(row) %}
+<a class="property-card" data-property-card href="{{ url('accounts',properties=row.propertyId) }}">
+  <span class="property-card-copy"><strong>{{ row.name }}</strong><span>{{ row.address or 'Location unknown' }}</span><span>{{ row.accountName or 'Account unavailable' }} · {{ status.get(row.currentStatus,'Occupancy unknown') }}</span></span>
+  <strong>{{ money(row.balance,row.currency) }}</strong>{{ icon('arrow-right',16) }}
+</a>
+{% endmacro %}
+<section class="properties" data-properties data-revision="{{ property_result.revision }}" data-budget-id="{{ budget_id }}" data-portfolio="{{ list_url }}">
+  <a href="{{ url('accounts') if listing else detail_url if section and home else list_url }}" class="text-link">← Back to {{ 'Accounts' if listing else home.name if section and home else 'Properties' }}</a>
+  {% if listing %}
+  <header class="page-title-row"><div><h1>Properties</h1><p>Home values and occupancy across your off-budget accounts.</p></div>
+    {% if editable %}<a class="button primary" href="{{ creating_url }}">{{ icon('plus',16) }} Add home</a>{% endif %}
+  </header>
+  {% if portfolio.properties %}
+    <dl class="property-totals">{% for code, total in portfolio.totals.items() %}
+      <div><dt>Active homes · {{ code }}</dt><dd>{{ money(total.balance, code) }}</dd>{% if total.unavailable %}<small>{{ total.unavailable }} unavailable and excluded</small>{% endif %}</div>
+    {% endfor %}</dl>
+    <label class="property-search">Find a home<input type="search" data-home-search placeholder="Name, address or account" autocomplete="off"></label>
+    <div class="property-list">{% for row in portfolio.properties if not row.archived %}{{ card(row) }}{% endfor %}</div>
+    {% if portfolio.properties|selectattr('archived')|list %}<details class="property-block"><summary>Archived homes</summary>
+      <div class="property-list">{% for row in portfolio.properties if row.archived %}{{ card(row) }}{% endfor %}</div>
+    </details>{% endif %}
+    <p role="status" data-no-properties hidden>No homes match this search.</p>
+  {% else %}
+    <div class="property-block"><h2>No homes yet</h2><p>Connect an existing manual Home account or start a new one. Purchase details and estimates stay in this budget.</p></div>
+  {% endif %}
+  {% elif creating or section in actions %}
+    {% set action = 'create' if creating else section %}
+    {% set code = home.get('currency', currency) %}
+    <header class="page-title-row"><div><h1>{{ 'Add home' if creating else actions[action] }}</h1>
+      {% if home %}<p>{{ home.name }} · {{ home.accountName or 'Account unavailable' }} · {{ code }}</p>{% endif %}</div></header>
+    {% if period_id and not period or action == 'period_remove' and not period %}
+      <p role="alert">This period is no longer available. Open the property again.</p>
+    {% else %}
+    <form class="property-block property-editor" data-property-form="{{ action }}" data-property-id="{{ home.get('propertyId','') }}" data-account-id="{{ home.get('accountId','') }}" data-currency="{{ code }}" data-digits="{{ dict(currency_choices)[code] }}" data-period-id="{{ period.get('periodId','') }}" autocomplete="off">
+      {% if creating or action == 'edit' %}
+        <h2>Property details</h2><p>Leave missing facts blank. They will appear as unknown.</p>
+        <div class="property-fields">
+        {% for key, label, size in [('name','Display name',100),('address','Address or location',300),('state','US state (two letters)',2),('county','County',120),('parcelId','Parcel ID',120),('purchaseDate','Purchase date',10),('purchasePrice','Purchase price',20),('purchaseSource','Purchase source',500)] %}
+          <label>{{ label }}{% if key=='purchasePrice' %} <span data-money-code>{{ code }}</span>{% endif %}
+            {% if key=='purchasePrice' %}
+            <input name="purchasePrice" inputmode="decimal" data-property-money data-private-amount value="{{ currency_input(home.purchasePrice,code) if home.get('purchasePrice') is not none else '' }}">
+            {% else %}
+            <input type="{{ 'date' if key=='purchaseDate' else 'text' }}" name="{{ key }}" value="{{ home.get(key) or '' }}" maxlength="{{ size }}" {% if key=='name' %}required{% endif %} {% if key=='state' %}pattern="[a-zA-Z]{2}"{% endif %}>
+            {% endif %}
+          </label>
+        {% endfor %}
+        </div>
+        {% if creating %}
+        <h2>Home account</h2>
+        <p>Purchase price is for your records. It never adds a second opening balance.</p>
+        <div class="property-fields">
+          <label>Account<select name="accountId">
+            <option value="">Create a manual off-budget Home</option>
+            {% for a in portfolio.availableAccounts %}<option value="{{ a.id }}" data-code="{{ a.currency }}">{{ a.name }} · {{ a.currency }}</option>{% endfor %}
+          </select></label>
+          <label>Currency<select name="currency">{% for c, digits in currency_choices %}<option value="{{ c }}" data-digits="{{ digits }}" {% if c==code %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+          <label data-new-account>Account name<input name="newAccount" required maxlength="100"></label>
+          <label data-new-account>Opening balance <span data-money-code>{{ code }}</span><input name="openingBalance" data-property-money data-private-amount inputmode="decimal" required></label>
+        </div>
+        <p>Eligible accounts are open, manual, off budget and classified as Home with a known balance. Each can belong to one property.</p>
+        {% endif %}
+      {% elif action=='value' %}
+        <p>Current balance {{ money(home.balance,code) }}. Enter the full new market value. You can review the difference before saving.</p>
+        <div class="property-fields">
+        <label>Valuation date<input type="date" name="date" required min="{{ home.latestValuation.date if home.latestValuation else home.purchaseDate or '1900-01-01' }}"></label>
+        <label>Market value · {{ code }}<input name="value" data-private-amount data-property-money inputmode="decimal" required></label>
+        <label>Source<input name="source" required maxlength="300" placeholder="Local appraisal"></label>
+        <label>Author<input name="author" required maxlength="100"></label>
+        <label>Source link (optional)<input type="url" name="link" pattern="https://.+" maxlength="1000"></label>
+        <label>Rationale<textarea name="rationale" required maxlength="1000" rows="3"></textarea></label>
+        </div>
+      {% elif action=='period_set' %}
+        <p>Both dates are inclusive. Leave dates blank if unknown. End a current period before starting the next.</p>
+        <div class="property-fields">
+          <label>Occupancy<select name="status">{% for key,label in status.items() %}<option value="{{ key }}" {% if period.status==key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+          <label>Start date<input type="date" name="start" value="{{ period.start or '' }}"></label>
+          <label>End date<input type="date" name="end" value="{{ period.end or '' }}"></label>
+          <label class="property-check"><input type="checkbox" name="current" {% if period.current %}checked{% endif %}> Current period</label>
+        </div>
+      {% elif action=='period_remove' %}
+        <p>Remove {{ status[period.status] }} from the timeline? The original period will remain in change history.</p>
+      {% else %}
+        <p>This home will be read-only and excluded from active totals. Its account, entries and property history stay linked. Archiving is permanent.</p>
+      {% endif %}
+      <p class="property-preview" data-property-preview role="status" hidden></p>
+      <p class="field-error" role="alert" hidden></p>
+      <div class="button-group"><button type="submit" class="button primary">Review change</button>
+        <a class="button secondary" href="{{ list_url if creating else detail_url }}">Cancel</a></div>
+    </form>
+    {% endif %}
+  {% else %}
+    <header class="page-title-row"><div><h1>{{ home.name }}</h1><p>{{ home.address or 'Location unknown' }} · {{ 'Archived' if home.archived else status.get(home.currentStatus, 'Occupancy unknown') }}</p></div>
+      {% if editable %}{{ link('Edit details','edit') }}{% endif %}
+    </header>
+    {% if home.balance is none %}<p role="status">The bound Home account is unavailable. Check its classification, currency and balance in Accounts.</p>{% endif %}
+    <dl class="property-totals">
+      <div><dt>{{ home.accountName or 'Home account' }} · {{ home.currency }}</dt><dd>{{ money(home.balance,home.currency) }}</dd></div>
+      <div><dt>Purchase price</dt><dd>{{ money(home.purchasePrice|default(none),home.currency) }}</dd></div>
+      <div><dt>Last valuation</dt><dd>{{ home.latestValuation.date if home.latestValuation else 'Unknown' }}</dd></div>
+    </dl>
+    <section class="property-block">
+      <h2>Purchase and location</h2>
+      <dl class="property-facts">{{ fact('Address',home.address) }}{{ fact('State',home.state) }}{{ fact('County',home.county) }}{{ fact('Parcel',home.parcelId) }}{{ fact('Purchase date',home.purchaseDate) }}{{ fact('Purchase source',home.purchaseSource) }}</dl>
+    </section>
+    <section class="property-block">
+      <div class="property-bar"><h2>Valuations</h2>{% if editable and home.balance is not none %}{{ link('Record valuation','value') }}{% endif %}</div>
+      {% for row in home.valuations|reverse %}
+        <details class="property-event"><summary>{{ row.date }} · {{ money(row.value,home.currency) }} · Change {{ money(row.delta,home.currency) }}</summary>
+          <p>{{ row.source }} · {{ row.author }}</p><p>{{ row.rationale }}</p>
+          {% if row.link %}<p>Source link · {{ row.link }}</p>{% endif %}
+          <p>{{ 'Register entry ' ~ row.transactionId if row.transactionId else 'No entry needed' }}</p></details>
+      {% else %}<p>No manual valuations recorded.</p>{% endfor %}
+    </section>
+    <section class="property-block">
+      <div class="property-bar"><h2>Occupancy</h2>{% if editable and home.balance is not none %}{{ link('Add period','period_set') }}{% endif %}</div>
+      {% for p in home.periods %}
+        <div class="property-event property-bar"><div><strong>{{ status[p.status] }}</strong><p>{{ p.start or 'Unknown' }} – {{ 'Present' if p.current else p.end or 'Unknown' }}</p></div>
+        {% if editable and home.balance is not none %}<div class="button-group">{{ link('Edit','period_set',p.periodId) }}{{ link('Remove','period_remove',p.periodId) }}</div>{% endif %}</div>
+      {% else %}<p>Dates and occupancy are unknown.</p>{% endfor %}
+    </section>
+    <details class="property-block"><summary>Change history · {{ home.history|length }}</summary>
+      {% for event in home.history|reverse %}<div class="property-event"><strong>{{ actions.get(event.action,'Home added') }}</strong> · {{ event.at[:16]|replace('T',' ') }} UTC
+        <dl class="property-facts">{% for key,value in event.fields.items() %}<div><dt>{{ key }}</dt><dd>{{ money(value,home.currency) if key in ('value','openingBalance','purchasePrice') else value if value is not none else 'Unknown' }}</dd></div>{% endfor %}</dl>
+      </div>{% endfor %}
+    </details>
+    {% if editable %}{{ link('Archive home','archive') }}{% endif %}
+  {% endif %}
+</section>

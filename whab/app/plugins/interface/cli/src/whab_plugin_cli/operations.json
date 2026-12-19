@@ -1,9 +1,10 @@
 {
   "schema_version": 1,
   "plugin_id": "cli",
-  "summary": "Name-addressed whab console with an agent workflow, offline operation help and JSON discovery, guarded financial edits/manual creation/atomic splits/reversible void and unvoid/history, bank/investment reports, local budget creation, imports and plugin management; production is the CLI default.",
+  "summary": "Name-addressed whab console with an agent workflow, offline operation help and JSON discovery, guarded financial edits/manual creation/atomic splits/reversible void and unvoid/history, bank/investment reports, optional BUDGET property commands delegating to the property feature catalog, local budget creation, imports and plugin management; production is the CLI default.",
   "delegates": [
-    "core"
+    "core",
+    "property"
   ],
   "operations": [
     {

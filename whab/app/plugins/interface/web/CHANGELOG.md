@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.98.0 — 2026-12-19
+
+PR: [#273](https://github.com/Fillll/whab/pull/273)
+
+- Open **Accounts → Properties** to find homes, review purchase and occupancy history, and confirm sourced valuations before updating one off-budget Home account.
+
 ## 1.97.1 — 2026-12-16
 
 PR: [#269](https://github.com/Fillll/whab/pull/269)
