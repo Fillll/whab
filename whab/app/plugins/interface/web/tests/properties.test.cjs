@@ -108,3 +108,33 @@ test('a PDF names its exact record and mortgage clearing is explicit',()=>{
   assert.equal(proposed(make('mortgage_set',field('mortgageId',''))).mortgageId,null);
   assert.equal(proposed(make('mortgage_set',field('mortgageId','loan'))).mortgageId,'loan');
 });
+
+test('annual forms preserve unknown vs zero, reviewed projects and basis points', () => {
+  const inputs = [field('year','2025'),field('rentalIncome','12.34',true),field('land','0',true),
+    field('rentalExpenses','',true),{...field('stateRate','4.21'),dataset:{rate:''}}];
+  const none = {...field('noImprovements','on'),type:'checkbox',checked:false};
+  const project = {...field('improvement','roof'),type:'checkbox',checked:false};
+  const form = make('worksheet_set', ...inputs, project, none);
+  const draft = proposed(form);
+  assert.equal(draft.year,2025);
+  assert.equal(draft.land,0);
+  assert.equal(draft.stateRate,421);
+  assert.equal(draft.rentalIncome,1234);
+  assert(!('rentalExpenses' in draft || 'improvements' in draft));
+  none.checked = true;
+  assert.equal(proposed(form).improvements.length,0);
+  project.checked = true;
+  assert.throws(() => proposed(form), /Choose projects/);
+  none.checked = false;
+  assert.equal(proposed(form).improvements[0],'roof');
+  const review={year:2025,rental:{result:-1000},basis:{adjusted:null},missing:['one']};
+  assert.match(runtime.previewMessage('worksheet_set',{proposed:{currency:'USD'},review},2),/2025.*-\$10\.00.*Unknown.*1 review/);
+});
+
+test('sale inputs stay scoped to one rendered account and never request a write', () => {
+  const form = make('sale',field('saleDate','2025-12-30'),field('price','250000.25',true),
+                    {...field('nonqualifiedGain','82',true),disabled:true},field('payoff',''));
+  form.dataset.year='2025';
+  assert.deepEqual({...runtime.saleParameters(form,minor)}, {propertyId:'home-one', accountId:'home-account',
+    year:2025,saleDate:'2025-12-30',price:25000025});
+});

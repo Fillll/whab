@@ -6301,3 +6301,17 @@ dialog.audit-panel {
 @media (max-width: 480px) {
   .properties .property-line { grid-template-columns: minmax(0,1fr); }
 }
+
+.properties .property-year, .property-year label, .properties .property-report-actions {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.properties .property-year input[type=number] { width: 100px; margin: 0; font-variant-numeric: tabular-nums; }
+.property-year label { font-size: 14px; font-weight: 600; }
+.properties .property-report-actions { margin-bottom: 20px; }
+.properties .property-file { display: block; width: fit-content; padding: 8px 0; }
+.property-review ul, [data-sale-review] { font-size: 14px; line-height: 1.6; padding-left: 22px; margin-bottom: 0; }
+.properties [data-sale-result] .property-totals { margin: 14px 0; }
+.properties .property-year .button { min-height: 42px; }
+.properties .property-year [type=hidden], .properties .property-fields label[hidden] { display: none; }
+.properties .property-rates { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.properties .property-rates > span { white-space: nowrap; }

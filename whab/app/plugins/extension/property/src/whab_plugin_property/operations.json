@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "plugin_id": "property",
-  "summary": "Local homes, manual valuations, linked payments, projects, escrow and private PDFs.",
+  "summary": "Local homes, manual valuations, linked payments, projects, private PDFs, annual worksheets, accountant exports and unposted sale scenarios.",
   "delegates": [],
   "operations": [
     {
@@ -700,7 +700,9 @@
               "project_set",
               "disbursement_set",
               "payment_set",
-              "document_attach"
+              "document_attach",
+              "worksheet_set",
+              "worksheet_remove"
             ]
           },
           "parameters": {
@@ -2195,6 +2197,263 @@
                 "additionalProperties": false
               }
             }
+          },
+          {
+            "properties": {
+              "action": {
+                "const": "worksheet_set",
+                "description": "Command name."
+              },
+              "parameters": {
+                "type": "object",
+                "description": "Replace one calendar year's complete worksheet. Omitted assumptions become unknown.",
+                "properties": {
+                  "budgetId": {
+                    "type": "string",
+                    "description": "Permanent ID of the opened budget from budget list.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "description": "ISO account currency, no conversion.",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "description": "Stable ID for one change. Use the same ID in the command envelope.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "propertyId": {
+                    "type": "string",
+                    "description": "Permanent property ID from property list.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "accountId": {
+                    "type": "string",
+                    "description": "Exact manual Home account ID from property list or get.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "year": {
+                    "type": "integer",
+                    "description": "Calendar year from 1900 to 2100.",
+                    "minimum": 1900,
+                    "maximum": 2100
+                  },
+                  "source": {
+                    "type": "string",
+                    "description": "Evidence citation, assumptions and rationale for this year.",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "conversionDate": {
+                    "type": "string",
+                    "description": "Known date ready for rent through year end.",
+                    "pattern": "^\\d{4}-\\d\\d-\\d\\d$"
+                  },
+                  "filingStatus": {
+                    "type": "string",
+                    "description": "Filing status for this scenario.",
+                    "enum": [
+                      "single",
+                      "joint",
+                      "separate",
+                      "head",
+                      "surviving"
+                    ]
+                  },
+                  "improvements": {
+                    "type": "array",
+                    "description": "IDs of documented improvements still in service. An empty array confirms none. Omit if unknown.",
+                    "maxItems": 256,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "description": "Exact project ID from activity.",
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                    }
+                  },
+                  "land": {
+                    "type": "integer",
+                    "description": "Acquisition price allocated to land, excluding closing costs in account minor units.",
+                    "minimum": 0,
+                    "maximum": 1000000000000
+                  },
+                  "closingCosts": {
+                    "type": "integer",
+                    "description": "Eligible acquisition costs only, separately documented in account minor units.",
+                    "minimum": 0,
+                    "maximum": 1000000000000
+                  },
+                  "conversionValue": {
+                    "type": "integer",
+                    "description": "Whole property fair market value on conversion in account minor units.",
+                    "minimum": 0,
+                    "maximum": 1000000000000
+                  },
+                  "conversionLand": {
+                    "type": "integer",
+                    "description": "Land portion of conversion fair market value in account minor units.",
+                    "minimum": 0,
+                    "maximum": 1000000000000
+                  },
+                  "conversionBuildingBasis": {
+                    "type": "integer",
+                    "description": "Adjusted building basis at conversion, excluding land in account minor units.",
+                    "minimum": 0,
+                    "maximum": 1000000000000
+                  },
+                  "rentalIncome": {
+                    "type": "integer",
+                    "description": "Reviewed rent after refunds for the year in account minor units.",
+                    "minimum": 0,
+                    "maximum": 1000000000000
+                  },
+                  "rentalExpenses": {
+                    "type": "integer",
+                    "description": "Reviewed rental deductions before depreciation, excluding principal and reserves in account minor units.",
+                    "minimum": 0,
+                    "maximum": 1000000000000
+                  },
+                  "buildingDepreciation": {
+                    "type": "integer",
+                    "description": "This year's deductible building and improvement depreciation in account minor units.",
+                    "minimum": 0,
+                    "maximum": 1000000000000
+                  },
+                  "applianceDepreciation": {
+                    "type": "integer",
+                    "description": "This year's separate appliance depreciation in account minor units.",
+                    "minimum": 0,
+                    "maximum": 1000000000000
+                  },
+                  "carryover": {
+                    "type": "integer",
+                    "description": "Prior suspended loss for review only, never automatically deducted in account minor units.",
+                    "minimum": 0,
+                    "maximum": 1000000000000
+                  },
+                  "depreciationAllowed": {
+                    "type": "integer",
+                    "description": "Cumulative real estate depreciation allowed through year end or the modeled sale in account minor units.",
+                    "minimum": 0,
+                    "maximum": 1000000000000
+                  },
+                  "depreciationAllowable": {
+                    "type": "integer",
+                    "description": "Cumulative real estate depreciation allowable through the same date in account minor units.",
+                    "minimum": 0,
+                    "maximum": 1000000000000
+                  },
+                  "taxableIncome": {
+                    "type": "integer",
+                    "description": "Taxable income before this sale, for rate review only in account minor units.",
+                    "minimum": 0,
+                    "maximum": 1000000000000
+                  },
+                  "gainRate": {
+                    "type": "integer",
+                    "description": "Assumed effective long-term federal gain rate in basis points.",
+                    "minimum": 0,
+                    "maximum": 2000
+                  },
+                  "depreciationRate": {
+                    "type": "integer",
+                    "description": "Assumed unrecaptured section 1250 rate, maximum 2500 in basis points.",
+                    "minimum": 0,
+                    "maximum": 2500
+                  },
+                  "stateRate": {
+                    "type": "integer",
+                    "description": "Assumed state rate on the same taxable gain in basis points.",
+                    "minimum": 0,
+                    "maximum": 10000
+                  }
+                },
+                "required": [
+                  "budgetId",
+                  "currency",
+                  "requestId",
+                  "propertyId",
+                  "accountId",
+                  "year",
+                  "source"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          {
+            "properties": {
+              "action": {
+                "const": "worksheet_remove",
+                "description": "Command name."
+              },
+              "parameters": {
+                "type": "object",
+                "description": "Clear one worksheet, preserving earlier changes.",
+                "properties": {
+                  "budgetId": {
+                    "type": "string",
+                    "description": "Permanent ID of the opened budget from budget list.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "description": "ISO account currency, no conversion.",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "description": "Stable ID for one change. Use the same ID in the command envelope.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "propertyId": {
+                    "type": "string",
+                    "description": "Permanent property ID from property list.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "accountId": {
+                    "type": "string",
+                    "description": "Exact manual Home account ID from property list or get.",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                  },
+                  "year": {
+                    "type": "integer",
+                    "description": "Calendar year from 1900 to 2100.",
+                    "minimum": 1900,
+                    "maximum": 2100
+                  }
+                },
+                "required": [
+                  "budgetId",
+                  "currency",
+                  "requestId",
+                  "propertyId",
+                  "accountId",
+                  "year"
+                ],
+                "additionalProperties": false
+              }
+            }
           }
         ]
       },
@@ -2225,7 +2484,7 @@
               "object",
               "null"
             ],
-            "description": "Transaction, amount and confirmation code for payments. Null for other operations."
+            "description": "Reviewed payment, proposed annual report for a worksheet, or null."
           }
         },
         "required": [
@@ -2595,6 +2854,10 @@
                   "null"
                 ],
                 "description": "Selected loan, null if cleared."
+              },
+              "worksheets": {
+                "type": "object",
+                "description": "Sourced annual inputs keyed by calendar year. See report for details."
               }
             },
             "required": [
@@ -2994,6 +3257,10 @@
                   "null"
                 ],
                 "description": "Selected loan, null if cleared."
+              },
+              "worksheets": {
+                "type": "object",
+                "description": "Sourced annual inputs keyed by calendar year. See report for details."
               }
             },
             "required": [
@@ -3277,6 +3544,10 @@
                   "null"
                 ],
                 "description": "Selected loan, null if cleared."
+              },
+              "worksheets": {
+                "type": "object",
+                "description": "Sourced annual inputs keyed by calendar year. See report for details."
               }
             },
             "required": [
@@ -3590,6 +3861,10 @@
                   "null"
                 ],
                 "description": "Selected loan, null if cleared."
+              },
+              "worksheets": {
+                "type": "object",
+                "description": "Sourced annual inputs keyed by calendar year. See report for details."
               }
             },
             "required": [
@@ -3892,6 +4167,10 @@
                   "null"
                 ],
                 "description": "Selected loan, null if cleared."
+              },
+              "worksheets": {
+                "type": "object",
+                "description": "Sourced annual inputs keyed by calendar year. See report for details."
               }
             },
             "required": [
@@ -4218,6 +4497,10 @@
                   "null"
                 ],
                 "description": "Selected loan, null if cleared."
+              },
+              "worksheets": {
+                "type": "object",
+                "description": "Sourced annual inputs keyed by calendar year. See report for details."
               }
             },
             "required": [
@@ -4529,6 +4812,10 @@
                   "null"
                 ],
                 "description": "Selected loan, null if cleared."
+              },
+              "worksheets": {
+                "type": "object",
+                "description": "Sourced annual inputs keyed by calendar year. See report for details."
               }
             },
             "required": [
@@ -4819,6 +5106,10 @@
                   "null"
                 ],
                 "description": "Selected loan, null if cleared."
+              },
+              "worksheets": {
+                "type": "object",
+                "description": "Sourced annual inputs keyed by calendar year. See report for details."
               }
             },
             "required": [
@@ -5109,6 +5400,10 @@
                   "null"
                 ],
                 "description": "Selected loan, null if cleared."
+              },
+              "worksheets": {
+                "type": "object",
+                "description": "Sourced annual inputs keyed by calendar year. See report for details."
               }
             },
             "required": [
@@ -5399,6 +5694,10 @@
                   "null"
                 ],
                 "description": "Selected loan, null if cleared."
+              },
+              "worksheets": {
+                "type": "object",
+                "description": "Sourced annual inputs keyed by calendar year. See report for details."
               }
             },
             "required": [
@@ -5692,6 +5991,10 @@
                   "null"
                 ],
                 "description": "Selected loan, null if cleared."
+              },
+              "worksheets": {
+                "type": "object",
+                "description": "Sourced annual inputs keyed by calendar year. See report for details."
               }
             },
             "required": [
@@ -6037,6 +6340,10 @@
                   "null"
                 ],
                 "description": "Selected loan, null if cleared."
+              },
+              "worksheets": {
+                "type": "object",
+                "description": "Sourced annual inputs keyed by calendar year. See report for details."
               }
             },
             "required": [
@@ -6386,6 +6693,10 @@
                   "null"
                 ],
                 "description": "Selected loan, null if cleared."
+              },
+              "worksheets": {
+                "type": "object",
+                "description": "Sourced annual inputs keyed by calendar year. See report for details."
               }
             },
             "required": [
@@ -6812,6 +7123,10 @@
                   "null"
                 ],
                 "description": "Selected loan, null if cleared."
+              },
+              "worksheets": {
+                "type": "object",
+                "description": "Sourced annual inputs keyed by calendar year. See report for details."
               }
             },
             "required": [
@@ -7159,6 +7474,10 @@
                   "null"
                 ],
                 "description": "Selected loan, null if cleared."
+              },
+              "worksheets": {
+                "type": "object",
+                "description": "Sourced annual inputs keyed by calendar year. See report for details."
               }
             },
             "required": [
@@ -7472,6 +7791,2913 @@
         "Refresh after a stale revision. After an uncertain save, inspect property list/get and history before retrying."
       ],
       "retry": "Reuse the original request ID, revision and exact parameters for a transport retry. After restart inspect the record and refresh the revision. A reused ID with different parameters fails."
+    },
+    {
+      "kind": "feature-command",
+      "name": "worksheet_set",
+      "summary": "Replace one calendar year's complete worksheet. Omitted assumptions become unknown.",
+      "input": {
+        "type": "object",
+        "description": "Replace one calendar year's complete worksheet. Omitted assumptions become unknown.",
+        "properties": {
+          "budgetId": {
+            "type": "string",
+            "description": "Permanent ID of the opened budget from budget list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO account currency, no conversion.",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Stable ID for one change. Use the same ID in the command envelope.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "propertyId": {
+            "type": "string",
+            "description": "Permanent property ID from property list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "Exact manual Home account ID from property list or get.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "year": {
+            "type": "integer",
+            "description": "Calendar year from 1900 to 2100.",
+            "minimum": 1900,
+            "maximum": 2100
+          },
+          "source": {
+            "type": "string",
+            "description": "Evidence citation, assumptions and rationale for this year.",
+            "minLength": 1,
+            "maxLength": 500,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "conversionDate": {
+            "type": "string",
+            "description": "Known date ready for rent through year end.",
+            "pattern": "^\\d{4}-\\d\\d-\\d\\d$"
+          },
+          "filingStatus": {
+            "type": "string",
+            "description": "Filing status for this scenario.",
+            "enum": [
+              "single",
+              "joint",
+              "separate",
+              "head",
+              "surviving"
+            ]
+          },
+          "improvements": {
+            "type": "array",
+            "description": "IDs of documented improvements still in service. An empty array confirms none. Omit if unknown.",
+            "maxItems": 256,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "description": "Exact project ID from activity.",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+            }
+          },
+          "land": {
+            "type": "integer",
+            "description": "Acquisition price allocated to land, excluding closing costs in account minor units.",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "closingCosts": {
+            "type": "integer",
+            "description": "Eligible acquisition costs only, separately documented in account minor units.",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "conversionValue": {
+            "type": "integer",
+            "description": "Whole property fair market value on conversion in account minor units.",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "conversionLand": {
+            "type": "integer",
+            "description": "Land portion of conversion fair market value in account minor units.",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "conversionBuildingBasis": {
+            "type": "integer",
+            "description": "Adjusted building basis at conversion, excluding land in account minor units.",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "rentalIncome": {
+            "type": "integer",
+            "description": "Reviewed rent after refunds for the year in account minor units.",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "rentalExpenses": {
+            "type": "integer",
+            "description": "Reviewed rental deductions before depreciation, excluding principal and reserves in account minor units.",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "buildingDepreciation": {
+            "type": "integer",
+            "description": "This year's deductible building and improvement depreciation in account minor units.",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "applianceDepreciation": {
+            "type": "integer",
+            "description": "This year's separate appliance depreciation in account minor units.",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "carryover": {
+            "type": "integer",
+            "description": "Prior suspended loss for review only, never automatically deducted in account minor units.",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "depreciationAllowed": {
+            "type": "integer",
+            "description": "Cumulative real estate depreciation allowed through year end or the modeled sale in account minor units.",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "depreciationAllowable": {
+            "type": "integer",
+            "description": "Cumulative real estate depreciation allowable through the same date in account minor units.",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "taxableIncome": {
+            "type": "integer",
+            "description": "Taxable income before this sale, for rate review only in account minor units.",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "gainRate": {
+            "type": "integer",
+            "description": "Assumed effective long-term federal gain rate in basis points.",
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "depreciationRate": {
+            "type": "integer",
+            "description": "Assumed unrecaptured section 1250 rate, maximum 2500 in basis points.",
+            "minimum": 0,
+            "maximum": 2500
+          },
+          "stateRate": {
+            "type": "integer",
+            "description": "Assumed state rate on the same taxable gain in basis points.",
+            "minimum": 0,
+            "maximum": 10000
+          }
+        },
+        "required": [
+          "budgetId",
+          "currency",
+          "requestId",
+          "propertyId",
+          "accountId",
+          "year",
+          "source"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Saved property and durable retry status.",
+        "properties": {
+          "property": {
+            "type": "object",
+            "description": "Exact home, lifecycle and valuation records, including prior changes.",
+            "properties": {
+              "propertyId": {
+                "type": "string",
+                "description": "Permanent property ID from property list.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "accountId": {
+                "type": "string",
+                "description": "Exact manual Home account ID from property list or get.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "name": {
+                "type": "string",
+                "description": "Home display name.",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Street address or location.",
+                "minLength": 1,
+                "maxLength": 300,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "state": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Two-letter US state or DC.",
+                "minLength": 1,
+                "maxLength": 2,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "county": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "County name.",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "parcelId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "County parcel identifier.",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "purchaseDate": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Purchase date YYYY-MM-DD, through today.",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "purchasePrice": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Purchase price in account minor units, separate from opening balance.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "purchaseSource": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Purchase evidence or citation.",
+                "minLength": 1,
+                "maxLength": 500,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "currency": {
+                "type": "string",
+                "description": "ISO account currency, no conversion.",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "archived": {
+                "type": "boolean",
+                "description": "Read-only historical home."
+              },
+              "periods": {
+                "type": "array",
+                "description": "Period IDs, status, nullable dates, current flag.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "valuations": {
+                "type": "array",
+                "description": "Valuation IDs, dates, prior balance, amount, delta, source, rationale, author and nullable transaction ID.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "history": {
+                "type": "array",
+                "description": "Action, UTC timestamp, request ID and submitted fields in order.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "payments": {
+                "type": "array",
+                "description": "Saved payments with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "projects": {
+                "type": "array",
+                "description": "Saved projects with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "disbursements": {
+                "type": "array",
+                "description": "Saved disbursements with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "documents": {
+                "type": "array",
+                "description": "Saved documents with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "mortgageId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Selected loan, null if cleared."
+              },
+              "worksheets": {
+                "type": "object",
+                "description": "Sourced annual inputs keyed by calendar year. See report for details."
+              }
+            },
+            "required": [
+              "propertyId",
+              "accountId",
+              "name",
+              "currency",
+              "archived",
+              "periods",
+              "valuations",
+              "history"
+            ],
+            "additionalProperties": false
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "Previously applied with this request ID."
+          }
+        },
+        "required": [
+          "property",
+          "replayed"
+        ],
+        "additionalProperties": false
+      },
+      "examples": [
+        {
+          "input": {
+            "propertyId": "home-maple",
+            "accountId": "account-maple",
+            "year": 2025,
+            "budgetId": "practice",
+            "requestId": "maple-worksheet-1",
+            "currency": "USD",
+            "source": "Practice review",
+            "land": 5000000,
+            "closingCosts": 100000,
+            "improvements": [],
+            "depreciationAllowed": 200000,
+            "depreciationAllowable": 240000,
+            "filingStatus": "single",
+            "taxableIncome": 7000000,
+            "gainRate": 1500,
+            "depreciationRate": 2500,
+            "stateRate": 700
+          },
+          "output": {
+            "property": {
+              "propertyId": "home-maple",
+              "accountId": "account-maple",
+              "name": "Maple House",
+              "currency": "USD",
+              "archived": false,
+              "periods": [],
+              "valuations": [],
+              "history": [],
+              "purchaseDate": "2020-01-01",
+              "purchaseSource": "Practice contract",
+              "purchasePrice": 24000000,
+              "state": "OR",
+              "county": "Example",
+              "worksheets": {
+                "2025": {
+                  "year": 2025,
+                  "source": "Practice review",
+                  "land": 5000000,
+                  "closingCosts": 100000,
+                  "improvements": [],
+                  "depreciationAllowed": 200000,
+                  "depreciationAllowable": 240000,
+                  "filingStatus": "single",
+                  "taxableIncome": 7000000,
+                  "gainRate": 1500,
+                  "depreciationRate": 2500,
+                  "stateRate": 700
+                }
+              }
+            },
+            "replayed": false
+          }
+        }
+      ],
+      "side_effects": "Replace or remove only this year's assumptions in property history. No transaction or filing.",
+      "scope": "One local personal budget and its portable property namespace. Money is in account minor units.",
+      "permissions": "Budget edit permission.",
+      "availability": "Enable Properties on the local authority and reopen if required. Unavailable in Demo.",
+      "errors": [
+        "Invalid input or unavailable feature. Check the selected budget, account, dates, currency and IDs.",
+        "Refresh after a stale revision. After an uncertain save, inspect property list/get and history before retrying."
+      ],
+      "retry": "Reuse the original request ID, revision and exact parameters for a transport retry. After restart inspect the record and refresh the revision. A reused ID with different parameters fails."
+    },
+    {
+      "kind": "feature-command",
+      "name": "worksheet_remove",
+      "summary": "Clear one worksheet, preserving earlier changes.",
+      "input": {
+        "type": "object",
+        "description": "Clear one worksheet, preserving earlier changes.",
+        "properties": {
+          "budgetId": {
+            "type": "string",
+            "description": "Permanent ID of the opened budget from budget list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO account currency, no conversion.",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Stable ID for one change. Use the same ID in the command envelope.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "propertyId": {
+            "type": "string",
+            "description": "Permanent property ID from property list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "Exact manual Home account ID from property list or get.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "year": {
+            "type": "integer",
+            "description": "Calendar year from 1900 to 2100.",
+            "minimum": 1900,
+            "maximum": 2100
+          }
+        },
+        "required": [
+          "budgetId",
+          "currency",
+          "requestId",
+          "propertyId",
+          "accountId",
+          "year"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Saved property and durable retry status.",
+        "properties": {
+          "property": {
+            "type": "object",
+            "description": "Exact home, lifecycle and valuation records, including prior changes.",
+            "properties": {
+              "propertyId": {
+                "type": "string",
+                "description": "Permanent property ID from property list.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "accountId": {
+                "type": "string",
+                "description": "Exact manual Home account ID from property list or get.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "name": {
+                "type": "string",
+                "description": "Home display name.",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Street address or location.",
+                "minLength": 1,
+                "maxLength": 300,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "state": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Two-letter US state or DC.",
+                "minLength": 1,
+                "maxLength": 2,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "county": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "County name.",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "parcelId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "County parcel identifier.",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "purchaseDate": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Purchase date YYYY-MM-DD, through today.",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "purchasePrice": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Purchase price in account minor units, separate from opening balance.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "purchaseSource": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Purchase evidence or citation.",
+                "minLength": 1,
+                "maxLength": 500,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "currency": {
+                "type": "string",
+                "description": "ISO account currency, no conversion.",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "archived": {
+                "type": "boolean",
+                "description": "Read-only historical home."
+              },
+              "periods": {
+                "type": "array",
+                "description": "Period IDs, status, nullable dates, current flag.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "valuations": {
+                "type": "array",
+                "description": "Valuation IDs, dates, prior balance, amount, delta, source, rationale, author and nullable transaction ID.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "history": {
+                "type": "array",
+                "description": "Action, UTC timestamp, request ID and submitted fields in order.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "payments": {
+                "type": "array",
+                "description": "Saved payments with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "projects": {
+                "type": "array",
+                "description": "Saved projects with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "disbursements": {
+                "type": "array",
+                "description": "Saved disbursements with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "documents": {
+                "type": "array",
+                "description": "Saved documents with permanent IDs and linked details.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "mortgageId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Selected loan, null if cleared."
+              },
+              "worksheets": {
+                "type": "object",
+                "description": "Sourced annual inputs keyed by calendar year. See report for details."
+              }
+            },
+            "required": [
+              "propertyId",
+              "accountId",
+              "name",
+              "currency",
+              "archived",
+              "periods",
+              "valuations",
+              "history"
+            ],
+            "additionalProperties": false
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "Previously applied with this request ID."
+          }
+        },
+        "required": [
+          "property",
+          "replayed"
+        ],
+        "additionalProperties": false
+      },
+      "examples": [
+        {
+          "input": {
+            "propertyId": "home-maple",
+            "accountId": "account-maple",
+            "year": 2025,
+            "budgetId": "practice",
+            "requestId": "maple-worksheet-1",
+            "currency": "USD"
+          },
+          "output": {
+            "property": {
+              "propertyId": "home-maple",
+              "accountId": "account-maple",
+              "name": "Maple House",
+              "currency": "USD",
+              "archived": false,
+              "periods": [],
+              "valuations": [],
+              "history": [],
+              "purchaseDate": "2020-01-01",
+              "purchaseSource": "Practice contract",
+              "purchasePrice": 24000000,
+              "state": "OR",
+              "county": "Example",
+              "worksheets": {}
+            },
+            "replayed": false
+          }
+        }
+      ],
+      "side_effects": "Replace or remove only this year's assumptions in property history. No transaction or filing.",
+      "scope": "One local personal budget and its portable property namespace. Money is in account minor units.",
+      "permissions": "Budget edit permission.",
+      "availability": "Enable Properties on the local authority and reopen if required. Unavailable in Demo.",
+      "errors": [
+        "Invalid input or unavailable feature. Check the selected budget, account, dates, currency and IDs.",
+        "Refresh after a stale revision. After an uncertain save, inspect property list/get and history before retrying."
+      ],
+      "retry": "Reuse the original request ID, revision and exact parameters for a transport retry. After restart inspect the record and refresh the revision. A reused ID with different parameters fails."
+    },
+    {
+      "kind": "feature-query",
+      "name": "report",
+      "summary": "Read one annual cash, debt, basis and rental report with supporting records.",
+      "input": {
+        "type": "object",
+        "description": "One home and calendar year.",
+        "properties": {
+          "propertyId": {
+            "type": "string",
+            "description": "Permanent property ID from property list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "Exact manual Home account ID from property list or get.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "year": {
+            "type": "integer",
+            "description": "Calendar year from 1900 to 2100.",
+            "minimum": 1900,
+            "maximum": 2100
+          }
+        },
+        "required": [
+          "propertyId",
+          "accountId",
+          "year"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "One home. Missing tax facts are never inferred.",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "description": "Calendar year from 1900 to 2100.",
+            "minimum": 1900,
+            "maximum": 2100
+          },
+          "guidance": {
+            "type": "string",
+            "description": "Version and jurisdiction of the planning assumptions."
+          },
+          "limits": {
+            "type": "array",
+            "description": "Scope and unsupported cases.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "propertyId": {
+            "type": "string",
+            "description": "Permanent property ID from property list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "Exact manual Home account ID from property list or get.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO account currency, no conversion.",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "name as recorded."
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "address as recorded."
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "state as recorded."
+          },
+          "county": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "county as recorded."
+          },
+          "parcelId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "parcelId as recorded."
+          },
+          "purchaseDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "purchaseDate as recorded."
+          },
+          "purchaseSource": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "purchaseSource as recorded."
+          },
+          "archived": {
+            "type": "boolean",
+            "description": "Archived homes are read only."
+          },
+          "worksheet": {
+            "type": "object",
+            "description": "Reviewed assumptions. Missing amounts remain unknown.",
+            "properties": {
+              "year": {
+                "type": "integer",
+                "description": "Calendar year from 1900 to 2100.",
+                "minimum": 1900,
+                "maximum": 2100
+              },
+              "source": {
+                "type": "string",
+                "description": "Evidence citation, assumptions and rationale for this year.",
+                "minLength": 1,
+                "maxLength": 500,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "conversionDate": {
+                "type": "string",
+                "description": "Known date ready for rent through year end.",
+                "pattern": "^\\d{4}-\\d\\d-\\d\\d$"
+              },
+              "filingStatus": {
+                "type": "string",
+                "description": "Filing status for this scenario.",
+                "enum": [
+                  "single",
+                  "joint",
+                  "separate",
+                  "head",
+                  "surviving"
+                ]
+              },
+              "improvements": {
+                "type": "array",
+                "description": "IDs of documented improvements still in service. An empty array confirms none. Omit if unknown.",
+                "maxItems": 256,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "description": "Exact project ID from activity.",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                }
+              },
+              "land": {
+                "type": "integer",
+                "description": "Acquisition price allocated to land, excluding closing costs in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "closingCosts": {
+                "type": "integer",
+                "description": "Eligible acquisition costs only, separately documented in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "conversionValue": {
+                "type": "integer",
+                "description": "Whole property fair market value on conversion in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "conversionLand": {
+                "type": "integer",
+                "description": "Land portion of conversion fair market value in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "conversionBuildingBasis": {
+                "type": "integer",
+                "description": "Adjusted building basis at conversion, excluding land in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "rentalIncome": {
+                "type": "integer",
+                "description": "Reviewed rent after refunds for the year in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "rentalExpenses": {
+                "type": "integer",
+                "description": "Reviewed rental deductions before depreciation, excluding principal and reserves in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "buildingDepreciation": {
+                "type": "integer",
+                "description": "This year's deductible building and improvement depreciation in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "applianceDepreciation": {
+                "type": "integer",
+                "description": "This year's separate appliance depreciation in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "carryover": {
+                "type": "integer",
+                "description": "Prior suspended loss for review only, never automatically deducted in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "depreciationAllowed": {
+                "type": "integer",
+                "description": "Cumulative real estate depreciation allowed through year end or the modeled sale in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "depreciationAllowable": {
+                "type": "integer",
+                "description": "Cumulative real estate depreciation allowable through the same date in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "taxableIncome": {
+                "type": "integer",
+                "description": "Taxable income before this sale, for rate review only in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "gainRate": {
+                "type": "integer",
+                "description": "Assumed effective long-term federal gain rate in basis points.",
+                "minimum": 0,
+                "maximum": 2000
+              },
+              "depreciationRate": {
+                "type": "integer",
+                "description": "Assumed unrecaptured section 1250 rate, maximum 2500 in basis points.",
+                "minimum": 0,
+                "maximum": 2500
+              },
+              "stateRate": {
+                "type": "integer",
+                "description": "Assumed state rate on the same taxable gain in basis points.",
+                "minimum": 0,
+                "maximum": 10000
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "missing": {
+            "type": "array",
+            "description": "Missing facts and items to reconcile.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "payments": {
+            "type": "array",
+            "description": "Annual payment links with posted snapshots, verification, lines, projects and transaction IDs.",
+            "items": {
+              "type": "object"
+            }
+          },
+          "projects": {
+            "type": "array",
+            "description": "Documented project cost, annual netPaid, classification, date, review and eligibility.",
+            "items": {
+              "type": "object"
+            }
+          },
+          "documents": {
+            "type": "array",
+            "description": "Private document IDs and target metadata only.",
+            "items": {
+              "type": "object"
+            }
+          },
+          "disbursements": {
+            "type": "array",
+            "description": "Dated escrow payments and source.",
+            "items": {
+              "type": "object"
+            }
+          },
+          "cash": {
+            "type": "object",
+            "description": "Linked cash and review subtotals.",
+            "properties": {
+              "cashFlow": {
+                "type": "integer",
+                "description": "cashFlow in minor units."
+              },
+              "principalReduction": {
+                "type": "integer",
+                "description": "principalReduction in minor units."
+              },
+              "rent": {
+                "type": "integer",
+                "description": "rent in minor units."
+              },
+              "escrowDeposits": {
+                "type": "integer",
+                "description": "escrowDeposits in minor units."
+              },
+              "reviewExpenses": {
+                "type": "integer",
+                "description": "reviewExpenses in minor units."
+              },
+              "actualTaxes": {
+                "type": "integer",
+                "description": "actualTaxes in minor units."
+              },
+              "actualInsurance": {
+                "type": "integer",
+                "description": "actualInsurance in minor units."
+              },
+              "unverified": {
+                "type": "integer",
+                "description": "Count of excluded links."
+              },
+              "breakdown": {
+                "type": "object",
+                "description": "Net allocations by line kind."
+              }
+            },
+            "required": [
+              "cashFlow",
+              "principalReduction",
+              "rent",
+              "escrowDeposits",
+              "reviewExpenses",
+              "actualTaxes",
+              "actualInsurance",
+              "unverified",
+              "breakdown"
+            ],
+            "additionalProperties": false
+          },
+          "basis": {
+            "type": "object",
+            "description": "Property basis and separate conversion depreciation base.",
+            "properties": {
+              "purchasePrice": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "purchasePrice in minor units or unknown."
+              },
+              "land": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "land in minor units or unknown."
+              },
+              "building": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "building in minor units or unknown."
+              },
+              "closingCosts": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "closingCosts in minor units or unknown."
+              },
+              "improvements": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "improvements in minor units or unknown."
+              },
+              "depreciation": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "depreciation in minor units or unknown."
+              },
+              "adjusted": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "adjusted in minor units or unknown."
+              },
+              "conversionDepreciable": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "conversionDepreciable in minor units or unknown."
+              }
+            },
+            "required": [
+              "purchasePrice",
+              "land",
+              "building",
+              "closingCosts",
+              "improvements",
+              "depreciation",
+              "adjusted",
+              "conversionDepreciable"
+            ],
+            "additionalProperties": false
+          },
+          "current": {
+            "type": "object",
+            "description": "Current balances, not historical balances.",
+            "properties": {
+              "marketBalance": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "marketBalance in minor units or unknown."
+              },
+              "debt": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "debt in minor units or unknown."
+              },
+              "equity": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "equity in minor units or unknown."
+              }
+            },
+            "required": [
+              "marketBalance",
+              "debt",
+              "equity"
+            ],
+            "additionalProperties": false
+          },
+          "rental": {
+            "type": "object",
+            "description": "Reviewed rental result before limitations. Carryover is separate.",
+            "properties": {
+              "rentalIncome": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "rentalIncome in minor units or unknown."
+              },
+              "rentalExpenses": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "rentalExpenses in minor units or unknown."
+              },
+              "buildingDepreciation": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "buildingDepreciation in minor units or unknown."
+              },
+              "applianceDepreciation": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "applianceDepreciation in minor units or unknown."
+              },
+              "result": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "result in minor units or unknown."
+              },
+              "carryover": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "carryover in minor units or unknown."
+              }
+            },
+            "required": [
+              "rentalIncome",
+              "rentalExpenses",
+              "buildingDepreciation",
+              "applianceDepreciation",
+              "result",
+              "carryover"
+            ],
+            "additionalProperties": false
+          },
+          "occupancy": {
+            "type": "object",
+            "description": "Recorded inclusive days in year and original periods.",
+            "properties": {
+              "ownerDays": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "ownerDays from recorded periods."
+              },
+              "rentedDays": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "rentedDays from recorded periods."
+              },
+              "availableDays": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "availableDays from recorded periods."
+              },
+              "periods": {
+                "type": "array",
+                "description": "Source occupancy periods.",
+                "items": {
+                  "type": "object"
+                }
+              }
+            },
+            "required": [
+              "ownerDays",
+              "rentedDays",
+              "availableDays",
+              "periods"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "year",
+          "guidance",
+          "limits",
+          "propertyId",
+          "accountId",
+          "currency",
+          "name",
+          "address",
+          "state",
+          "county",
+          "parcelId",
+          "purchaseDate",
+          "purchaseSource",
+          "archived",
+          "worksheet",
+          "missing",
+          "payments",
+          "projects",
+          "documents",
+          "disbursements",
+          "cash",
+          "basis",
+          "current",
+          "rental",
+          "occupancy"
+        ],
+        "additionalProperties": false
+      },
+      "examples": [
+        {
+          "input": {
+            "propertyId": "home-maple",
+            "accountId": "account-maple",
+            "year": 2025
+          },
+          "output": {
+            "name": "Maple House",
+            "propertyId": "home-maple",
+            "accountId": "account-maple",
+            "currency": "USD",
+            "archived": false,
+            "state": "OR",
+            "county": "Example",
+            "address": null,
+            "parcelId": null,
+            "purchaseDate": "2020-01-01",
+            "purchaseSource": "Practice contract",
+            "year": 2025,
+            "guidance": "US residential planning \u00b7 IRS 2025 worksheets \u00b7 v1",
+            "limits": [
+              "Only linked records appear. Current balances are not historical year-end values.",
+              "Tax inputs require review. No automatic expense allocation, depreciation schedule or passive loss allowance.",
+              "US 2025 guidance is a planning assumption for other years. No filing or currency conversion."
+            ],
+            "worksheet": {
+              "year": 2025,
+              "source": "Practice review",
+              "land": 5000000,
+              "closingCosts": 100000,
+              "improvements": [],
+              "depreciationAllowed": 200000,
+              "depreciationAllowable": 240000,
+              "filingStatus": "single",
+              "taxableIncome": 7000000,
+              "gainRate": 1500,
+              "depreciationRate": 2500,
+              "stateRate": 700
+            },
+            "cash": {
+              "cashFlow": 0,
+              "rent": 0,
+              "principalReduction": 0,
+              "escrowDeposits": 0,
+              "actualTaxes": 0,
+              "actualInsurance": 0,
+              "unverified": 0,
+              "reviewExpenses": 0,
+              "breakdown": {}
+            },
+            "current": {
+              "marketBalance": null,
+              "debt": null,
+              "equity": null
+            },
+            "rental": {
+              "rentalIncome": null,
+              "rentalExpenses": null,
+              "buildingDepreciation": null,
+              "applianceDepreciation": null,
+              "result": null,
+              "carryover": null
+            },
+            "basis": {
+              "purchasePrice": 24000000,
+              "land": 5000000,
+              "building": 19000000,
+              "closingCosts": 100000,
+              "improvements": 0,
+              "depreciation": 240000,
+              "adjusted": 23860000,
+              "conversionDepreciable": null
+            },
+            "occupancy": {
+              "rentedDays": null,
+              "availableDays": null,
+              "ownerDays": null,
+              "periods": []
+            },
+            "payments": [],
+            "projects": [],
+            "disbursements": [],
+            "documents": [],
+            "missing": [
+              "Complete the occupancy timeline. Only recorded days are counted.",
+              "Review rental income, expenses and both depreciation amounts before calculating a rental result.",
+              "Check for suspended losses with an accountant."
+            ]
+          }
+        }
+      ],
+      "side_effects": "None. Returns private JSON. Never files, writes a ledger entry or sends documents.",
+      "scope": "One local personal budget and its portable property namespace. Money is in account minor units.",
+      "permissions": "Budget read permission.",
+      "availability": "Enable Properties on the local authority and reopen if required. Unavailable in Demo.",
+      "errors": [
+        "Invalid input or unavailable feature. Check the selected budget, account, dates, currency and IDs."
+      ],
+      "retry": "Read-only. Repeat after correcting inputs."
+    },
+    {
+      "kind": "feature-query",
+      "name": "portfolio",
+      "summary": "Summarize annual metrics by home and currency.",
+      "input": {
+        "type": "object",
+        "description": "One year.",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "description": "Calendar year from 1900 to 2100.",
+            "minimum": 1900,
+            "maximum": 2100
+          }
+        },
+        "required": [
+          "year"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Accountant export or portfolio overview.",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "description": "Calendar year from 1900 to 2100.",
+            "minimum": 1900,
+            "maximum": 2100
+          },
+          "guidance": {
+            "type": "string",
+            "description": "Version and jurisdiction of the planning assumptions."
+          },
+          "limits": {
+            "type": "array",
+            "description": "Scope and unsupported cases.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "format": {
+            "type": "string",
+            "description": "Stable data format."
+          },
+          "totals": {
+            "type": "object",
+            "description": "Strict currency groups. Unknown components propagate."
+          },
+          "properties": {
+            "type": "array",
+            "description": "One row per home, including archives owned during that year.",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "year",
+          "guidance",
+          "limits",
+          "format",
+          "totals",
+          "properties"
+        ],
+        "additionalProperties": false
+      },
+      "examples": [
+        {
+          "input": {
+            "year": 2025
+          },
+          "output": {
+            "format": "whab-property-annual-v1",
+            "year": 2025,
+            "guidance": "US residential planning \u00b7 IRS 2025 worksheets \u00b7 v1",
+            "limits": [
+              "Only linked records appear. Current balances are not historical year-end values.",
+              "Tax inputs require review. No automatic expense allocation, depreciation schedule or passive loss allowance.",
+              "US 2025 guidance is a planning assumption for other years. No filing or currency conversion."
+            ],
+            "properties": [
+              {
+                "name": "Maple House",
+                "propertyId": "home-maple",
+                "accountId": "account-maple",
+                "currency": "USD",
+                "archived": false,
+                "cashFlow": 0,
+                "principalReduction": 0,
+                "actualTaxes": 0,
+                "actualInsurance": 0,
+                "equity": null,
+                "debt": null,
+                "rentalResult": null,
+                "adjustedBasis": 23860000,
+                "missing": 3
+              }
+            ],
+            "totals": {
+              "USD": {
+                "cashFlow": 0,
+                "principalReduction": 0,
+                "actualTaxes": 0,
+                "actualInsurance": 0,
+                "equity": null,
+                "debt": null,
+                "rentalResult": null,
+                "adjustedBasis": 23860000
+              }
+            }
+          }
+        }
+      ],
+      "side_effects": "None. Returns private JSON. Never files, writes a ledger entry or sends documents.",
+      "scope": "One local personal budget and its portable property namespace. Money is in account minor units.",
+      "permissions": "Budget read permission.",
+      "availability": "Enable Properties on the local authority and reopen if required. Unavailable in Demo.",
+      "errors": [
+        "Invalid input or unavailable feature. Check the selected budget, account, dates, currency and IDs."
+      ],
+      "retry": "Read-only. Repeat after correcting inputs."
+    },
+    {
+      "kind": "feature-query",
+      "name": "export",
+      "summary": "Export a private accountant packet with assumptions, drill-down IDs and evidence metadata.",
+      "input": {
+        "type": "object",
+        "description": "One home with its account or all homes, never both.",
+        "properties": {
+          "propertyId": {
+            "type": "string",
+            "description": "Permanent property ID from property list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "Exact manual Home account ID from property list or get.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "year": {
+            "type": "integer",
+            "description": "Calendar year from 1900 to 2100.",
+            "minimum": 1900,
+            "maximum": 2100
+          },
+          "portfolio": {
+            "type": "boolean",
+            "description": "Explicitly select all homes.",
+            "const": true
+          }
+        },
+        "required": [
+          "year"
+        ],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "portfolio"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "propertyId"
+                  ]
+                },
+                {
+                  "required": [
+                    "accountId"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "required": [
+              "propertyId",
+              "accountId"
+            ],
+            "not": {
+              "required": [
+                "portfolio"
+              ]
+            }
+          }
+        ]
+      },
+      "output": {
+        "type": "object",
+        "description": "Accountant export or portfolio overview.",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "description": "Calendar year from 1900 to 2100.",
+            "minimum": 1900,
+            "maximum": 2100
+          },
+          "guidance": {
+            "type": "string",
+            "description": "Version and jurisdiction of the planning assumptions."
+          },
+          "limits": {
+            "type": "array",
+            "description": "Scope and unsupported cases.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "format": {
+            "type": "string",
+            "description": "Stable data format."
+          },
+          "totals": {
+            "type": "object",
+            "description": "Strict currency groups. Unknown components propagate."
+          },
+          "properties": {
+            "type": "array",
+            "description": "Annual records for the chosen scope.",
+            "items": {
+              "type": "object",
+              "description": "One home. Missing tax facts are never inferred.",
+              "properties": {
+                "year": {
+                  "type": "integer",
+                  "description": "Calendar year from 1900 to 2100.",
+                  "minimum": 1900,
+                  "maximum": 2100
+                },
+                "guidance": {
+                  "type": "string",
+                  "description": "Version and jurisdiction of the planning assumptions."
+                },
+                "limits": {
+                  "type": "array",
+                  "description": "Scope and unsupported cases.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "propertyId": {
+                  "type": "string",
+                  "description": "Permanent property ID from property list.",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                },
+                "accountId": {
+                  "type": "string",
+                  "description": "Exact manual Home account ID from property list or get.",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                },
+                "currency": {
+                  "type": "string",
+                  "description": "ISO account currency, no conversion.",
+                  "pattern": "^[A-Z]{3}$"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "name as recorded."
+                },
+                "address": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "address as recorded."
+                },
+                "state": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "state as recorded."
+                },
+                "county": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "county as recorded."
+                },
+                "parcelId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "parcelId as recorded."
+                },
+                "purchaseDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "purchaseDate as recorded."
+                },
+                "purchaseSource": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "purchaseSource as recorded."
+                },
+                "archived": {
+                  "type": "boolean",
+                  "description": "Archived homes are read only."
+                },
+                "worksheet": {
+                  "type": "object",
+                  "description": "Reviewed assumptions. Missing amounts remain unknown.",
+                  "properties": {
+                    "year": {
+                      "type": "integer",
+                      "description": "Calendar year from 1900 to 2100.",
+                      "minimum": 1900,
+                      "maximum": 2100
+                    },
+                    "source": {
+                      "type": "string",
+                      "description": "Evidence citation, assumptions and rationale for this year.",
+                      "minLength": 1,
+                      "maxLength": 500,
+                      "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                    },
+                    "conversionDate": {
+                      "type": "string",
+                      "description": "Known date ready for rent through year end.",
+                      "pattern": "^\\d{4}-\\d\\d-\\d\\d$"
+                    },
+                    "filingStatus": {
+                      "type": "string",
+                      "description": "Filing status for this scenario.",
+                      "enum": [
+                        "single",
+                        "joint",
+                        "separate",
+                        "head",
+                        "surviving"
+                      ]
+                    },
+                    "improvements": {
+                      "type": "array",
+                      "description": "IDs of documented improvements still in service. An empty array confirms none. Omit if unknown.",
+                      "maxItems": 256,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "string",
+                        "description": "Exact project ID from activity.",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                      }
+                    },
+                    "land": {
+                      "type": "integer",
+                      "description": "Acquisition price allocated to land, excluding closing costs in account minor units.",
+                      "minimum": 0,
+                      "maximum": 1000000000000
+                    },
+                    "closingCosts": {
+                      "type": "integer",
+                      "description": "Eligible acquisition costs only, separately documented in account minor units.",
+                      "minimum": 0,
+                      "maximum": 1000000000000
+                    },
+                    "conversionValue": {
+                      "type": "integer",
+                      "description": "Whole property fair market value on conversion in account minor units.",
+                      "minimum": 0,
+                      "maximum": 1000000000000
+                    },
+                    "conversionLand": {
+                      "type": "integer",
+                      "description": "Land portion of conversion fair market value in account minor units.",
+                      "minimum": 0,
+                      "maximum": 1000000000000
+                    },
+                    "conversionBuildingBasis": {
+                      "type": "integer",
+                      "description": "Adjusted building basis at conversion, excluding land in account minor units.",
+                      "minimum": 0,
+                      "maximum": 1000000000000
+                    },
+                    "rentalIncome": {
+                      "type": "integer",
+                      "description": "Reviewed rent after refunds for the year in account minor units.",
+                      "minimum": 0,
+                      "maximum": 1000000000000
+                    },
+                    "rentalExpenses": {
+                      "type": "integer",
+                      "description": "Reviewed rental deductions before depreciation, excluding principal and reserves in account minor units.",
+                      "minimum": 0,
+                      "maximum": 1000000000000
+                    },
+                    "buildingDepreciation": {
+                      "type": "integer",
+                      "description": "This year's deductible building and improvement depreciation in account minor units.",
+                      "minimum": 0,
+                      "maximum": 1000000000000
+                    },
+                    "applianceDepreciation": {
+                      "type": "integer",
+                      "description": "This year's separate appliance depreciation in account minor units.",
+                      "minimum": 0,
+                      "maximum": 1000000000000
+                    },
+                    "carryover": {
+                      "type": "integer",
+                      "description": "Prior suspended loss for review only, never automatically deducted in account minor units.",
+                      "minimum": 0,
+                      "maximum": 1000000000000
+                    },
+                    "depreciationAllowed": {
+                      "type": "integer",
+                      "description": "Cumulative real estate depreciation allowed through year end or the modeled sale in account minor units.",
+                      "minimum": 0,
+                      "maximum": 1000000000000
+                    },
+                    "depreciationAllowable": {
+                      "type": "integer",
+                      "description": "Cumulative real estate depreciation allowable through the same date in account minor units.",
+                      "minimum": 0,
+                      "maximum": 1000000000000
+                    },
+                    "taxableIncome": {
+                      "type": "integer",
+                      "description": "Taxable income before this sale, for rate review only in account minor units.",
+                      "minimum": 0,
+                      "maximum": 1000000000000
+                    },
+                    "gainRate": {
+                      "type": "integer",
+                      "description": "Assumed effective long-term federal gain rate in basis points.",
+                      "minimum": 0,
+                      "maximum": 2000
+                    },
+                    "depreciationRate": {
+                      "type": "integer",
+                      "description": "Assumed unrecaptured section 1250 rate, maximum 2500 in basis points.",
+                      "minimum": 0,
+                      "maximum": 2500
+                    },
+                    "stateRate": {
+                      "type": "integer",
+                      "description": "Assumed state rate on the same taxable gain in basis points.",
+                      "minimum": 0,
+                      "maximum": 10000
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                },
+                "missing": {
+                  "type": "array",
+                  "description": "Missing facts and items to reconcile.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "payments": {
+                  "type": "array",
+                  "description": "Annual payment links with posted snapshots, verification, lines, projects and transaction IDs.",
+                  "items": {
+                    "type": "object"
+                  }
+                },
+                "projects": {
+                  "type": "array",
+                  "description": "Documented project cost, annual netPaid, classification, date, review and eligibility.",
+                  "items": {
+                    "type": "object"
+                  }
+                },
+                "documents": {
+                  "type": "array",
+                  "description": "Private document IDs and target metadata only.",
+                  "items": {
+                    "type": "object"
+                  }
+                },
+                "disbursements": {
+                  "type": "array",
+                  "description": "Dated escrow payments and source.",
+                  "items": {
+                    "type": "object"
+                  }
+                },
+                "cash": {
+                  "type": "object",
+                  "description": "Linked cash and review subtotals.",
+                  "properties": {
+                    "cashFlow": {
+                      "type": "integer",
+                      "description": "cashFlow in minor units."
+                    },
+                    "principalReduction": {
+                      "type": "integer",
+                      "description": "principalReduction in minor units."
+                    },
+                    "rent": {
+                      "type": "integer",
+                      "description": "rent in minor units."
+                    },
+                    "escrowDeposits": {
+                      "type": "integer",
+                      "description": "escrowDeposits in minor units."
+                    },
+                    "reviewExpenses": {
+                      "type": "integer",
+                      "description": "reviewExpenses in minor units."
+                    },
+                    "actualTaxes": {
+                      "type": "integer",
+                      "description": "actualTaxes in minor units."
+                    },
+                    "actualInsurance": {
+                      "type": "integer",
+                      "description": "actualInsurance in minor units."
+                    },
+                    "unverified": {
+                      "type": "integer",
+                      "description": "Count of excluded links."
+                    },
+                    "breakdown": {
+                      "type": "object",
+                      "description": "Net allocations by line kind."
+                    }
+                  },
+                  "required": [
+                    "cashFlow",
+                    "principalReduction",
+                    "rent",
+                    "escrowDeposits",
+                    "reviewExpenses",
+                    "actualTaxes",
+                    "actualInsurance",
+                    "unverified",
+                    "breakdown"
+                  ],
+                  "additionalProperties": false
+                },
+                "basis": {
+                  "type": "object",
+                  "description": "Property basis and separate conversion depreciation base.",
+                  "properties": {
+                    "purchasePrice": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "purchasePrice in minor units or unknown."
+                    },
+                    "land": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "land in minor units or unknown."
+                    },
+                    "building": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "building in minor units or unknown."
+                    },
+                    "closingCosts": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "closingCosts in minor units or unknown."
+                    },
+                    "improvements": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "improvements in minor units or unknown."
+                    },
+                    "depreciation": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "depreciation in minor units or unknown."
+                    },
+                    "adjusted": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "adjusted in minor units or unknown."
+                    },
+                    "conversionDepreciable": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "conversionDepreciable in minor units or unknown."
+                    }
+                  },
+                  "required": [
+                    "purchasePrice",
+                    "land",
+                    "building",
+                    "closingCosts",
+                    "improvements",
+                    "depreciation",
+                    "adjusted",
+                    "conversionDepreciable"
+                  ],
+                  "additionalProperties": false
+                },
+                "current": {
+                  "type": "object",
+                  "description": "Current balances, not historical balances.",
+                  "properties": {
+                    "marketBalance": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "marketBalance in minor units or unknown."
+                    },
+                    "debt": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "debt in minor units or unknown."
+                    },
+                    "equity": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "equity in minor units or unknown."
+                    }
+                  },
+                  "required": [
+                    "marketBalance",
+                    "debt",
+                    "equity"
+                  ],
+                  "additionalProperties": false
+                },
+                "rental": {
+                  "type": "object",
+                  "description": "Reviewed rental result before limitations. Carryover is separate.",
+                  "properties": {
+                    "rentalIncome": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "rentalIncome in minor units or unknown."
+                    },
+                    "rentalExpenses": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "rentalExpenses in minor units or unknown."
+                    },
+                    "buildingDepreciation": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "buildingDepreciation in minor units or unknown."
+                    },
+                    "applianceDepreciation": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "applianceDepreciation in minor units or unknown."
+                    },
+                    "result": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "result in minor units or unknown."
+                    },
+                    "carryover": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "carryover in minor units or unknown."
+                    }
+                  },
+                  "required": [
+                    "rentalIncome",
+                    "rentalExpenses",
+                    "buildingDepreciation",
+                    "applianceDepreciation",
+                    "result",
+                    "carryover"
+                  ],
+                  "additionalProperties": false
+                },
+                "occupancy": {
+                  "type": "object",
+                  "description": "Recorded inclusive days in year and original periods.",
+                  "properties": {
+                    "ownerDays": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "ownerDays from recorded periods."
+                    },
+                    "rentedDays": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "rentedDays from recorded periods."
+                    },
+                    "availableDays": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "availableDays from recorded periods."
+                    },
+                    "periods": {
+                      "type": "array",
+                      "description": "Source occupancy periods.",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  },
+                  "required": [
+                    "ownerDays",
+                    "rentedDays",
+                    "availableDays",
+                    "periods"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "year",
+                "guidance",
+                "limits",
+                "propertyId",
+                "accountId",
+                "currency",
+                "name",
+                "address",
+                "state",
+                "county",
+                "parcelId",
+                "purchaseDate",
+                "purchaseSource",
+                "archived",
+                "worksheet",
+                "missing",
+                "payments",
+                "projects",
+                "documents",
+                "disbursements",
+                "cash",
+                "basis",
+                "current",
+                "rental",
+                "occupancy"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "year",
+          "guidance",
+          "limits",
+          "format",
+          "totals",
+          "properties"
+        ],
+        "additionalProperties": false
+      },
+      "examples": [
+        {
+          "input": {
+            "portfolio": true,
+            "year": 2025
+          },
+          "output": {
+            "format": "whab-property-annual-v1",
+            "year": 2025,
+            "guidance": "US residential planning \u00b7 IRS 2025 worksheets \u00b7 v1",
+            "limits": [
+              "Only linked records appear. Current balances are not historical year-end values.",
+              "Tax inputs require review. No automatic expense allocation, depreciation schedule or passive loss allowance.",
+              "US 2025 guidance is a planning assumption for other years. No filing or currency conversion."
+            ],
+            "properties": [
+              {
+                "name": "Maple House",
+                "propertyId": "home-maple",
+                "accountId": "account-maple",
+                "currency": "USD",
+                "archived": false,
+                "state": "OR",
+                "county": "Example",
+                "address": null,
+                "parcelId": null,
+                "purchaseDate": "2020-01-01",
+                "purchaseSource": "Practice contract",
+                "year": 2025,
+                "guidance": "US residential planning \u00b7 IRS 2025 worksheets \u00b7 v1",
+                "limits": [
+                  "Only linked records appear. Current balances are not historical year-end values.",
+                  "Tax inputs require review. No automatic expense allocation, depreciation schedule or passive loss allowance.",
+                  "US 2025 guidance is a planning assumption for other years. No filing or currency conversion."
+                ],
+                "worksheet": {
+                  "year": 2025,
+                  "source": "Practice review",
+                  "land": 5000000,
+                  "closingCosts": 100000,
+                  "improvements": [],
+                  "depreciationAllowed": 200000,
+                  "depreciationAllowable": 240000,
+                  "filingStatus": "single",
+                  "taxableIncome": 7000000,
+                  "gainRate": 1500,
+                  "depreciationRate": 2500,
+                  "stateRate": 700
+                },
+                "cash": {
+                  "cashFlow": 0,
+                  "rent": 0,
+                  "principalReduction": 0,
+                  "escrowDeposits": 0,
+                  "actualTaxes": 0,
+                  "actualInsurance": 0,
+                  "unverified": 0,
+                  "reviewExpenses": 0,
+                  "breakdown": {}
+                },
+                "current": {
+                  "marketBalance": null,
+                  "debt": null,
+                  "equity": null
+                },
+                "rental": {
+                  "rentalIncome": null,
+                  "rentalExpenses": null,
+                  "buildingDepreciation": null,
+                  "applianceDepreciation": null,
+                  "result": null,
+                  "carryover": null
+                },
+                "basis": {
+                  "purchasePrice": 24000000,
+                  "land": 5000000,
+                  "building": 19000000,
+                  "closingCosts": 100000,
+                  "improvements": 0,
+                  "depreciation": 240000,
+                  "adjusted": 23860000,
+                  "conversionDepreciable": null
+                },
+                "occupancy": {
+                  "rentedDays": null,
+                  "availableDays": null,
+                  "ownerDays": null,
+                  "periods": []
+                },
+                "payments": [],
+                "projects": [],
+                "disbursements": [],
+                "documents": [],
+                "missing": [
+                  "Complete the occupancy timeline. Only recorded days are counted.",
+                  "Review rental income, expenses and both depreciation amounts before calculating a rental result.",
+                  "Check for suspended losses with an accountant."
+                ]
+              }
+            ],
+            "totals": {
+              "USD": {
+                "cashFlow": 0,
+                "principalReduction": 0,
+                "actualTaxes": 0,
+                "actualInsurance": 0,
+                "equity": null,
+                "debt": null,
+                "rentalResult": null,
+                "adjustedBasis": 23860000
+              }
+            }
+          }
+        }
+      ],
+      "side_effects": "None. Returns private JSON. Never files, writes a ledger entry or sends documents.",
+      "scope": "One local personal budget and its portable property namespace. Money is in account minor units.",
+      "permissions": "Budget read permission.",
+      "availability": "Enable Properties on the local authority and reopen if required. Unavailable in Demo.",
+      "errors": [
+        "Invalid input or unavailable feature. Check the selected budget, account, dates, currency and IDs."
+      ],
+      "retry": "Read-only. Repeat after correcting inputs."
+    },
+    {
+      "kind": "feature-query",
+      "name": "sale",
+      "summary": "Estimate sale proceeds and potential taxable gain without posting or filing.",
+      "input": {
+        "type": "object",
+        "description": "Read-only sale scenario using the selected worksheet.",
+        "properties": {
+          "propertyId": {
+            "type": "string",
+            "description": "Permanent property ID from property list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "Exact manual Home account ID from property list or get.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "year": {
+            "type": "integer",
+            "description": "Calendar year from 1900 to 2100.",
+            "minimum": 1900,
+            "maximum": 2100
+          },
+          "saleDate": {
+            "type": "string",
+            "description": "Proposed closing date within the report year.",
+            "pattern": "^\\d{4}-\\d\\d-\\d\\d$"
+          },
+          "price": {
+            "type": "integer",
+            "description": "Real estate price in account minor units.",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "sellingCosts": {
+            "type": "integer",
+            "description": "Selling expenses excluding payoff in account minor units.",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "payoff": {
+            "type": "integer",
+            "description": "Outstanding loan payoff in account minor units.",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "nonqualifiedGain": {
+            "type": "integer",
+            "description": "Reviewed post-depreciation gain allocated to nonqualified use in account minor units.",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "relief": {
+            "type": "string",
+            "description": "Explicit assumption, full requires attesting all section 121 tests.",
+            "enum": [
+              "none",
+              "full"
+            ]
+          }
+        },
+        "required": [
+          "propertyId",
+          "accountId",
+          "year",
+          "price",
+          "saleDate"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Unposted example with proceeds separate from gain.",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "description": "Calendar year from 1900 to 2100.",
+            "minimum": 1900,
+            "maximum": 2100
+          },
+          "guidance": {
+            "type": "string",
+            "description": "Version and jurisdiction of the planning assumptions."
+          },
+          "limits": {
+            "type": "array",
+            "description": "Scope and unsupported cases.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "propertyId": {
+            "type": "string",
+            "description": "Permanent property ID from property list.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "Exact manual Home account ID from property list or get.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO account currency, no conversion.",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "missing": {
+            "type": "array",
+            "description": "Missing facts and items to reconcile.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "worksheet": {
+            "type": "object",
+            "description": "Reviewed assumptions. Missing amounts remain unknown.",
+            "properties": {
+              "year": {
+                "type": "integer",
+                "description": "Calendar year from 1900 to 2100.",
+                "minimum": 1900,
+                "maximum": 2100
+              },
+              "source": {
+                "type": "string",
+                "description": "Evidence citation, assumptions and rationale for this year.",
+                "minLength": 1,
+                "maxLength": 500,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "conversionDate": {
+                "type": "string",
+                "description": "Known date ready for rent through year end.",
+                "pattern": "^\\d{4}-\\d\\d-\\d\\d$"
+              },
+              "filingStatus": {
+                "type": "string",
+                "description": "Filing status for this scenario.",
+                "enum": [
+                  "single",
+                  "joint",
+                  "separate",
+                  "head",
+                  "surviving"
+                ]
+              },
+              "improvements": {
+                "type": "array",
+                "description": "IDs of documented improvements still in service. An empty array confirms none. Omit if unknown.",
+                "maxItems": 256,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "description": "Exact project ID from activity.",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+                }
+              },
+              "land": {
+                "type": "integer",
+                "description": "Acquisition price allocated to land, excluding closing costs in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "closingCosts": {
+                "type": "integer",
+                "description": "Eligible acquisition costs only, separately documented in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "conversionValue": {
+                "type": "integer",
+                "description": "Whole property fair market value on conversion in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "conversionLand": {
+                "type": "integer",
+                "description": "Land portion of conversion fair market value in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "conversionBuildingBasis": {
+                "type": "integer",
+                "description": "Adjusted building basis at conversion, excluding land in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "rentalIncome": {
+                "type": "integer",
+                "description": "Reviewed rent after refunds for the year in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "rentalExpenses": {
+                "type": "integer",
+                "description": "Reviewed rental deductions before depreciation, excluding principal and reserves in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "buildingDepreciation": {
+                "type": "integer",
+                "description": "This year's deductible building and improvement depreciation in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "applianceDepreciation": {
+                "type": "integer",
+                "description": "This year's separate appliance depreciation in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "carryover": {
+                "type": "integer",
+                "description": "Prior suspended loss for review only, never automatically deducted in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "depreciationAllowed": {
+                "type": "integer",
+                "description": "Cumulative real estate depreciation allowed through year end or the modeled sale in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "depreciationAllowable": {
+                "type": "integer",
+                "description": "Cumulative real estate depreciation allowable through the same date in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "taxableIncome": {
+                "type": "integer",
+                "description": "Taxable income before this sale, for rate review only in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "gainRate": {
+                "type": "integer",
+                "description": "Assumed effective long-term federal gain rate in basis points.",
+                "minimum": 0,
+                "maximum": 2000
+              },
+              "depreciationRate": {
+                "type": "integer",
+                "description": "Assumed unrecaptured section 1250 rate, maximum 2500 in basis points.",
+                "minimum": 0,
+                "maximum": 2500
+              },
+              "stateRate": {
+                "type": "integer",
+                "description": "Assumed state rate on the same taxable gain in basis points.",
+                "minimum": 0,
+                "maximum": 10000
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "assumptions": {
+            "type": "object",
+            "description": "Read-only sale scenario using the selected worksheet.",
+            "properties": {
+              "propertyId": {
+                "type": "string",
+                "description": "Permanent property ID from property list.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "accountId": {
+                "type": "string",
+                "description": "Exact manual Home account ID from property list or get.",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
+              },
+              "year": {
+                "type": "integer",
+                "description": "Calendar year from 1900 to 2100.",
+                "minimum": 1900,
+                "maximum": 2100
+              },
+              "saleDate": {
+                "type": "string",
+                "description": "Proposed closing date within the report year.",
+                "pattern": "^\\d{4}-\\d\\d-\\d\\d$"
+              },
+              "price": {
+                "type": "integer",
+                "description": "Real estate price in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "sellingCosts": {
+                "type": "integer",
+                "description": "Selling expenses excluding payoff in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "payoff": {
+                "type": "integer",
+                "description": "Outstanding loan payoff in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "nonqualifiedGain": {
+                "type": "integer",
+                "description": "Reviewed post-depreciation gain allocated to nonqualified use in account minor units.",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "relief": {
+                "type": "string",
+                "description": "Explicit assumption, full requires attesting all section 121 tests.",
+                "enum": [
+                  "none",
+                  "full"
+                ]
+              }
+            },
+            "required": [
+              "propertyId",
+              "accountId",
+              "year",
+              "price",
+              "saleDate"
+            ],
+            "additionalProperties": false
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "state as recorded."
+          },
+          "county": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "county as recorded."
+          },
+          "ownerDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Recorded residence days in the five-year window."
+          },
+          "amountRealized": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "amountRealized. Minor units or unknown."
+          },
+          "proceeds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "proceeds. Minor units or unknown."
+          },
+          "adjustedBasis": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "adjustedBasis. Minor units or unknown."
+          },
+          "gain": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "gain. Minor units or unknown."
+          },
+          "depreciationGain": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "depreciationGain. Minor units or unknown."
+          },
+          "excluded": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "excluded. Minor units or unknown."
+          },
+          "taxableGain": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "taxableGain. Minor units or unknown."
+          },
+          "otherGain": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "otherGain. Minor units or unknown."
+          },
+          "federalTax": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "federalTax. Minor units or unknown."
+          },
+          "stateTax": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "stateTax. Minor units or unknown."
+          },
+          "estimatedTax": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "estimatedTax. Minor units or unknown."
+          },
+          "afterTax": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "afterTax. Minor units or unknown."
+          }
+        },
+        "required": [
+          "year",
+          "guidance",
+          "limits",
+          "propertyId",
+          "accountId",
+          "currency",
+          "missing",
+          "worksheet",
+          "assumptions",
+          "state",
+          "county",
+          "ownerDays",
+          "amountRealized",
+          "proceeds",
+          "adjustedBasis",
+          "gain",
+          "depreciationGain",
+          "excluded",
+          "taxableGain",
+          "otherGain",
+          "federalTax",
+          "stateTax",
+          "estimatedTax",
+          "afterTax"
+        ],
+        "additionalProperties": false
+      },
+      "examples": [
+        {
+          "input": {
+            "propertyId": "home-maple",
+            "accountId": "account-maple",
+            "year": 2025,
+            "saleDate": "2025-10-01",
+            "price": 37000000,
+            "sellingCosts": 2000000,
+            "payoff": 10000000,
+            "relief": "none"
+          },
+          "output": {
+            "propertyId": "home-maple",
+            "accountId": "account-maple",
+            "currency": "USD",
+            "year": 2025,
+            "guidance": "US residential planning \u00b7 IRS 2025 worksheets \u00b7 v1",
+            "assumptions": {
+              "propertyId": "home-maple",
+              "accountId": "account-maple",
+              "year": 2025,
+              "saleDate": "2025-10-01",
+              "price": 37000000,
+              "sellingCosts": 2000000,
+              "payoff": 10000000,
+              "relief": "none"
+            },
+            "worksheet": {
+              "year": 2025,
+              "source": "Practice review",
+              "land": 5000000,
+              "closingCosts": 100000,
+              "improvements": [],
+              "depreciationAllowed": 200000,
+              "depreciationAllowable": 240000,
+              "filingStatus": "single",
+              "taxableIncome": 7000000,
+              "gainRate": 1500,
+              "depreciationRate": 2500,
+              "stateRate": 700
+            },
+            "state": "OR",
+            "county": "Example",
+            "ownerDays": null,
+            "amountRealized": 35000000,
+            "proceeds": 25000000,
+            "adjustedBasis": 23860000,
+            "gain": 11140000,
+            "depreciationGain": 240000,
+            "excluded": 0,
+            "taxableGain": 11140000,
+            "otherGain": 10900000,
+            "federalTax": 1695000,
+            "stateTax": 779800,
+            "estimatedTax": 2474800,
+            "afterTax": 22525200,
+            "missing": [],
+            "limits": [
+              "Planning only. Assumes one US home, straightforward long-term gain and straight-line real estate depreciation.",
+              "Supply cumulative depreciation through the proposed closing. Separate appliances and other personal property.",
+              "No loss deduction, automatic brackets, passive loss release, surtax, special exclusions or state adjustments.",
+              "Rates are supplied effective rates. State assumes the same taxable gain. Check the law for the sale year."
+            ]
+          }
+        }
+      ],
+      "side_effects": "None. Returns private JSON. Never files, writes a ledger entry or sends documents.",
+      "scope": "One local personal budget and its portable property namespace. Money is in account minor units.",
+      "permissions": "Budget read permission.",
+      "availability": "Enable Properties on the local authority and reopen if required. Unavailable in Demo.",
+      "errors": [
+        "Invalid input or unavailable feature. Check the selected budget, account, dates, currency and IDs."
+      ],
+      "retry": "Read-only. Repeat after correcting inputs."
     }
   ]
 }

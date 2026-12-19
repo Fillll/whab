@@ -466,3 +466,183 @@ def test_interrupted_file_changes(sample,fail):
         sample.save("document_unlink",**ref(home),documentId=doc["documentId"])
     sample.start()
     assert not sample.get(home)["documents"]
+
+
+def worksheet(**overrides):
+    return dict({"year":2025, "source":"Practice review", "land":5000000, "closingCosts":500000,
+                 "conversionDate":"2024-05-01", "conversionValue":21000000, "conversionLand":4000000,
+                 "conversionBuildingBasis":19000000, "rentalIncome":2400000, "rentalExpenses":2300000,
+                 "buildingDepreciation":650000, "applianceDepreciation":75000, "carryover":2000,
+                 "improvements":[], "depreciationAllowed":1500000, "depreciationAllowable":1800000,
+                 "filingStatus":"single", "taxableIncome":8000000, "gainRate":1500,
+                 "depreciationRate":2500, "stateRate":500}, **overrides)
+
+
+def scenario(home, **overrides):
+    return {**ref(home), "year":2025, "saleDate":"2025-10-20", "price":60000000, "sellingCosts":3000000,
+            "payoff":10000000, "relief":"none", **overrides}
+
+
+def annual_home(sample):
+    home = sample.new(state="OR",county="Practice County",purchaseDate="2020-01-05",
+                      purchasePrice=24000000,purchaseSource="Practice contract")
+    sample.save("period_set",**ref(home),status="owner-occupied",start="2020-01-05",end="2024-04-30")
+    sample.save("period_set",**ref(home),status="available",start="2024-05-01",end="2025-01-31")
+    sample.save("period_set",**ref(home),status="rented",start="2025-02-01",end="2025-12-31")
+    return home
+
+
+def test_annual_packet_and_unposted_sale(sample):
+    home = annual_home(sample)
+    project = dict(name="Roof",kind="improvement",review="confirmed",source="Practice invoice",
+                   date="2024-01-02",inService="2024-02-05",cost=1000000)
+    roof=sample.save("project_set",**ref(home),**project)["projects"][0]["projectId"]
+    sample.save("project_set",**ref(home),**(project|{"kind":"appliance","name":"Stove"}))
+    account=sample.store.add_account("personal",dict(name="Practice",type="depository",subtype="checking",
+                                      currency="USD",balance=4000000,onBudget=True))
+    def register(when, amount, kind):
+        tx=sample.store.add_transaction("personal",dict(accountId=account,date=when,amount=amount,
+            merchant="Practice supplier",categoryId=None))
+        return allocation(sample,home,tx,abs(amount),kind,**({"projectId": roof} if kind == "repair" else {}))
+    register("2024-12-31",600,"hoa")
+    register("2025-01-01",2000,"escrow")
+    register("2025-02-01",-50000,"rent")
+    charge=register("2025-12-31",900,"repair")
+    sample.save("disbursement_set",**ref(home),kind="county-tax",amount=400,date="2025-01-12",
+                payee="Practice",period="2024",reference="Q1",source="Practice bill")
+    attach = sample.service.feature_adapter("property")["upload"]
+    attach(fixture_pdf(),document_fields(home,target="payment",targetId=charge["paymentId"]),sample.service.revision,False)
+    before=sample.store.transactions("personal")
+    params=worksheet(**ref(home),improvements=[roof])
+    rev=sample.service.revision
+    proposed=sample.read("preview",action="worksheet_set",parameters={**params,"budgetId":"orchard",
+                        "currency":"USD","requestId":"annual-review"})
+    assert proposed["ledgerOperation"] is None and proposed["review"]["basis"]["adjusted"]==23700000
+    assert "worksheets" not in sample.get(home)
+    saved=sample.save("worksheet_set",**params,request="annual-review",revision=rev)
+    assert sample.save("worksheet_set",**params,request="annual-review",revision=rev)==saved
+    with pytest.raises(RevisionConflict):
+        sample.save("worksheet_remove",**ref(home),year=2025,revision=rev)
+    with pytest.raises(StoreError,match="annual worksheets"):
+        sample.save("project_remove",**ref(home),projectId=roof)
+    sample.start()
+    data=sample.read("report",**ref(home),year=2025)
+    assert data==proposed["review"] and not data["missing"]
+    assert sum(p["netPaid"] for p in data["projects"]) == 900
+    assert data["cash"]["cashFlow"]==47100 and data["cash"]["actualTaxes"]==400
+    assert data["cash"]["escrowDeposits"]==2000 and data["cash"]["reviewExpenses"]==1300
+    assert data["rental"]["result"]==-625000 and data["rental"]["carryover"]==2000
+    assert data["basis"]["conversionDepreciable"]==17000000 and data["basis"]["building"]==19000000
+    assert data["basis"]["depreciation"]==1800000 and data["basis"]["improvements"]==1000000
+    assert data["occupancy"]["availableDays"]==31 and data["occupancy"]["rentedDays"]==334
+    assert data["documents"][0]["targetId"]==charge["paymentId"] and len(data["payments"])==3
+    assert sample.read("export",**ref(home),year=2025)["properties"]==[data]
+    files=sample.files.copy()
+    sale=sample.read("sale",**scenario(home,relief="full",nonqualifiedGain=1000000))
+    assert sale["amountRealized"]==57000000 and sale["proceeds"]==47000000
+    assert sale["gain"]==33300000 and sale["depreciationGain"]==1800000
+    assert sale["excluded"]==25000000 and sale["taxableGain"]==8300000 and sale["otherGain"]==6500000
+    assert sale["federalTax"]==1425000 and sale["stateTax"]==415000 and sale["afterTax"]==45160000
+    another=sample.read("sale",**scenario(home,payoff=0))
+    unknown_debt = scenario(home)
+    del unknown_debt["payoff"]
+    estimate_no_debt = sample.read("sale", **unknown_debt)
+    assert estimate_no_debt["proceeds"] is None and estimate_no_debt["afterTax"] is None
+    assert estimate_no_debt["estimatedTax"] == another["estimatedTax"]
+    assert another["proceeds"]==57000000 and another["gain"]==sale["gain"] and another["excluded"]==0
+    assert sample.files==files and sample.store.transactions("personal")==before
+    sample.save("worksheet_set",**(params|{"filingStatus":"joint"}))
+    joint=sample.read("sale",**scenario(home,relief="full",nonqualifiedGain=1000000))
+    assert joint["excluded"]==30500000 and joint["taxableGain"]==2800000
+    sample.save("project_set",**ref(home),**(project|{"projectId":roof,"review":"needs-review"}))
+    assert sample.read("report",**ref(home),year=2025)["basis"]["adjusted"] is None
+    sample.save("worksheet_remove",**ref(home),year=2025)
+    assert sample.read("report",**ref(home),year=2025)["worksheet"]=={}
+    with pytest.raises(StoreError,match="no worksheet"):
+        sample.save("worksheet_remove",**ref(home),year=2025)
+
+
+def test_annual_isolation_unknowns_and_review(sample):
+    first=annual_home(sample)
+    second=sample.new("Birch")
+    sample.new("Elm",currency="EUR")
+    sample.new("Future",purchaseDate="2025-07-01")
+    sample.save("worksheet_set",**ref(first),**worksheet())
+    sample.save("archive",**ref(first))
+    with pytest.raises(StoreError,match="own Home"):
+        sample.read("report",propertyId=first["propertyId"],accountId=second["accountId"],year=2025)
+    with pytest.raises(StoreError,match="Archived"):
+        sample.save("worksheet_set",**ref(first),**worksheet())
+    for scope in ({},{"portfolio":False},{"portfolio":True,**ref(first)},{"propertyId":second["propertyId"]}):
+        with pytest.raises(StoreError,match="documented"):
+            sample.read("export",year=2025,**scope)
+    assert len(sample.read("portfolio",year=2024)["properties"])==3
+    packet=sample.read("export",portfolio=True,year=2025)
+    assert set(packet["totals"])=={"USD","EUR"}
+    assert packet["totals"]["USD"]["adjustedBasis"] is None and packet["totals"]["USD"]["rentalResult"] is None
+    assert len(packet["properties"])==4 and "pdf" not in json.dumps(packet)
+    assert sample.read("portfolio",year=2025)["totals"]==packet["totals"]
+    params=scenario(second)
+    for key in ("sellingCosts","payoff"):
+        params.pop(key)
+    empty=sample.read("sale",**params)
+    assert empty["proceeds"] is None and empty["gain"] is None and empty["missing"]
+    bad=sample.read("report",**ref(second),year=2025)
+    assert bad["rental"]["result"] is None and bad["occupancy"]["ownerDays"] is None
+    sample.save("period_set",**ref(second),status="rented",start="2023-05-02")
+    assert sample.read("report",**ref(second),year=2025)["occupancy"]["rentedDays"] is None
+    for when in ("2025-02-29","2024-12-31"):
+        with pytest.raises(StoreError,match="sale date"):
+            sample.read("sale",**scenario(second,saleDate=when))
+    with pytest.raises(StoreError,match="documented"):
+        sample.save("worksheet_set",**ref(second),**worksheet(depreciationRate=2501))
+    for index,(fields, message) in enumerate(((dict(land=30000000),"Land"),(dict(conversionLand=30000000),"Land"),
+            (dict(conversionDate="2019-10-01"),"Conversion"),(dict(year=2018),"purchase"))):
+        home=sample.new(f"Review {index}",purchasePrice=11000000,purchaseDate="2020-01-01")
+        with pytest.raises(StoreError,match=message):
+            sample.save("worksheet_set",**ref(home),**worksheet(**fields))
+    proj=sample.save("project_set",**ref(second),name="Paint",kind="repair",date="2024-01-01",review="confirmed")
+    with pytest.raises(StoreError,match="confirmed capital"):
+        sample.save("worksheet_set",**ref(second),**worksheet(improvements=[proj["projects"][0]["projectId"]]))
+    with pytest.raises(StoreError,match="project ID"):
+        sample.save("worksheet_set",**ref(second),**worksheet(improvements=["absent"]))
+
+
+def test_scenario_limits_and_no_automatic_loss_credit(sample):
+    from datetime import date
+
+    from whab_plugin_property.sale import years_before
+    assert years_before(date(2024,2,29),1)=="2023-02-28"
+    home=annual_home(sample)
+    def assess(**changes):
+        return sample.read("sale",**scenario(home,**changes))
+    sample.save("worksheet_set",**ref(home),**worksheet())
+    assert assess(price=15000000)["taxableGain"] is None
+    blank=scenario(home)
+    del blank["relief"]
+    assert sample.read("sale",**blank)["taxableGain"] is None
+    assert assess(relief="full")["excluded"] is None
+    with pytest.raises(StoreError,match="nonqualified"):
+        assess(nonqualifiedGain=1)
+    assert assess(saleDate="2025-01-01",price=25700000)["estimatedTax"]==0
+    for omit in ("filingStatus","gainRate","stateRate","taxableIncome","depreciationRate"):
+        fields=worksheet()
+        fields.pop(omit)
+        sample.save("worksheet_set",**ref(home),**fields)
+        assert assess()["estimatedTax"] is None
+    sample.save("worksheet_set",**ref(home),**worksheet(filingStatus="surviving"))
+    assert assess(relief="full",nonqualifiedGain=0)["excluded"] is None
+    sample.save("worksheet_set",**ref(home),**worksheet(conversionDate="2025-12-01"))
+    assert assess()["gain"] is None
+    sample.save("worksheet_set",**ref(home),**worksheet(depreciationAllowed=99999999))
+    assert assess()["adjustedBasis"] is None
+    recent=sample.new("Late",purchasePrice=20000000,purchaseDate="2025-01-01")
+    sample.save("worksheet_set",**ref(recent),**worksheet(conversionDate="2025-07-01"))
+    assert sample.read("sale",**scenario(recent))["taxableGain"] is None
+    state=sample.read("report",**ref(home),year=2025)
+    assert state["basis"]["adjusted"] is None
+    key=posted(sample,50000)
+    allocation(sample,home,key,30000,review="pending")
+    sample.store.edit_transaction_details("personal",key,{"merchant":"Practice edit"})
+    report=sample.read("report",**ref(home),year=2024)
+    assert report["cash"]["unverified"]==1 and report["cash"]["cashFlow"]==0

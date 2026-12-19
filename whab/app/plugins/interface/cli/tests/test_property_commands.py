@@ -23,6 +23,9 @@ def test_offline_agent_can_follow_property_manuscript(tmp_path, monkeypatch, cap
         assert status.value.code == 0
         return capsys.readouterr().out
     assert "BUDGET property" in help_text()
+    for command in ("report","portfolio","sale","export","worksheet set","worksheet remove"):
+        manual=help_text("Practice","property",*command.split())
+        assert "--year" in manual and "property list" in manual and "minor units" in manual
     assert "property" in help_text("Practice")
     root = help_text("Practice", "property")
     steps = ("plugin enable property", "plugin status", "restart_required", "without polling",
@@ -148,6 +151,32 @@ def test_agent_reads_previews_and_sends_exact_feature_commands(tmp_path, monkeyp
     assert dest.read_bytes()==pdf and dest.stat().st_mode & 0o777 == 0o600
     assert "writable" in run(*get,"document",fail=True)["error"]
     run("document","unlink",*write,"--document-id","document")
+    for explicit in ([], ["BUDGET"]):
+        def annual(*argv, fail=False):
+            status=console.main(["--home",str(tmp_path),"--environment","sandbox",*explicit,"Practice","property",*argv])
+            assert status == int(fail)
+            captured=capsys.readouterr()
+            return json.loads(captured.err if fail else captured.out)
+        for flags in (["--year","2025"],["--year=2025"]):
+            annual("report", *identity, *flags)
+            annual("portfolio", *flags)
+            annual("sale", *identity, *flags, "--price=30000000", "--sale-date", "2025-06-01", "--relief", "none")
+            annual("export", "--portfolio", *flags)
+            assert calls[-1] == ("export", {"portfolio":True, "year":2025})
+            annual("export", "maple", "--account-id=house", *flags)
+            assert calls[-1] == ("export", {"propertyId":"maple", "accountId":"house", "year":2025})
+            assert "account-id" in annual("export", "maple", *flags, fail=True)["error"]
+            assert "portfolio" in annual("export", "--portfolio", "--account-id=house", *flags, fail=True)["error"]
+            annual("worksheet","set", *write, *flags, "--source","Review","--no-improvements","--land=10000","--dry-run")
+            assert calls[-1][1]["parameters"]["improvements"] == []
+            annual("worksheet","set", *write, *flags, "--source=Review", "--improvement", "roof","--improvement=boiler",
+                   "--gain-rate=1500", "--rental-income", "90000", "--filing-status", "single")
+            assert calls[-1][1]["improvements"] == ["roof", "boiler"]
+            annual("worksheet","remove", *write, *flags)
+        for invalid in ([], ["maple","--portfolio"], ["--portfolio","maple"], ["--portfolio=true"], ["--portfo"]):
+            with pytest.raises(SystemExit) as rejected:
+                annual("export",*invalid,"--year=2025")
+            assert rejected.value.code == 2 and "error" in json.loads(capsys.readouterr().err)
     assert {action for action, _ in calls} == set(schemas)
 
 

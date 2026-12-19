@@ -93,6 +93,12 @@ status and discard incomplete output.
 The [payment walkthrough](../../extension/property/README.md#payments-and-evidence)
 covers IDs, reconciliation and retries.
 
+Properties 1.2 adds `report`, `portfolio`, `worksheet set`, `worksheet remove`,
+`sale` and `export`. Use `whab Practice property report --help` or
+`whab BUDGET Practice property export --help`. Read the [annual walkthrough](../../extension/property/README.md#annual-reports-and-sale-scenarios)
+for reviewed inputs, basis points, partial information and safe export.
+Exports return private JSON on stdout. Sale scenarios do not post entries.
+
 ## Manage plugins and Settings from the CLI
 
 Run `whab plugin list` for offline documentation about installed packages. The marketplace uses the running local host and lists available versions, dependencies, compatibility and installation status.

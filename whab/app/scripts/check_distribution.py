@@ -339,6 +339,10 @@ with TestClient(create_app(settings=property_settings), base_url="https://127.0.
     selected = created.json()["data"]["property"]["propertyId"]
     activity = client.get("/budgets/home/accounts", params={"properties":selected, "property_action":"activity"})
     assert activity.status_code == 200 and "Link payment" in activity.text and "Attach PDF" in activity.text
+    annual = client.get("/budgets/home/accounts", params={"properties":selected, "property_action":"report", "property_year":2025})
+    assert annual.status_code == 200 and "Sale scenario" in annual.text and "Rental result" in annual.text
+    packet = client.get("/budgets/home/api/property/export", params={"year":2025, "portfolio":"true"})
+    assert packet.status_code == 200 and packet.json()["data"]["properties"][0]["propertyId"] == selected
 chart_settings = replace(json_settings, home=settings.home / "monthly-insight", plugins=("monthly-spending", "cash-flow"))
 with TestClient(create_app(settings=chart_settings), base_url="https://127.0.0.1:5173") as client:
     account = client.post("/api/accounts", json={

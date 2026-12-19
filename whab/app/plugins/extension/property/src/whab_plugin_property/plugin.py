@@ -12,11 +12,13 @@ def register(context):
     portfolio = Portfolio(context)
     files = Evidence(portfolio)
     context.service.register_feature("property", FeatureOperations(
-        queries=("list", "get", "preview", "activity", "candidates", "documents"),
+        queries=("list", "get", "preview", "activity", "candidates", "documents",
+                 "report", "portfolio", "export", "sale"),
         commands=("create", "edit", "archive", "period_set", "period_remove", "value",
                   "mortgage_set", "payment_set", "payment_remove", "project_set", "project_remove",
-                  "disbursement_set", "disbursement_remove", "document_attach", "document_unlink"),
-        query=portfolio.query, command=portfolio.command, adapter={"upload": files.upload, "download": files.download},
+                  "disbursement_set", "disbursement_remove", "document_attach", "document_unlink",
+                  "worksheet_set", "worksheet_remove"),
+        query=portfolio.query, command=portfolio.command, adapter={"upload": files.upload, "download": files.download, "annual": True},
     ))
     return APIRouter()
 

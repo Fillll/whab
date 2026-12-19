@@ -103,6 +103,8 @@ def test_household_property_isolation_and_personal_workspace(tmp_path, role):
         url = path+"/accounts?properties="+maple["propertyId"]
         assert "Fictional Maple" not in client.get(url).text
         assert client.post(path+"/api/property",json=body(service,maple)).status_code == 403
+        assert client.get(path+"/api/property/export?year=2025&portfolio=true").status_code == 403
+        assert client.post(path+"/api/property/sale",json={}).status_code == 403
         enroll(client,client.app.accounts.invite("Practice user",service.budget_id,role,"Practice"))
         detail = client.get(url)
         assert detail.status_code == 200 and "Fictional Maple" in detail.text
@@ -141,7 +143,32 @@ def test_household_property_isolation_and_personal_workspace(tmp_path, role):
         assert send(client,other_path+"/api/property/evidence").status_code==403
         assert send(local,other_path+"/api/property/evidence").status_code==403
         assert client.get(path+"/api/local/v1/property/evidence",params=params).status_code in (403,404)
+        annual=url+"&property_action=report&property_year=2025"
+        scope={"propertyId":maple["propertyId"],"accountId":maple["accountId"],"year":2025}
+        scenario={"budgetId":service.budget_id,"revision":service.revision,"parameters":{
+                 **scope,"price":19000000,"saleDate":"2025-10-01","sellingCosts":100000,"payoff":0}}
+        sale=client.post(path+"/api/property/sale",json=scenario)
+        assert sale.status_code==200 and sale.json()["data"]["proceeds"]==18900000
+        assert sale.headers["cache-control"]=="no-store"
+        download=client.get(path+"/api/property/export",params=scope)
+        assert download.status_code==(200 if role=="edit" else 403)
+        for endpoint in (path,other_path):
+            assert client.post(endpoint+"/api/property/sale",json=scenario|{"budgetId":other}).status_code==403
+        assert client.get(other_path+"/api/property/export?year=2025&portfolio=true").status_code==403
+        assert local.get(other_path+"/api/property/export",params=scope).status_code==400
+        assert client.post(path+"/api/property/sale",json=scenario|{"revision":"old"}).status_code==409
+        assert client.get(annual.replace("2025","9999")).status_code==400
+        assert client.get(path+"/accounts?properties=list&property_action=report").status_code==200
         for headers in ({},{"X-WHAB-Page-Fragment":"1"}):
+            report=client.get(annual,headers=headers)
+            assert report.status_code==200 and "Annual report" in report.text and "Sale scenario" in report.text
+            assert '<span data-private-currency="USD"><span data-private-amount>Unknown</span></span>' in report.text
+            assert 'data-properties data-private-currency="USD"' in report.text
+            assert ("Export for accountant" in report.text)==(role=="edit")
+            assert ("Add worksheet" in report.text)==(role=="edit")
+            form=client.get(annual.replace("action=report","action=worksheet_set"),headers=headers)
+            assert ('data-property-form="worksheet_set"' in form.text)==(role=="edit")
+            assert "data-property-sale" in client.get(annual.replace("action=report","action=sale"),headers=headers).text
             activity=client.get(url+"&property_action=activity",headers=headers)
             assert activity.status_code==200 and "closing.pdf" in activity.text
             assert ("Attach PDF" in activity.text)==(role=="edit")
@@ -250,3 +277,55 @@ def test_private_pdfs_and_payments_survive_reopen(tmp_path, storage):
         write(service,"document_unlink","unlink",**params)
         assert client.get(url,params=params).status_code==400
         assert len(service.transactions("personal"))==1
+
+
+@pytest.mark.parametrize("storage", ["sqlite", "json"])
+def test_annual_worksheet_and_export_reopen_without_ledger_changes(tmp_path, storage):
+    session = BudgetSession.create(tmp_path,"sandbox","Practice annual",plugins=("property",),storage=storage)
+    app = create_app(settings=settings(tmp_path),budget_session=session)
+    path = f"/budgets/{session.id}"
+    with TestClient(app,base_url=BASE) as client:
+        service = app.state.ledger_service
+        home = create(service,"Maple")
+        identity = {key:home[key] for key in ("propertyId","accountId")}
+        params = {**identity,"year":2025}
+        url = path+"/accounts?properties="+home["propertyId"]+"&property_year=2025&property_action="
+        assert "data-property-year" in client.get(url+"report").text
+        form = client.get(url+"sale").text
+        assert 'data-property-sale' in form and 'data-properties data-private-currency="USD"' in form
+        assert 'data-private-amount data-sale-amount="afterTax"' in form
+        assert 'name="price" data-property-money data-private-amount' in form
+        assert form.count('data-private-amount="XX%"') == 3
+        request = {"workspace":"personal","revision":service.revision,"action":"worksheet_set",
+                   "parameters":{**params,"requestId":"year-1","budgetId":session.id,"currency":"USD",
+                                 "source":"Practice schedule","rentalIncome":500000,"rentalExpenses":150000,
+                                 "buildingDepreciation":60000,"applianceDepreciation":0,"improvements":[]}}
+        endpoint = path+"/api/property"
+        preview = client.post(endpoint,json=request|{"preview":True})
+        assert preview.json()["data"]["review"]["rental"]["result"]==290000
+        assert "worksheets" not in get(service,home["propertyId"])
+        result = client.post(endpoint,json=request)
+        assert result.status_code==200 and client.post(endpoint,json=request).json()==result.json()
+        assert client.post(endpoint,json=request|{"parameters":request["parameters"]|{"requestId":"stale"}}).status_code==409
+        assert not service.transactions("personal")
+        api = endpoint+"/export"
+        for invalid in ({"year":2025},params|{"portfolio":"true"},params|{"accountId":"other"}):
+            assert client.get(api,params=invalid).status_code==400
+        assert client.get("/budgets/demo/api/property/export",params=params).status_code in (400,403,404)
+        packet = client.get(api,params=params)
+        assert packet.status_code==200 and packet.headers["cache-control"]=="no-store"
+        assert 'filename="whab-properties-2025.json"' in packet.headers["content-disposition"]
+        assert packet.json()["data"]["totals"]["USD"]["rentalResult"]==290000
+        for headers in ({},{"X-WHAB-Page-Fragment":"1"}):
+            page=client.get(url+"report",headers=headers)
+            assert "Practice schedule" in page.text and "Rental result" in page.text and "data-private-amount" in page.text
+            assert "Practice schedule" in client.get(url+"worksheet_set",headers=headers).text
+            assert "Remove worksheet" in client.get(url+"worksheet_remove",headers=headers).text
+        data=session.bundle()
+    copy=tmp_path/"annual.whab"
+    copy.write_bytes(data)
+    restored=BudgetSession.open(tmp_path/"restored","sandbox",copy)
+    other=create_app(settings=settings(tmp_path/"restored"),budget_session=restored)
+    with TestClient(other,base_url=BASE) as client:
+        assert client.get(api,params=params).json()["data"]==packet.json()["data"]
+        assert not other.state.ledger_service.transactions("personal")
