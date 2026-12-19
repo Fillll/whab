@@ -223,11 +223,22 @@ def test_private_pdfs_and_payments_survive_reopen(tmp_path, storage):
             assert activity.status_code==200 and "closing.pdf" in activity.text and "Lender" in activity.text
             edit=client.get(detail+"&property_action=payment_set&property_record="+payment["paymentId"],headers=headers)
             assert edit.status_code==200 and edit.text.count('name="portion"')==2 and "data-private-amount" in edit.text
+            assert 'name="refundOf"' in edit.text and "Rent and rent refunds stay separate" in edit.text
             for action in ("mortgage_set","document_attach","project_set","disbursement_set"):
                 assert f'data-property-form="{action}"' in client.get(detail+"&property_action="+action,headers=headers).text
             stale=client.get(detail+"&property_action=payment_remove&property_record=other",headers=headers)
             assert "This record is unavailable" in stale.text and "data-property-form=" not in stale.text
         blob=session.bundle()
+        credit=service.add_transaction("personal",dict(accountId=account, date="2024-10-02",
+            merchant="Lender",note="Practice refund",categoryId=None,amount=-1000))
+        refund=body(service,maple)|{"action":"payment_set","parameters":{
+            **ref,"budgetId":session.id,"currency":"USD","transactionId":credit,"amount":1000,"review":"confirmed",
+            "lines":[{"kind":"escrow","amount":1000}],"requestId":"refund","refundOf":payment["paymentId"]}}
+        refund["parameters"]["confirm"]=client.post(path,json=refund|{"preview":True}).json()["data"]["review"]["confirm"]
+        assert client.post(path,json=refund).status_code==200
+        for headers in ({},{"X-WHAB-Page-Fragment":"1"}):
+            linked=client.get(detail+"&property_action=payment_set&property_record="+payment["paymentId"],headers=headers)
+            assert "This payment has refunds" in linked.text and 'name="refundOf"' not in linked.text
     copy=tmp_path/"homes.whab"
     copy.write_bytes(blob)
     opened=BudgetSession.open(tmp_path/"restored","sandbox",copy)

@@ -2024,14 +2024,14 @@
                   },
                   "projectId": {
                     "type": "string",
-                    "description": "Optional project ID from activity.",
+                    "description": "Optional project ID for expenses or their refunds. Omit for rent and rent refunds.",
                     "minLength": 1,
                     "maxLength": 200,
                     "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
                   },
                   "refundOf": {
                     "type": "string",
-                    "description": "Original payment ID for a reversal.",
+                    "description": "Original payment ID for a reversal. A payment with refunds cannot become a refund.",
                     "minLength": 1,
                     "maxLength": 200,
                     "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
@@ -6583,14 +6583,14 @@
           },
           "projectId": {
             "type": "string",
-            "description": "Optional project ID from activity.",
+            "description": "Optional project ID for expenses or their refunds. Omit for rent and rent refunds.",
             "minLength": 1,
             "maxLength": 200,
             "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"
           },
           "refundOf": {
             "type": "string",
-            "description": "Original payment ID for a reversal.",
+            "description": "Original payment ID for a reversal. A payment with refunds cannot become a refund.",
             "minLength": 1,
             "maxLength": 200,
             "pattern": "^(?!\\s)(?!.*[\\u0000-\\u001f\\u007f])(?:.*\\S)$"

@@ -100,6 +100,8 @@ def check_refunds(home, original):
     refunded = Counter()
     for p in payments:
         if p.get("refundOf") == original["paymentId"]:
+            if original.get("refundOf"):
+                raise StoreError("This payment already has refunds. Remove those links before making it a refund.")
             if p.get("projectId") != original.get("projectId"):
                 raise StoreError("A refund must stay with the original project.")
             refunded.update(breakdown(p))
@@ -130,6 +132,8 @@ def payment(home, homes, accounts, service, record, params, preview):
         raise StoreError("Payment lines must add up to the allocated amount.")
     if record.get("projectId"):
         lookup(home, "project", record["projectId"])
+    if "rent" in lines and record.get("projectId"):
+        raise StoreError("Keep rent and rent refunds separate from projects.")
     if "rent" in lines and len(lines) != 1:
         raise StoreError("Keep rent separate from expenses.")
     if (row["amount"] < 0) != (("rent" in lines) != bool(record.get("refundOf"))):
@@ -205,7 +209,8 @@ def activity(service, home, homes, accounts, value):
             for line in row["lines"]:
                 cost = -line["amount"] if row.get("refundOf") else line["amount"]
                 totals[line["kind"]] += cost
-                projects[row.get("projectId")] += cost
+                if line["kind"] != "rent":
+                    projects[row.get("projectId")] += cost
     for row in home.get("disbursements", []):
         escrow[row["kind"]] += row["amount"]
     return {"payments": cash, "projects": [{**p, "netPaid": projects[p["projectId"]]} for p in home.get("projects", [])],

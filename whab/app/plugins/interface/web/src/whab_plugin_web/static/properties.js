@@ -163,10 +163,18 @@ async function uploadDocument(apiPrefix, file, info) {
   return result;
 }
 
+function updateProject(parts, project) {
+  const rent = [...parts.querySelectorAll('[name=part]')].some(input => input.value === 'rent');
+  if (rent) project.value = '';
+  project.disabled = rent;
+}
+
 function paymentPicker(form, {api, budgetId, revision, error, invalidate, samePage}) {
   const parts = form.querySelector('[data-lines]');
   const add = form.querySelector('[data-add-part]');
+  parts.addEventListener('change', updateLines);
   function updateLines() {
+    updateProject(parts, form.elements.projectId);
     for (const remove of parts.querySelectorAll('[data-drop-part]')) remove.disabled = parts.children.length === 1;
     add.disabled = parts.children.length >= 32;
   }

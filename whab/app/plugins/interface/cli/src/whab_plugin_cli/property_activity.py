@@ -108,8 +108,8 @@ def add_activity(actions, write, guide):
             change.add_argument("--transaction-id", dest="transactionId", required=True, help="Posted ID from candidates")
             change.add_argument("--line", dest="lines", action="append", type=component, required=True,
                 help="Repeat KIND=AMOUNT[:LABEL] to reconcile --amount. Available kinds include " + ", ".join(LINES))
-            change.add_argument("--project-id", dest="projectId", help="Link this allocation to a project from activity")
-            change.add_argument("--refund-of", dest="refundOf", help="Original payment ID for a refund in the opposite direction")
+            change.add_argument("--project-id", dest="projectId", help="Link expenses or their refunds to a project from activity. Rent stays separate")
+            change.add_argument("--refund-of", dest="refundOf", help="Original payment ID for an opposite posting. A refund cannot have refunds of its own")
             change.add_argument("--confirm", help="Exact data.review.confirm from the reviewed --dry-run")
 
     docs = group("document", "Attach, list, download or unlink private supporting PDFs")

@@ -300,6 +300,55 @@ def test_register_candidates_refunds_projects_mortgage_and_escrow(sample):
     assert sample.read("activity",**ref(maple))["actualTaxes"]==0
 
 
+def reject_payment(sample, home, message, transaction, amount, kind, **fields):
+    params = {**ref(home), "amount": amount, "transactionId": transaction, "review": "confirmed",
+              "lines": [{"kind": kind, "amount": amount}], **fields}
+    with pytest.raises(StoreError, match=message):
+        sample.read("preview", action="payment_set", parameters={
+            "budgetId": "orchard", "requestId": "rejected", "currency": "USD", **params})
+    with pytest.raises(StoreError, match=message):
+        sample.save("payment_set", confirm="f" * 64, **params)
+
+
+def test_cannot_turn_a_payment_with_refunds_into_a_refund(sample):
+    home = sample.new()
+    first = allocation(sample, home, posted(sample, 4000), 4000)
+    second = allocation(sample, home, posted(sample, 4000, name="Tools"), 4000)
+    allocation(sample, home, posted(sample, -2000, name="Return"), 2000, refundOf=second["paymentId"])
+    replacement = posted(sample, -4000, name="Credit")
+    before = sample.get(home)
+    activity = sample.read("activity", **ref(home))
+    assert activity["breakdown"] == {"repair": 6000}
+    reject_payment(sample, home, "already has refunds", replacement, 4000, "repair",
+                   paymentId=second["paymentId"], refundOf=first["paymentId"])
+    sample.start()
+    assert sample.get(home) == before
+    assert sample.read("activity", **ref(home)) == activity
+
+
+def test_rent_and_refunded_rent_stay_out_of_project_costs(sample):
+    home = sample.new()
+    project = sample.save("project_set", **ref(home), name="Roof", kind="improvement",
+                          date="2024-02-01", review="confirmed", cost=9000)["projects"][0]["projectId"]
+    rent = posted(sample, -7000)
+    returned = posted(sample, 2000, name="Rent credit")
+    reject_payment(sample, home, "separate from projects", rent, 7000, "rent", projectId=project)
+    original = allocation(sample, home, rent, 7000, "rent")
+    reject_payment(sample, home, "separate from projects", returned, 2000, "rent",
+                   projectId=project, refundOf=original["paymentId"])
+    allocation(sample, home, returned, 2000, "rent", refundOf=original["paymentId"])
+    sample.start()
+    report = sample.read("activity", **ref(home))
+    assert report["cashFlow"] == 5000 and report["projects"][0]["netPaid"] == 0
+    assert len(report["payments"]) == 2
+    cost = allocation(sample, home, posted(sample, 3000, name="Tools"), 3000, projectId=project)
+    allocation(sample, home, posted(sample, -500, name="Return"), 500,
+               projectId=project, refundOf=cost["paymentId"])
+    sample.start()
+    report = sample.read("activity", **ref(home))
+    assert report["cashFlow"] == 2500 and report["projects"][0]["netPaid"] == 2500
+
+
 def test_allocation_correction_guards(sample):
     home = sample.new()
     second = sample.new("Pine")

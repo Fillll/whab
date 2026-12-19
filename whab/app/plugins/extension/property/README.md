@@ -216,9 +216,11 @@ reported loan balance a second time.
   homes and projects may not exceed its absolute amount. Use one payment
   per transaction, home and project. Repeat `--line KIND=AMOUNT` to itemize
   a breakdown, or include detail such as `--line 'closing=30000:Title fees'`.
-  The breakdown must reconcile exactly. Link rent separately with `rent`.
-  For a refund, choose the opposite posting, the original project and
-  `--refund-of` from activity. Refunds cannot exceed the original amounts by kind.
+  The breakdown must reconcile exactly. Record rent and rent refunds with
+  `rent` and no project. For a refund, choose the opposite posting, the
+  original project if applicable and `--refund-of` from activity. Refunds
+  cannot exceed the original amounts by kind. A payment with existing refunds
+  cannot itself become a refund. Correct its dependent links first.
 - Use `project set` for `repair`, `maintenance`, `appliance`, `improvement`,
   `closing`, `hoa` or `hoa-special`. Include the start date, review status,
   known cost, in-service date and evidence source. Supply its `projectId`

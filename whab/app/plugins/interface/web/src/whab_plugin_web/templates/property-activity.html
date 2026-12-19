@@ -146,10 +146,12 @@
         <div class="property-fields">
           {{ field('amount','Amount allocated',true,'text',true) }}
           <label>Project<select name="projectId"><option value="">No project</option>{% for project in a.projects %}<option value="{{ project.projectId }}" {% if project.projectId==record.projectId %}selected{% endif %}>{{ project.name }}</option>{% endfor %}</select></label>
-          <label>Refund of<select name="refundOf"><option value="">Original payment</option>{% for p in a.payments if not p.refundOf and p.paymentId!=record.paymentId %}<option value="{{ p.paymentId }}" {% if p.paymentId==record.refundOf %}selected{% endif %}>{{ entry_name('payment',p) }}</option>{% endfor %}</select></label>
+          {% set has_refunds = record_id and a.payments | selectattr('refundOf','defined') | selectattr('refundOf','equalto',record_id) | first %}
+          {% if has_refunds %}<p>This payment has refunds. Remove those links before making it a refund.</p>
+          {% else %}<label>Refund of<select name="refundOf"><option value="">Original payment</option>{% for p in a.payments if not p.refundOf and p.paymentId!=record.paymentId %}<option value="{{ p.paymentId }}" {% if p.paymentId==record.refundOf %}selected{% endif %}>{{ entry_name('payment',p) }}</option>{% endfor %}</select></label>{% endif %}
           {{ choice('review','Review status',reviews,record.review) }}
         </div>
-        <h2>Breakdown</h2><p>Use positive amounts. All lines must add up to the allocation. Select an original payment for a refund.</p>
+        <h2>Breakdown</h2><p>Use positive amounts. All lines must add up to the allocation. Select an original payment for a refund. Rent and rent refunds stay separate from projects.</p>
         {% macro line_editor(item) %}<div class="property-line">
           {{ choice('part','Type',lines,item.kind) }}
           <label>Amount · {{ code }}<input name="portion" data-property-money data-private-amount inputmode="decimal" required value="{{ currency_input(item.amount,code) if item else '' }}"></label>

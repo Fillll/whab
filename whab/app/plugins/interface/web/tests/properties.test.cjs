@@ -84,6 +84,21 @@ test('allocations require a selected posting and preserve line details in minor 
   assert.match(runtime.previewMessage('payment_set',{proposed:{currency:'USD'},review},2),/12.50 of .*14.00.*Example Lender/);
 });
 
+test('rent clears and disables the project until all rent lines are gone', () => {
+  const kinds = [{value:'repair'}, {value:'rent'}];
+  const parts = {querySelectorAll: () => kinds};
+  const project = {value:'roof', disabled:false};
+  runtime.updateProject(parts, project);
+  assert.equal(project.value, '');
+  assert.equal(project.disabled, true);
+  kinds.pop();
+  runtime.updateProject(parts, project);
+  assert.equal(project.disabled, false);
+  project.value='roof';
+  runtime.updateProject(parts, project);
+  assert.equal(project.value, 'roof');
+});
+
 test('a PDF names its exact record and mortgage clearing is explicit',()=>{
   const file = {...field('pdf','fakepath'),files:[{name:'bill.pdf'}]};
   const params=proposed(make('document_attach',field('attachment','disbursement:tax'),file));
