@@ -43,6 +43,12 @@ Review each change before confirming it. The browser keeps each form tied to
 the property, account and budget revision that opened it. After a stale edit,
 reopen the home and verify its current balance before trying again.
 
+With WHAB 2.118 and Properties 1.1, open **Payments & projects** on a home
+for posted transaction search, allocation review, mortgage and escrow tracking,
+project history and supporting PDFs. Viewers can read and download within
+their budget. Changes require budget editing permission. Amount privacy applies
+to amounts in candidate rows, details, history and confirmation screens.
+
 ## Cash flow
 
 Enable [Cash flow](../../insight/cash-flow/README.md) in the selected budget

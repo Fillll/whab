@@ -214,7 +214,10 @@ This prototype requests **Transactions**. Investments import is the next separat
 Enable **Properties** in **Settings → Plugins** for one personal budget. Under
 **Accounts → Properties** add a home, choose its manual off-budget Home account
 and record an occupancy period or valuation. The [Properties guide](../app/plugins/extension/property/README.md)
-covers console commands, manual values, archiving and recovery.
+covers console commands, manual values, archiving and recovery. Choose
+**Payments & projects** on a home to link posted transactions, reconcile
+mortgage and escrow costs, track work and attach supporting PDFs. Review
+allocations before saving. No additional cash transaction is posted.
 
 ## Manual historical registers
 

@@ -19,6 +19,10 @@ def _file_import(path, explicit):
     return path in explicit or bool(len(parts) >= 4 and len(parts[3]) <= 64 and _IMPORT_PATH.fullmatch(path))
 
 
+def _property_pdf(path, method):
+    return method == "PUT" and path in ("/api/property/evidence", "/api/local/v1/property/evidence")
+
+
 def _receipt_upload(path, method):
     return method == "PUT" and path.startswith("/api/transactions/") and path.endswith("/receipt")
 
@@ -45,7 +49,8 @@ class RequestBodyLimit:
         ):
             await self.app(scope, receive, send)
             return
-        limit = MAX_RECEIPT_BYTES if _receipt_upload(scope["path"], scope["method"]) else (
+        limit = MAX_RECEIPT_BYTES if (_receipt_upload(scope["path"], scope["method"])
+                                     or _property_pdf(scope["path"], scope["method"])) else (
             (50 * 1024 * 1024 if scope["path"] == "/api/budget/open" else 10 * 1024 * 1024) if _file_import(scope["path"], self.file_import_paths)
             else 128 * 1024 if _webhook(scope["path"], self.webhook_paths) else 2 * 1024 * 1024 if _ledger_protocol(scope["path"]) else 32 * 1024
         )
@@ -129,14 +134,15 @@ def install_middleware(app, port, webhook_paths=(), file_import_paths=(), remote
         }:
             file_import = _file_import(request.url.path, file_import_paths)
             receipt_upload = _receipt_upload(request.url.path, request.method)
-            content_type = "application/zip" if file_import else "application/json"
+            property_pdf = _property_pdf(request.url.path, request.method)
+            content_type = "application/pdf" if property_pdf else "application/zip" if file_import else "application/json"
             actual_type = request.headers.get("content-type", "").split(";")[0]
             if (
                 request.method != "DELETE"
                 and (actual_type not in RECEIPT_TYPES if receipt_upload else actual_type != content_type)
             ):
                 return JSONResponse({"error": "Use a JPEG, PNG or PDF file" if receipt_upload else f"Use {content_type}"}, status_code=415)
-            limit = MAX_RECEIPT_BYTES if receipt_upload else (50 * 1024 * 1024 if request.url.path == "/api/budget/open" else 10 * 1024 * 1024) if file_import else 128 * 1024 if webhook else 2 * 1024 * 1024 if _ledger_protocol(request.url.path) else 32 * 1024
+            limit = MAX_RECEIPT_BYTES if receipt_upload or property_pdf else (50 * 1024 * 1024 if request.url.path == "/api/budget/open" else 10 * 1024 * 1024) if file_import else 128 * 1024 if webhook else 2 * 1024 * 1024 if _ledger_protocol(request.url.path) else 32 * 1024
             try:
                 if int(request.headers.get("content-length", "0")) > limit:
                     return JSONResponse({"error": "Request too large"}, status_code=413)

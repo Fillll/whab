@@ -73,6 +73,10 @@ class ScopedService:
         with self.scope():
             return self._service.external_mutation(operation)
 
+    def transaction_labels(self, workspace, ids):
+        with self.scope():
+            return self._service.transaction_labels(workspace, ids)
+
     def tag_rows(self, workspace, ids, peers=False):
         with self.scope():
             if self._owner().plugin_id != "subscriptions":

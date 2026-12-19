@@ -3,7 +3,10 @@
 {% set creating = property_view == 'new' %}
 {% set home = {} if listing or creating else portfolio %}
 {% set editable = not read_only|default(false) and not home.get('archived') %}
-{% set section = request.query_params.get('property_action') if editable else none %}
+{% set requested = request.query_params.get('property_action') %}
+{% set section = requested if editable or requested == 'activity' else none %}
+{% set activity_sections = {'activity':'Payments & projects','mortgage_set':'Mortgage account','project_set':'Project details','payment_set':'Link payment','disbursement_set':'Escrow payment','document_attach':'Attach PDF','payment_remove':'Remove payment link','project_remove':'Remove project','disbursement_remove':'Remove escrow payment','document_unlink':'Unlink PDF'} %}
+{% set activity_page = property_activity is defined and section in activity_sections %}
 {% set status = {'owner-occupied':'Owner occupied', 'moved-out':'Moved out', 'available':'Available for rent', 'rented':'Rented'} %}
 {% set actions = {'edit':'Edit details', 'period_set':'Occupancy period', 'period_remove':'Remove period', 'value':'Record valuation', 'archive':'Archive home'} %}
 {% set period_id = request.query_params.get('property_period') %}
@@ -25,6 +28,9 @@
 </a>
 {% endmacro %}
 <section class="properties" data-properties data-revision="{{ property_result.revision }}" data-budget-id="{{ budget_id }}" data-portfolio="{{ list_url }}">
+  {% if activity_page %}
+    {% include "property-activity.html" %}
+  {% else %}
   <a href="{{ url('accounts') if listing else detail_url if section and home else list_url }}" class="text-link">← Back to {{ 'Accounts' if listing else home.name if section and home else 'Properties' }}</a>
   {% if listing %}
   <header class="page-title-row"><div><h1>Properties</h1><p>Home values and occupancy across your off-budget accounts.</p></div>
@@ -118,6 +124,11 @@
       <div><dt>Purchase price</dt><dd>{{ money(home.purchasePrice|default(none),home.currency) }}</dd></div>
       <div><dt>Last valuation</dt><dd>{{ home.latestValuation.date if home.latestValuation else 'Unknown' }}</dd></div>
     </dl>
+    {% if property_activity_enabled %}
+    <a class="property-block property-card" href="{{ url('accounts',properties=property_view,property_action='activity') }}">
+      <span class="property-card-copy"><strong>Payments &amp; projects</strong><span>Cash flow, mortgage, escrow and supporting PDFs</span></span>{{ icon('arrow-right',16) }}
+    </a>
+    {% endif %}
     <section class="property-block">
       <h2>Purchase and location</h2>
       <dl class="property-facts">{{ fact('Address',home.address) }}{{ fact('State',home.state) }}{{ fact('County',home.county) }}{{ fact('Parcel',home.parcelId) }}{{ fact('Purchase date',home.purchaseDate) }}{{ fact('Purchase source',home.purchaseSource) }}</dl>
@@ -139,10 +150,15 @@
       {% else %}<p>Dates and occupancy are unknown.</p>{% endfor %}
     </section>
     <details class="property-block"><summary>Change history · {{ home.history|length }}</summary>
-      {% for event in home.history|reverse %}<div class="property-event"><strong>{{ actions.get(event.action,'Home added') }}</strong> · {{ event.at[:16]|replace('T',' ') }} UTC
-        <dl class="property-facts">{% for key,value in event.fields.items() %}<div><dt>{{ key }}</dt><dd>{{ money(value,home.currency) if key in ('value','openingBalance','purchasePrice') else value if value is not none else 'Unknown' }}</dd></div>{% endfor %}</dl>
+      {% for event in home.history|reverse %}<div class="property-event"><strong>{{ actions.get(event.action, 'Home added' if event.action=='create' else event.action|replace('_',' ')|capitalize) }}</strong> · {{ event.at[:16]|replace('T',' ') }} UTC
+        <dl class="property-facts">{% for key,value in event.fields.items() %}<div><dt>{{ key }}</dt><dd>
+          {% if key=='lines' %}{% for item in value %}<div>{{ item.kind }} · {{ money(item.amount,home.currency) }} {{ item.label or '' }}</div>{% endfor %}
+          {% elif key in ('value','openingBalance','purchasePrice','amount','cost') %}{{ money(value,home.currency) }}
+          {% else %}{{ value if value is not none else 'Unknown' }}{% endif %}
+        </dd></div>{% endfor %}</dl>
       </div>{% endfor %}
     </details>
     {% if editable %}{{ link('Archive home','archive') }}{% endif %}
+  {% endif %}
   {% endif %}
 </section>

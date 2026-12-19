@@ -66,7 +66,10 @@ class CreateBudgetBody(BaseModel):
 def create_router(app, preferences):
     from whab.web.household_setup import operator_router
 
+    from whab.web.properties import evidence_router
+
     router = APIRouter(prefix=PREFIX)
+    router.include_router(evidence_router(lambda: app.state.ledger_service, local=True))
     router.include_router(operator_router(app.state.host))
 
     def binding():

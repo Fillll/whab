@@ -1,6 +1,10 @@
 """Offline command discovery through a fictional CLI transport."""
 
+import base64
+from hashlib import sha256
+import io
 import json
+import sys
 from contextlib import contextmanager
 
 import httpx
@@ -37,10 +41,29 @@ def test_offline_agent_can_follow_property_manuscript(tmp_path, monkeypatch, cap
 
 
 def test_agent_reads_previews_and_sends_exact_feature_commands(tmp_path, monkeypatch, capsys):
-    schemas = {row["name"]:row["input"] for row in plugin_document("property")["operations"]}
+    operations = plugin_document("property")["operations"]
+    schemas = {row["name"]:row["input"] for row in operations if row["kind"].startswith("feature-")}
+    files = {row["name"]:row["input"] for row in operations if row["kind"] == "local"}
     calls = []
 
+    pdf = b"%PDF-fixture"
     def respond(request):
+        if request.url.path.endswith("/property/evidence"):
+            if request.method == "GET":
+                validate_value(files["document_download"], dict(request.url.params))
+                document = dict(documentId="document", digest=sha256(pdf).hexdigest())
+                if request.url.params["documentId"] == "invalid":
+                    document["digest"] = "other"
+                return httpx.Response(200,json={"budgetId":"test","revision":"rev",
+                    "data":{"document":document,"pdf":base64.b64encode(pdf).decode()}})
+            upload = json.loads(base64.b64decode(request.headers["X-WHAB-Property"]))
+            validate_value(files["document_upload"], upload)
+            fields = upload["parameters"]
+            assert request.content == pdf
+            fields["digest"] = sha256(pdf).hexdigest()
+            validate_value(schemas["document_attach"],fields)
+            calls.append(("document_attach",fields))
+            return httpx.Response(200,json={"budgetId":"test","revision":"rev","data":{}})
         if request.method == "GET":
             return httpx.Response(200,json={"budgets":[{"id":"test","name":"Practice"}]})
         body = json.loads(request.content)
@@ -92,4 +115,58 @@ def test_agent_reads_previews_and_sends_exact_feature_commands(tmp_path, monkeyp
         "--author","Sam","--rationale","Fictional comparable")
     assert calls[-1][1]["value"] == 5025050
     run("archive",*target)
+    identity = ["maple","--account-id","house"]
+    write = [*identity,*guard]
+    run("activity",*identity)
+    run("candidates",*identity,"--category","Costs","--address","--tag","Maple","--memo","River")
+    run("mortgage","set",*write,"--clear")
+    run("mortgage","set",*write,"--mortgage-id","loan")
+    run("project","set",*write,"--name","Roof","--date","2024-01-01","--kind","repair")
+    run("project","remove",*write,"--project-id","roof")
+    run("disbursement","set",*write,"--kind","county-tax","--amount","200","--date","2024-01-01",
+        "--source","Statement","--period","2024","--reference","A","--payee","County")
+    run("disbursement","remove",*write,"--disbursement-id","tax")
+    payment = ["payment","set",*write,"--transaction-id","one","--line","principal=12","--line","interest=5:April","--amount","17"]
+    run(*payment,"--dry-run")
+    assert "confirm" in run(*payment,fail=True)["error"]
+    run(*payment,"--confirm","a"*64)
+    run("payment","remove",*write,"--payment-id","payment")
+    run("document","list",*identity)
+    attachment = ["document","attach",*write,"--target","payment","--target-id","one","--kind","mortgage","--file"]
+    path = tmp_path/"practice.pdf"
+    assert "open" in run(*attachment,str(path),fail=True)["error"]
+    path.write_bytes(b"fake")
+    assert "PDF" in run(*attachment,str(path),fail=True)["error"]
+    path.write_bytes(pdf)
+    run(*attachment,str(path))
+    monkeypatch.setattr(sys,"stdin",io.TextIOWrapper(io.BytesIO(pdf)))
+    run(*attachment,"-")
+    dest = tmp_path/"copy.pdf"
+    get = ["document","download",*identity,"--output",str(dest),"--document-id"]
+    assert "Invalid" in run(*get,"invalid",fail=True)["error"]
+    run(*get,"document")
+    assert dest.read_bytes()==pdf and dest.stat().st_mode & 0o777 == 0o600
+    assert "writable" in run(*get,"document",fail=True)["error"]
+    run("document","unlink",*write,"--document-id","document")
     assert {action for action, _ in calls} == set(schemas)
+
+
+def test_file_failure_and_invalid_lines(tmp_path,monkeypatch):
+    import argparse
+    from whab_plugin_cli import property_activity as activity
+    from types import SimpleNamespace
+
+    with pytest.raises(argparse.ArgumentTypeError):
+        activity.component("unknown=3")
+    with pytest.raises(argparse.ArgumentTypeError):
+        activity.component("interest=0")
+    class Broken(io.BytesIO):
+        def write(self, data):
+            raise OSError()
+    raw=b"%PDF-fixture"
+    result={"budgetId":"test", "revision":"rev","data":{"document":{
+        "documentId":"one","digest":sha256(raw).hexdigest()},"pdf":base64.b64encode(raw).decode()}}
+    monkeypatch.setattr(activity,"open",lambda *args,**kwargs:Broken(),raising=False)
+    with pytest.raises(ValueError,match="writable"):
+        activity.download(None,"test","",SimpleNamespace(output=tmp_path/"copy",documentId="one"),{},
+                          lambda *args,**kwargs:result,ValueError)

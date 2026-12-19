@@ -44,7 +44,7 @@ Use lowercase, hyphen-separated names for plugin IDs and folders, such as `bank-
 | `ingestion/plaid/` | `plaid` | `whab_plugin_plaid` | Bank normalization, credentials, connection UI and synchronization |
 | `ingestion/ynab/` | `ynab` | `whab_plugin_ynab` | Local YNAB ZIP parsing, migration preview and import controls |
 | `interface/web/` | `web` | `whab_plugin_web` | View models, icons, templates and browser assets |
-| `extension/property/` | `property` | `whab_plugin_property` | Home portfolio, occupancy history and manual market valuations |
+| `extension/property/` | `property` | `whab_plugin_property` | Homes, valuations, linked payments, projects, escrow and private PDFs |
 | `insight/cash-flow/` | `cash-flow` | `whab_plugin_cash_flow` | Pooled income, spending and balance Sankey |
 | `insight/transaction-calendar/` | `transaction-calendar` | `whab_plugin_transaction_calendar` | Daily cash flow and transaction review |
 | `insight/spending-pace/` | `spending-pace` | `whab_plugin_spending_pace` | Cumulative daily spending comparisons |

@@ -27,7 +27,7 @@ class Fixture:
 
     def start(self):
         self.service = LedgerService(self.store, budget_id="orchard")
-        self.budget = BudgetContext("orchard", {}, {}, None, self.files.get, self.write)
+        self.budget = BudgetContext("orchard", {}, {}, None, self.files.get, self.write, self.files.pop)
         self.context = InterfaceContext(self.service, {}, "sandbox", "orchard", self.budget)
         register(self.context)
 
@@ -223,3 +223,196 @@ def test_reject_invalid_data_and_ineligible_bindings(sample, store, monkeypatch)
         sample.files[portfolio.FILE] = bad
         with pytest.raises(StoreError, match="Cannot read"):
             sample.read()
+
+
+def posted(sample, amount=10000, *, name="River", currency="USD", memo="Maple road", **extra):
+    account = sample.store.add_account("personal", dict(type="depository", subtype="checking",
+        name=name, currency=currency, balance=500000, onBudget=True))
+    return sample.store.add_transaction("personal", dict(accountId=account, date="2024-03-02",
+        amount=amount, merchant="Practice lender", note=memo, categoryId=None, **extra))
+
+
+def allocation(sample, home, transaction, amount, kind="repair", *, preview=False, **fields):
+    request = str(uuid4())
+    params = {**ref(home), "amount":amount, "transactionId":transaction, "review":"confirmed",
+              "lines":[{"kind":kind, "amount":amount}], **fields}
+    result = sample.read("preview", action="payment_set",
+        parameters={"budgetId":"orchard", "requestId":request, "currency":"USD", **params})
+    if preview:
+        return result
+    return sample.save("payment_set", request=request, confirm=result["review"]["confirm"], **params)["payments"][-1]
+
+
+def test_register_candidates_refunds_projects_mortgage_and_escrow(sample):
+    maple, birch = sample.new(address="Maple road"), sample.new("Birch")
+    loan = sample.store.add_account("personal", dict(type="loan",subtype="mortgage",
+        name="Practice loan",currency="USD",balance=110000,onBudget=False))
+    tx = posted(sample)
+    rent = posted(sample, -80000, name="Resident")
+    repair = posted(sample, 5000, name="Materials")
+    refund = posted(sample, -1000, name="Return")
+    bill = posted(sample, 3000, name="Policy")
+    posted(sample, 2000, name="Foreign", currency="EUR")
+    before = sample.store.transactions("personal")
+    assert sample.read("activity",**ref(maple))["equity"] is None
+    sample.save("mortgage_set", **ref(maple), mortgageId=loan)
+    with pytest.raises(StoreError,match="available mortgage"):
+        sample.save("mortgage_set", **ref(birch), mortgageId=loan)
+    assert sample.read("candidates",**ref(maple),address=True, memo="MAPLE")["total"] == 5
+    for filters in ({"category":"another"},{"tag":"Skip"},{"memo":"else"},{"offset":50}):
+        assert not sample.read("candidates",**ref(maple), **filters)["matches"]
+    with pytest.raises(StoreError,match="address"):
+        sample.read("candidates",**ref(birch),address=True)
+    base = {"name":"Kitchen","kind":"improvement","date":"2024-01-01","review":"pending","cost":4500}
+    project = sample.save("project_set",**ref(maple),**base)["projects"][0]["projectId"]
+    sample.save("project_set",**ref(maple),**base,projectId=project,inService="2024-03-01")
+    with pytest.raises(StoreError,match="in-service"):
+        sample.save("project_set",**ref(maple),**base,inService="2022-01-01")
+    parts = [dict(kind=k,amount=n) for k,n in (("principal",4000),("extra-principal",500),
+             ("interest",3000),("escrow",2000),("fees",500))]
+    assert allocation(sample,maple,tx,10000,lines=parts)["mortgageId"] == loan
+    allocation(sample,maple,rent,80000,"rent")
+    charge = allocation(sample,maple,repair,4100,projectId=project)
+    allocation(sample,maple,repair,4000,projectId=project,paymentId=charge["paymentId"])
+    allocation(sample,birch,repair,1000)
+    reversal = allocation(sample,maple,refund,1000,refundOf=charge["paymentId"], projectId=project)
+    fields = dict(payee="County",period="2024",source="Practice statement",reference="Maple tax 24")
+    entry = sample.save("disbursement_set", **ref(maple),kind="county-tax",amount=1245,
+                        date="2024-02-01",**fields)["disbursements"][0]
+    with pytest.raises(StoreError, match="already recorded"):
+        allocation(sample,maple,bill,3000,"county-tax", **fields)
+    allocation(sample,maple,bill,3000,"insurance", **(fields|dict(reference="Policy A")))
+    report = sample.read("activity", **ref(maple))
+    assert report["equity"] == 140000 and report["principalReduction"] == 4500
+    assert report["actualTaxes"] == 1245 and report["actualInsurance"] == 3000
+    assert report["escrowDeposits"] == 2000 and report["cashFlow"] == 64000
+    assert report["projects"][0]["netPaid"] == 3000 and report["projects"][0]["cost"] == 4500
+    assert sample.read("candidates",**ref(maple),transactionId=repair)["matches"][0]["remaining"] == 0
+    assert sample.store.transactions("personal") == before
+    for action, fields in (("project_remove",dict(projectId=project)),("payment_remove",dict(paymentId=charge["paymentId"]))):
+        with pytest.raises(StoreError,match="linked"):
+            sample.save(action,**ref(maple),**fields)
+    for payment in (reversal,charge):
+        sample.save("payment_remove", **ref(maple), paymentId=payment["paymentId"])
+    sample.save("project_remove", **ref(maple), projectId=project)
+    sample.save("mortgage_set",**ref(maple),mortgageId=None)
+    sample.save("disbursement_remove",**ref(maple),disbursementId=entry["disbursementId"])
+    assert sample.read("activity",**ref(maple))["actualTaxes"]==0
+
+
+def test_allocation_correction_guards(sample):
+    home = sample.new()
+    second = sample.new("Pine")
+    tx, reverse = posted(sample), posted(sample,-10000,name="Return")
+    with pytest.raises(StoreError,match="own Home"):
+        sample.read("activity",propertyId=home["propertyId"],accountId=second["accountId"])
+    with pytest.raises(StoreError,match="review code"):
+        sample.save("payment_set",**ref(home),transactionId=tx,amount=400,lines=[dict(kind="repair",amount=400)],
+                    review="pending",confirm="f"*64)
+    for key, amount, fields, detail in (
+        ("other",200,{},"posted"), (tx,10001,{},"exceed"), (tx,500,dict(kind="rent"),"inflow"),
+        (tx,500,dict(lines=[dict(kind="repair",amount=400)]),"add up"),
+        (tx,600,dict(lines=[dict(kind="rent",amount=500),dict(kind="fees",amount=100)]),"separate"),
+        (tx,500,dict(kind="county-tax"),"payee"),(tx,500,dict(projectId="missing"),"project ID"),
+    ):
+        with pytest.raises(StoreError,match=detail):
+            allocation(sample,home,key,amount,**fields)
+    first = allocation(sample,home,tx,400)
+    with pytest.raises(StoreError,match="already linked"):
+        allocation(sample,home,tx,200)
+    with pytest.raises(StoreError,match="exceed"):
+        allocation(sample,second,tx,9601)
+    with pytest.raises(StoreError,match="exceed"):
+        allocation(sample,home,reverse,401,refundOf=first["paymentId"])
+    back = allocation(sample,home,reverse,400,refundOf=first["paymentId"])
+    t = posted(sample, -400, name="Other")
+    with pytest.raises(StoreError,match="original payment"):
+        allocation(sample,home,t,400,refundOf=back["paymentId"])
+    proj = sample.save("project_set",**ref(home),name="Tile",kind="repair",review="confirmed",date="2024-03-01")["projects"][0]
+    with pytest.raises(StoreError,match="original project"):
+        allocation(sample,home,tx,400,paymentId=first["paymentId"],projectId=proj["projectId"])
+    assert sample.read("activity",**ref(home))["cashFlow"] == 0
+    sample.store.edit_transaction_details("personal",tx,{"merchant":"Corrected"})
+    report = sample.read("activity",**ref(home))
+    assert report["unverified"] == 2 and report["cashFlow"] == 0
+
+
+def fixture_pdf(width=100):
+    from io import BytesIO
+    from pypdf import PdfWriter
+    writer = PdfWriter()
+    writer.add_blank_page(width=width,height=80)
+    result = BytesIO()
+    writer.write(result)
+    return result.getvalue()
+
+
+def document_fields(home, **more):
+    return {**ref(home), "budgetId":"orchard", "requestId":"attach", "currency":"USD",
+            "kind":"closing", "target":"property", "targetId":home["propertyId"], "filename":"maple.pdf", **more}
+
+
+def test_private_documents_and_isolation(sample):
+    home = sample.new()
+    a = sample.service.feature_adapter("property")
+    upload, read = a["upload"], a["download"]
+    fields = document_fields(home)
+    pdf = fixture_pdf()
+    def save(data,preview=False,**overrides):
+        return upload(data,fields|overrides,sample.service.revision,preview)
+    for data in (b"not a PDF", b"%PDF-not-valid", b"%PDF-"+b"x"*5242880):
+        with pytest.raises(StoreError):
+            save(data)
+    with pytest.raises(StoreError,match="own ID"):
+        save(pdf,targetId="another")
+    with pytest.raises(StoreError):
+        save(pdf,filename="../bad.pdf")
+    with pytest.raises(StoreError,match="private file"):
+        sample.save("document_attach", **(fields|dict(digest="0"*64)))
+    assert save(pdf,True)["data"]["proposed"]["documents"][0]["size"] == len(pdf)
+    assert not sample.read("documents",**ref(home))["documents"]
+    doc = save(pdf)["data"]["property"]["documents"][0]
+    row = doc["documentId"]
+    with pytest.raises(StoreError,match="already linked"):
+        save(pdf, requestId="again")
+    assert read(home["propertyId"],home["accountId"],row)[0] == pdf
+    project = sample.save("project_set",**ref(home), name="Tile",kind="repair",review="confirmed",date="2024-03-01")["projects"][0]
+    save(fixture_pdf(90),target="project",targetId=project["projectId"],requestId="project")
+    other = sample.new("Pine")
+    with pytest.raises(StoreError):
+        read(other["propertyId"],other["accountId"],row)
+    with pytest.raises(StoreError):
+        save(pdf,target="project",targetId=project["projectId"],requestId="cross",**ref(other))
+    key = f"evidence/{row}.pdf"
+    sample.files[key]=fixture_pdf(55)
+    with pytest.raises(StoreError,match="no longer matches"):
+        read(home["propertyId"],home["accountId"],row)
+    sample.files[key]=pdf
+    sample.save("document_unlink",**ref(home),documentId=row)
+    assert key not in sample.files and len(sample.get(home)["documents"])==1
+
+
+@pytest.mark.parametrize("fail", [2,3])
+def test_interrupted_file_changes(sample,fail):
+    home = sample.new()
+    pdf = fixture_pdf()
+    fields = document_fields(home)
+    def write():
+        return sample.service.feature_adapter("property")["upload"](pdf,fields,sample.service.revision,False)
+    sample.fail=fail
+    with pytest.raises(StoreError):
+        write()
+    sample.start()
+    assert len(sample.get(home)["documents"] if fail==3 else sample.get(home).get("documents",[]))==fail-2
+    if fail==3:
+        key = next(k for k in sample.files if k.endswith(".pdf"))
+        sample.files[key]=b"unverified"
+        with pytest.raises(StoreError,match="saved PDF"):
+            sample.get(home)
+        sample.files[key]=pdf
+    doc=write()["data"]["property"]["documents"][0]
+    sample.fail=2
+    with pytest.raises(StoreError):
+        sample.save("document_unlink",**ref(home),documentId=doc["documentId"])
+    sample.start()
+    assert not sample.get(home)["documents"]
