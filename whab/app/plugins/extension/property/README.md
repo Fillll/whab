@@ -61,8 +61,11 @@ integers in the account's ISO currency minor units, including zero-decimal
 currencies. No exchange rates or conversions are used.
 
 ```sh
-field() { .venv/bin/python -c 'import json,sys,functools,operator
-print(functools.reduce(operator.getitem, sys.argv[1].split("."), json.load(sys.stdin)))' "$1"; }
+field() { .venv/bin/python -c 'import json, sys
+value = json.load(sys.stdin)
+for key in sys.argv[1].split("."):
+    value = value[int(key) if isinstance(value, list) else key]
+print(value)' "$1"; }
 rev=$(practice Practice property list | field revision)
 add_maple() {
   practice Practice property create --name "Maple House" --new-account "Maple Home" \
