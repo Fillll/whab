@@ -7241,7 +7241,7 @@
     {
       "kind": "local",
       "name": "document_download",
-      "summary": "Download the original PDF from the local evidence adapter. Request a new private output file.",
+      "summary": "Download the original PDF to a new private file or use --output - for verified PDF-only noninteractive stdout. Keep diagnostics separate.",
       "input": {
         "type": "object",
         "description": "Budget-scoped PDF download.",
@@ -7304,7 +7304,7 @@
           }
         }
       ],
-      "side_effects": "Write one private local PDF. No overwrite or budget change.",
+      "side_effects": "Write one private local PDF exclusively, or a PDF-only stream on explicit request. No budget change.",
       "scope": "One local personal budget and its portable property namespace. Money is in account minor units.",
       "permissions": "Budget read permission.",
       "availability": "Local GET at /api/local/v1/property/evidence or budget-authorized GET /api/property/evidence. No remote file route.",

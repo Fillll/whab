@@ -46,12 +46,12 @@ def test_agent_reads_previews_and_sends_exact_feature_commands(tmp_path, monkeyp
     files = {row["name"]:row["input"] for row in operations if row["kind"] == "local"}
     calls = []
 
-    pdf = b"%PDF-fixture"
+    pdf = example_pdf()
     def respond(request):
         if request.url.path.endswith("/property/evidence"):
             if request.method == "GET":
                 validate_value(files["document_download"], dict(request.url.params))
-                document = dict(documentId="document", digest=sha256(pdf).hexdigest())
+                document = dict(documentId="document", size=len(pdf), digest=sha256(pdf).hexdigest())
                 if request.url.params["documentId"] == "invalid":
                     document["digest"] = "other"
                 return httpx.Response(200,json={"budgetId":"test","revision":"rev",
@@ -164,10 +164,82 @@ def test_file_failure_and_invalid_lines(tmp_path,monkeypatch):
     class Broken(io.BytesIO):
         def write(self, data):
             raise OSError()
-    raw=b"%PDF-fixture"
+    raw=example_pdf()
     result={"budgetId":"test", "revision":"rev","data":{"document":{
-        "documentId":"one","digest":sha256(raw).hexdigest()},"pdf":base64.b64encode(raw).decode()}}
+        "documentId":"one","size":len(raw),"digest":sha256(raw).hexdigest()},"pdf":base64.b64encode(raw).decode()}}
     monkeypatch.setattr(activity,"open",lambda *args,**kwargs:Broken(),raising=False)
     with pytest.raises(ValueError,match="writable"):
         activity.download(None,"test","",SimpleNamespace(output=tmp_path/"copy",documentId="one"),{},
                           lambda *args,**kwargs:result,ValueError)
+
+
+def example_pdf(*, large=False):
+    from pypdf import PdfWriter
+    writer = PdfWriter()
+    writer.add_blank_page(width=100, height=100)
+    if large:
+        writer.add_metadata({"/Subject": "Fictional " * 22000})
+    data = io.BytesIO()
+    writer.write(data)
+    return data.getvalue()
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+def test_checked_pdf_stream_only_after_complete_verification(tmp_path, monkeypatch, explicit):
+    raw = example_pdf(large=True)
+    assert len(raw)>2*65536
+    out, err = io.BytesIO(), io.StringIO()
+
+    class Chunks(httpx.SyncByteStream):
+        def __init__(self, data):
+            self.payload = json.dumps(data).encode()
+
+        def __iter__(self):
+            for offset in range(0,len(self.payload),8191):
+                assert out.getvalue()==b""
+                yield self.payload[offset:offset+8191]
+
+    def respond(request):
+        if request.url.path.endswith("/budgets"):
+            return httpx.Response(200,json={"budgets":[{"name":"Practice","id":"practice-id"}]})
+        assert request.url.path=="/budgets/practice-id/api/local/v1/property/evidence"
+        selected=request.url.params["documentId"]
+        if selected=="denied":
+            return httpx.Response(403,json={"error":"Permission denied"})
+        content=b"%PDF-unreadable" if selected=="broken" else raw
+        metadata={"documentId":selected,"size":len(content),"digest":sha256(content).hexdigest()}
+        if selected=="mismatch":
+            metadata["size"]+=1
+        return httpx.Response(200,stream=Chunks({"revision":"observed","budgetId":"practice-id",
+            "data":{"pdf":base64.b64encode(content).decode(),"document":metadata}}))
+
+    @contextmanager
+    def local(*args,**kwargs):
+        with httpx.Client(transport=httpx.MockTransport(respond),base_url="https://example.test") as client:
+            yield client
+
+    monkeypatch.setattr(console,"local_connection",local)
+    monkeypatch.setattr(sys,"stderr",err)
+    output=io.TextIOWrapper(out,write_through=True)
+    monkeypatch.setattr(sys,"stdout",output)
+    def run(identifier):
+        args = ["BUDGET","practice-id"] if explicit else ["Practice"]
+        return console.main(["--home",str(tmp_path),"--environment","sandbox",*args,
+            "property","document","download","maple","--account-id","house","--document-id",identifier,"--output","-"])
+
+    for identifier in ("denied","mismatch","broken"):
+        assert run(identifier)==1 and out.getvalue()==b""
+        assert "error" in json.loads(err.getvalue())
+        err.seek(0)
+        err.truncate()
+    monkeypatch.setattr(output,"isatty",lambda:True)
+    assert run("verified")==1 and "terminal" in err.getvalue() and out.getvalue()==b""
+    err.seek(0)
+    err.truncate()
+    monkeypatch.setattr(output,"isatty",lambda:False)
+    assert run("verified")==0 and out.getvalue()==raw and not err.getvalue()
+    assert not (tmp_path/"-").exists()
+    out.seek(0)
+    out.truncate()
+    monkeypatch.setattr(out,"write",lambda data:0)
+    assert run("verified")==1 and "Incomplete" in err.getvalue() and not out.getvalue()

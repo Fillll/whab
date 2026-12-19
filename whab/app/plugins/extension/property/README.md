@@ -270,6 +270,37 @@ practice Practice property document download "$home" --account-id "$account" \
   --document-id "$doc" --output ./statement-copy.pdf
 ```
 
+For a direct CLI that runs on another machine, a local path belongs to the
+process that runs WHAB. Use `--file -` with binary stdin and `--output -`
+with noninteractive stdout to transfer files through the caller. Only the
+verified PDF is written to stdout in this mode. A terminal is refused.
+All other successful commands return JSON. Keep PDF streams out of transcripts,
+debugging tools and logs. Never combine stderr with stdout. For example,
+run this in the caller's shell with a new private directory.
+
+```sh
+(
+  umask 077
+  set -C
+  private_dir=$(mktemp -d) || exit 1
+  practice Practice property document download "$home" --account-id "$account" \
+    --document-id "$doc" --output - > "$private_dir/statement.pdf" || exit 1
+  printf 'Saved under %s\n' "$private_dir"
+)
+```
+
+Check the exit status before opening the file. Discard any partial file on
+failure. Use a fresh destination for a retry. The default standalone path
+mode creates a private file exclusively on the machine running WHAB.
+Upload a different invoice to the same payment with a fresh request ID.
+
+```sh
+rev=$(activity | field revision)
+practice Practice property document attach "$home" --account-id "$account" \
+  --currency USD --target payment --target-id "$payment" --kind invoice \
+  --file - --revision "$rev" --request-id invoice-1 < ./invoice.pdf
+```
+
 Targets are `property` with the home ID or `payment`, `project` and
 `disbursement` with the corresponding saved ID. Types include mortgage and
 escrow statements, Form 1098, county bills and receipts, insurance, closing
@@ -300,7 +331,7 @@ periods, valuations, linked activity and PDF attachments.
 `whab plugin list` includes input and output schemas and examples offline.
 The console translates `search` to `list` with a search term and
 `--dry-run` to a read-only `preview`. Use `--help` on any nested command for
-its manual. Previews never reserve IDs. CLI successes are JSON on stdout.
+its manual. Previews never reserve IDs. CLI successes are JSON on stdout except for the explicit PDF stream.
 Invalid operations return JSON on stderr and a nonzero exit status.
 
 The budget host checks the revision under its authority lock. Each write

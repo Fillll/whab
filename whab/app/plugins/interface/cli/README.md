@@ -86,6 +86,10 @@ Properties 1.1 adds `candidates`, `activity`, `payment`, `project`,
 `mortgage`, `disbursement` and `document`. Preview allocations before
 confirming the returned code. Use `document attach --file` for a PDF
 or `--file -` for binary stdin. Download to a new file with `--output`.
+For a caller-managed transfer, `--output -` writes only the verified PDF to
+noninteractive stdout. Keep stderr separate, disable capture and logging,
+and redirect to a private, new file with overwrite protection. Check the exit
+status and discard incomplete output.
 The [payment walkthrough](../../extension/property/README.md#payments-and-evidence)
 covers IDs, reconciliation and retries.
 

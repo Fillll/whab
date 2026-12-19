@@ -114,10 +114,10 @@ def add_activity(actions, write, guide):
 
     docs = group("document", "Attach, list, download or unlink private supporting PDFs")
     read(docs, "list", "List this home's document metadata and the exact linked records", "document list " + target)
-    get = read(docs, "download", "Write one private PDF to a new local path without overwriting",
+    get = read(docs, "download", "Save one private PDF to a new path or use --output - for PDF-only stdout. Refuses an interactive terminal. Redirect privately without overwriting. Never log or merge stderr with PDF output",
                f"document download {target} --document-id DOC_ID --output ./maple-copy.pdf")
     get.add_argument("--document-id", dest="documentId", required=True, help="Exact ID from document list")
-    get.add_argument("--output", required=True, help="New local PDF path. Fails if it exists")
+    get.add_argument("--output", required=True, help="New local PDF path or - for a verified binary stream to a noninteractive destination")
     unlink = write(docs, "unlink", "Remove one saved PDF and retain event metadata",
                    f"document unlink {scope} --document-id DOC_ID", MANUAL)
     unlink.add_argument("--document-id", dest="documentId", required=True, help="ID from document list")
@@ -152,16 +152,24 @@ def upload(connection, prefix, args, params, exchange, error):
 
 
 def download(connection, identifier, prefix, args, params, exchange, error):
+    from whab.plugins import receipt_media_type
+
+    if args.output == "-" and (sys.stdout.isatty() or not hasattr(sys.stdout, "buffer")):
+        raise error("Refusing PDF output to a terminal. Redirect stdout to a private binary destination.")
     result = checked(exchange(connection, "GET", prefix + "/property/evidence",
                               params=params, ledger_errors=True), identifier, error)
     try:
         raw = base64.b64decode(result["data"].pop("pdf"), validate=True)
         metadata = result["data"]["document"]
         if (metadata["documentId"] != args.documentId or not raw.startswith(b"%PDF-")
-                or len(raw) > 5 * 1024 * 1024 or sha256(raw).hexdigest() != metadata["digest"]):
+                or len(raw) > 5 * 1024 * 1024 or len(raw) != metadata["size"]
+                or sha256(raw).hexdigest() != metadata["digest"]):
             raise ValueError()
+        receipt_media_type(raw)  # Structural validation before writing any output.
     except (ValueError, KeyError, TypeError, AttributeError):
         raise error("Invalid PDF response. Nothing saved.") from None
+    if args.output == "-":
+        return raw
     try:
         with open(args.output, "xb", opener=lambda path, flags: os.open(path, flags, 0o600)) as output:
             try:
