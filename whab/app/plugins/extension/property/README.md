@@ -370,6 +370,9 @@ payee, covered period, reference and source.
 Occupancy counts use only recorded days. A missing endpoint makes the counts
 unknown if the period could overlap the year or the sale's five-year window.
 A period known to fall entirely outside that window leaves the counts intact.
+Later rental use does not prompt a conversion review for an earlier year.
+Check conversion details for prior rental use, an unknown rental start or
+conversion values already entered on the worksheet.
 
 ### Review a worksheet
 

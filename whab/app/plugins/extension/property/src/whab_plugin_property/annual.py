@@ -94,9 +94,11 @@ def basis(home, sheet, projects, end, missing):
     value, portion = sheet.get("conversionValue"), sheet.get("conversionLand")
     converted = sheet.get("conversionBuildingBasis")
     depreciable = None
+    rental_by_year_end = any(p["status"] in ("rented", "available") and (not p["start"] or p["start"] <= end)
+                             for p in home["periods"])
     if sheet.get("conversionDate") and None not in (value, portion, converted):
         depreciable = min(converted, value - portion)
-    elif any(p["status"] in ("rented", "available") for p in home["periods"]) or any(k.startswith("conversion") for k in sheet):
+    elif rental_by_year_end or any(k.startswith("conversion") for k in sheet):
         missing.append("Review conversion date, fair value, conversion land and adjusted building basis.")
     return {"purchasePrice": price, "land": land, "building": price - land if None not in (price, land) and land <= price else None,
             "closingCosts": closing, "improvements": improvements, "depreciation": reduction, "adjusted": adjusted,

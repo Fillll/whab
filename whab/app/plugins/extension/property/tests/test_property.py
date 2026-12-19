@@ -727,3 +727,31 @@ def test_incomplete_periods_only_affect_windows_they_could_overlap(sample):
     assert sample.read("report", **scope, year=2022)["occupancy"]["ownerDays"] == 365
     assert sample.read("report", **scope, year=2020)["occupancy"]["availableDays"] is None
     assert sample.read("sale", **scenario(home, year=2024, saleDate="2024-12-31"))["ownerDays"] is None
+
+
+@pytest.mark.parametrize("status", ["rented", "available"])
+def test_conversion_review_only_uses_rental_history_through_year_end(sample, status):
+    home = sample.new(state="OR", county="Practice", purchaseDate="2018-01-01",
+                      purchaseSource="Practice closing", purchasePrice=24000000)
+    scope = ref(home)
+    sample.save("period_set", **scope, status="owner-occupied", start="2022-01-01", end="2022-12-31")
+    sheet = dict(year=2022, source="Owner use only", land=5000000, closingCosts=500000, improvements=[],
+                 rentalIncome=0, rentalExpenses=0, buildingDepreciation=0, applianceDepreciation=0,
+                 carryover=0, depreciationAllowed=0, depreciationAllowable=0)
+    sample.save("worksheet_set", **scope, **sheet)
+
+    def issues():
+        return sample.read("report", **scope, year=2022)["missing"]
+
+    assert issues() == []
+    before = sample.read("portfolio", year=2022)
+    result = sample.save("period_set", **scope, status=status, start="2025-02-01", current=False)
+    period = next(p["periodId"] for p in result["periods"] if p["status"] == status)
+    sample.start()
+    assert issues() == [] and sample.read("portfolio", year=2022) == before
+    sample.save("worksheet_set", **scope, **sheet, conversionValue=21000000)
+    assert any("Review conversion date" in issue for issue in issues())
+    sample.save("worksheet_set", **scope, **sheet)
+    for dates in ({"end": "2025-02-01"}, {"start": "2020-01-01", "end": "2020-12-31"}):
+        sample.save("period_set", **scope, status=status, periodId=period, **dates)
+        assert any("Review conversion date" in issue for issue in issues())
