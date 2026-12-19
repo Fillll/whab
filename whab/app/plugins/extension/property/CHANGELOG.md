@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 — 2026-12-19
+
+PR: [#275](https://github.com/Fillll/whab/pull/275)
+
+- Separate annual linked cash, debt, rental results and cost basis. Save reviewed worksheets, export evidence references and model sale proceeds and taxable gain without posting entries.
+
 ## 1.1.0 — 2026-12-19
 
 PR: [#274](https://github.com/Fillll/whab/pull/274)

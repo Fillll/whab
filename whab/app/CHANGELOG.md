@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.119.0 — 2026-12-19
+
+PR: [#275](https://github.com/Fillll/whab/pull/275)
+
+- Serve budget-scoped annual property reports, private accountant exports and read-only sale calculations. Keep worksheet changes behind normal revision and edit checks.
+
 ## 2.118.0 — 2026-12-19
 
 PR: [#274](https://github.com/Fillll/whab/pull/274)
