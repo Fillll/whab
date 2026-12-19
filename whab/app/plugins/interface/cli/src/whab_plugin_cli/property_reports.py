@@ -92,8 +92,12 @@ def add_reports(actions, write, option, guide):
 
 
 def action_name(args, error):
-    if args.property_action == "export" and bool(args.portfolio) == bool(args.accountId):
-        raise error("Choose --portfolio alone or HOME_ID with --account-id.")
+    if args.property_action == "export":
+        if args.portfolio:
+            if args.accountId is not None:
+                raise error("Use --portfolio without --account-id.")
+        elif not args.propertyId.strip() or not (args.accountId or "").strip():
+            raise error("Supply a nonblank HOME_ID and --account-id or choose --portfolio.")
     if args.property_action == "worksheet":
         return "worksheet_" + args.worksheet_action
     return args.property_action

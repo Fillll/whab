@@ -80,7 +80,7 @@
         <details class="property-event"><summary>{{ p.posted.date }} · {{ p.posted.merchant }} · {{ money(p.amount,code) }}{{ ' · Refund' if p.refundOf else '' }}{{ ' · Excluded' if not p.verified else '' }}</summary>
           <p>Transaction {{ p.transactionId }} · {{ p.review }} · {{ 'Inflow' if p.posted.amount < 0 else 'Outflow' }} {{ money(p.posted.amount|abs,code) }}</p>
           {% for line in p.lines %}<div class="property-bar"><span>{{ types[line.kind] }} {{ line.label or '' }}</span>{{ money(line.amount,code) }}</div>{% endfor %}
-          {% if p.payee or p.reference %}<p>{{ p.payee }} · {{ p.period }} · {{ p.reference }} · {{ p.source }}</p>{% endif %}
+          {{ payment_details(p) }}
           {{ evidence(p.paymentId) }}
         </details>
         {% else %}<p>No linked transactions for this year.</p>{% endfor %}

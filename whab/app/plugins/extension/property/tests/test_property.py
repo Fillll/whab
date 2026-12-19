@@ -646,3 +646,84 @@ def test_scenario_limits_and_no_automatic_loss_credit(sample):
     sample.store.edit_transaction_details("personal",key,{"merchant":"Practice edit"})
     report=sample.read("report",**ref(home),year=2024)
     assert report["cash"]["unverified"]==1 and report["cash"]["cashFlow"]==0
+
+
+def rejected_change(sample, action, fields, message):
+    with pytest.raises(StoreError, match=message):
+        sample.read("preview", action=action, parameters={
+            **fields, "budgetId": "orchard", "currency": "USD", "requestId": "review-only"})
+    with pytest.raises(StoreError, match=message):
+        sample.save(action, **fields)
+
+
+def test_purchase_corrections_preserve_saved_worksheet_chronology(sample):
+    home = sample.new(state="OR", purchaseDate="2020-01-01", purchasePrice=24000000)
+    scope = ref(home)
+    sample.save("worksheet_set", **scope, **worksheet(conversionDate="2021-01-01"))
+    sample.save("worksheet_set", **scope, year=2024, source="Practice records")
+    saved = sample.get(home)
+    report = sample.read("report", **scope, year=2025)
+    portfolio = sample.read("portfolio", year=2025)
+    sale = sample.read("sale", **scenario(home))
+    assert report["basis"]["conversionDepreciable"] == 17000000
+    assert report["basis"]["adjusted"] == 22700000 and sale["estimatedTax"] == 7040000
+    for change in ({"purchaseDate": "2022-01-01"}, {"purchaseDate": "2026-01-01"}, {"purchasePrice": 4500000}):
+        rejected_change(sample, "edit", scope | change, "Correct or remove the 20.. worksheet")
+    sample.start()
+    assert sample.get(home) == saved
+    assert sample.read("report", **scope, year=2025) == report
+    assert sample.read("portfolio", year=2025) == portfolio
+    assert sample.read("export", **scope, year=2025)["properties"] == [report]
+    assert sample.read("export", portfolio=True, year=2025)["properties"] == [report]
+    assert sample.read("sale", **scenario(home)) == sale
+    sample.save("edit", **scope, purchaseDate="2021-01-01")
+    assert sample.get(home)["purchaseDate"] == "2021-01-01"
+
+
+def test_acquisition_bounds_improvements_even_after_project_corrections(sample):
+    home = sample.new(state="OR", purchaseDate="2020-01-01", purchasePrice=24000000)
+    scope = ref(home)
+    historical = dict(name="Roof", kind="improvement", review="confirmed", source="Practice invoice",
+                      date="2017-01-01", inService="2017-01-02", cost=1000000)
+    roof = sample.save("project_set", **scope, **historical)["projects"][0]["projectId"]
+    fields = worksheet(**scope, improvements=[roof])
+    rejected_change(sample, "worksheet_set", fields, "in-service date from purchase")
+    sample.save("worksheet_set", **scope, **worksheet())
+    sample.start()
+    report = sample.read("report", **scope, year=2025)
+    assert not report["projects"][0]["eligible"] and report["basis"]["adjusted"] == 22700000
+    assert sample.read("sale", **scenario(home))["gain"] == 34300000
+    later = historical | {"date": "2021-01-01", "inService": "2021-03-01"}
+    sample.save("project_set", **scope, projectId=roof, **later)
+    sample.save("worksheet_set", **fields)
+    rejected_change(sample, "edit", scope | {"purchaseDate": "2021-03-02"}, "improvement.*2025 worksheet")
+    sample.save("edit", **scope, purchaseDate="2021-03-01")
+    assert sample.read("report", **scope, year=2025)["basis"]["adjusted"] == 23700000
+    assert sample.read("sale", **scenario(home))["gain"] == 33300000
+    sample.save("project_set", **scope, projectId=roof, **historical)
+    sample.start()
+    report = sample.read("report", **scope, year=2025)
+    assert not report["projects"][0]["eligible"] and report["projects"][0]["source"] == "Practice invoice"
+    assert report["worksheet"]["improvements"] == [roof] and report["basis"]["adjusted"] is None
+    assert sample.read("sale", **scenario(home))["gain"] is None
+    assert sample.read("portfolio", year=2025)["totals"]["USD"]["adjustedBasis"] is None
+    assert sample.read("export", **scope, year=2025)["properties"] == [report]
+    sample.save("project_set", **scope, projectId=roof, **later)
+    assert sample.read("report", **scope, year=2025)["basis"]["adjusted"] == 23700000
+
+
+def test_incomplete_periods_only_affect_windows_they_could_overlap(sample):
+    home = sample.new(purchaseDate="2018-01-01")
+    scope = ref(home)
+    sample.save("period_set", **scope, status="owner-occupied", start="2021-01-01", end="2023-12-31")
+    sample.save("period_set", **scope, status="rented", start="2025-02-01", current=False)
+    sample.start()
+    assert sample.read("report", **scope, year=2022)["occupancy"]["ownerDays"] == 365
+    assert sample.read("sale", **scenario(home, year=2024, saleDate="2024-12-31"))["ownerDays"] == 1095
+    assert sample.read("report", **scope, year=2025)["occupancy"]["rentedDays"] is None
+    assert sample.read("sale", **scenario(home, saleDate="2025-02-01"))["ownerDays"] is None
+    sample.save("period_set", **scope, status="available", end="2020-12-31")
+    sample.start()
+    assert sample.read("report", **scope, year=2022)["occupancy"]["ownerDays"] == 365
+    assert sample.read("report", **scope, year=2020)["occupancy"]["availableDays"] is None
+    assert sample.read("sale", **scenario(home, year=2024, saleDate="2024-12-31"))["ownerDays"] is None

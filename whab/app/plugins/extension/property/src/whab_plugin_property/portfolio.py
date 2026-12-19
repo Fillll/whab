@@ -207,7 +207,10 @@ class Portfolio:
         elif action in activity.ACTIONS:
             review = activity.change(home, homes, accounts, self.service, action, params, preview=preview)
         elif action == "edit":
+            acquisition = home.get("purchaseDate"), home.get("purchasePrice")
             facts(home, params)
+            if acquisition != (home.get("purchaseDate"), home.get("purchasePrice")):
+                annual.check_purchase_edit(home)
         elif action == "archive":
             home["archived"] = True
         elif action.startswith("period_"):

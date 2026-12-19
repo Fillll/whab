@@ -17,6 +17,10 @@
 {% macro money(value, code) -%}
   <span data-private-currency="{{ code }}"><span data-private-amount>{{ 'Unknown' if value is none else exact_money(value, code) }}</span></span>
 {%- endmacro %}
+{% macro payment_details(p) -%}
+  {% set details = [p.get('payee'), p.get('period'), p.get('reference'), p.get('source')]|select|join(' · ') %}
+  {% if details %}<p>{{ details }}</p>{% endif %}
+{%- endmacro %}
 {% macro link(label, action, id=none) -%}
 <a class="button secondary" href="{{ url('accounts',properties=property_view,property_action=action,property_period=id) }}">{{ label }}</a>
 {%- endmacro %}

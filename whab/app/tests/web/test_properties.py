@@ -216,6 +216,7 @@ def test_private_pdfs_and_payments_survive_reopen(tmp_path, storage):
         assert result.status_code==200 and result.json()["data"]["matches"][0]["transactionId"]==tx
         form=body(service,maple)|{"action":"payment_set","parameters":{
             **ref,"budgetId":session.id,"currency":"USD","transactionId":tx,"amount":50000,"review":"confirmed",
+            "source":"ReceiptBlue","period":"PeriodQ4",
             "lines":[{"kind":"principal","amount":30000},{"kind":"escrow","amount":20000}],"requestId":"pay"}}
         code=client.post(path,json=form|{"preview":True}).json()["data"]["review"]["confirm"]
         form["parameters"]["confirm"]=code
@@ -248,6 +249,9 @@ def test_private_pdfs_and_payments_survive_reopen(tmp_path, storage):
         for headers in ({},{"X-WHAB-Page-Fragment":"1"}):
             activity=client.get(detail+"&property_action=activity",headers=headers)
             assert activity.status_code==200 and "closing.pdf" in activity.text and "Lender" in activity.text
+            report=client.get(detail+"&property_action=report&property_year=2024",headers=headers)
+            for page in (activity, report):
+                assert "<p>PeriodQ4 · ReceiptBlue</p>" in page.text
             edit=client.get(detail+"&property_action=payment_set&property_record="+payment["paymentId"],headers=headers)
             assert edit.status_code==200 and edit.text.count('name="portion"')==2 and "data-private-amount" in edit.text
             assert 'name="refundOf"' in edit.text and "Rent and rent refunds stay separate" in edit.text
@@ -329,3 +333,29 @@ def test_annual_worksheet_and_export_reopen_without_ledger_changes(tmp_path, sto
     with TestClient(other,base_url=BASE) as client:
         assert client.get(api,params=params).json()["data"]==packet.json()["data"]
         assert not other.state.ledger_service.transactions("personal")
+
+
+def test_optional_repair_details_render_independently(tmp_path):
+    session = BudgetSession.create(tmp_path, "sandbox", "Practice receipts", plugins=("property",))
+    app = create_app(settings=settings(tmp_path), budget_session=session)
+    path = f"/budgets/{session.id}"
+    with TestClient(app, base_url=BASE) as client:
+        service = app.state.ledger_service
+        home = create(service, "Maple")
+        account = service.add_account("personal", dict(name="Checking", currency="USD", balance=100000,
+                                      type="depository", subtype="checking", onBudget=True))
+        endpoint = path + "/api/property"
+        for key, value in (("source", "Blue receipt"), ("period", "Fall quarter")):
+            tx = service.add_transaction("personal", dict(accountId=account, date="2024-10-13", merchant="Repair shop",
+                                         amount=2500, categoryId=None))
+            fields = {"budgetId": session.id, "currency": "USD", "requestId": "repair-" + key,
+                      "propertyId": home["propertyId"], "accountId": home["accountId"], "transactionId": tx,
+                      "amount": 2500, "lines": [{"kind": "repair", "amount": 2500}], "review": "confirmed", key: value}
+            change = {"workspace": "personal", "revision": service.revision, "action": "payment_set", "parameters": fields}
+            preview = client.post(endpoint, json=change | {"preview": True})
+            fields["confirm"] = preview.json()["data"]["review"]["confirm"]
+            assert client.post(endpoint, json=change).status_code == 200
+        url = path + "/accounts?properties=" + home["propertyId"] + "&property_year=2024&property_action="
+        for action in ("activity", "report"):
+            page = client.get(url + action)
+            assert "<p>Blue receipt</p>" in page.text and "<p>Fall quarter</p>" in page.text

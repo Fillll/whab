@@ -19,7 +19,8 @@ DEDUCTIONS = ("interest", "county-tax", "insurance", "hoa", "repair", "maintenan
 
 def eligible_project(home, project, end):
     return (project["kind"] == "improvement" and project["review"] == "confirmed"
-            and project.get("cost", 0) > 0 and project.get("inService", "9999") <= end
+            and project.get("cost", 0) > 0
+            and (home.get("purchaseDate") or "1900-01-01") <= project.get("inService", "9999") <= end
             and (project.get("source") or any(d["targetId"] == project["projectId"] for d in home.get("documents", []))))
 
 
@@ -31,8 +32,16 @@ def change(home, action, params):
             raise StoreError("This property has no worksheet for that year.")
         return
     sheet = {k: v for k, v in params.items() if k not in ("propertyId", "accountId", "requestId", "budgetId", "currency")}
-    end = year + "-12-31"
-    purchase = home.get("purchaseDate", "1900-01-01") or "1900-01-01"
+    validate_acquisition(home, sheet)
+    for key in sheet.get("improvements", []):
+        if not eligible_project(home, activity.lookup(home, "project", key), year + "-12-31"):
+            raise StoreError("Choose a confirmed capital improvement with cost, source or PDF and an in-service date from purchase through year end.")
+    sheets[year] = sheet
+
+
+def validate_acquisition(home, sheet):
+    end = f"{sheet['year']}-12-31"
+    purchase = home.get("purchaseDate") or "1900-01-01"
     if purchase > end:
         raise StoreError("Choose a year on or after purchase.")
     if "conversionDate" in sheet and not purchase <= day(sheet["conversionDate"]) <= end:
@@ -41,10 +50,18 @@ def change(home, action, params):
                         (sheet.get("conversionLand"), sheet.get("conversionValue"))):
         if part is not None and total is not None and part > total:
             raise StoreError("Land cannot exceed the value of the entire property.")
-    for key in sheet.get("improvements", []):
-        if not eligible_project(home, activity.lookup(home, "project", key), end):
-            raise StoreError("Choose a confirmed capital improvement with cost, source or PDF and an in-service date by year end.")
-    sheets[year] = sheet
+
+
+def check_purchase_edit(home):
+    purchase = home.get("purchaseDate") or ""
+    earlier = {p["projectId"] for p in home.get("projects", []) if p.get("inService") and p["inService"] < purchase}
+    for year, sheet in home.get("worksheets", {}).items():
+        try:
+            validate_acquisition(home, sheet)
+            if earlier.intersection(sheet.get("improvements", [])):
+                raise StoreError("A selected improvement was in service before purchase.")
+        except StoreError as error:
+            raise StoreError(f"{error} Correct or remove the {year} worksheet before changing the purchase.") from error
 
 
 def basis(home, sheet, projects, end, missing):
@@ -92,9 +109,11 @@ def occupancy(home, start, end):
     for period in home["periods"]:
         first = period["start"]
         last = date.today().isoformat() if period["current"] else period["end"]
+        if (first and first > end) or (last and last < start):
+            continue
         if not first or not last:
             incomplete = True
-        elif first <= end and last >= start:
+        else:
             days[period["status"]] += (date.fromisoformat(min(last, end)) - date.fromisoformat(max(first, start))).days + 1
     return {"rentedDays": None if incomplete else days["rented"],
             "availableDays": None if incomplete else days["available"],

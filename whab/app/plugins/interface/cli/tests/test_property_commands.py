@@ -163,10 +163,16 @@ def test_agent_reads_previews_and_sends_exact_feature_commands(tmp_path, monkeyp
             annual("sale", *identity, *flags, "--price=30000000", "--sale-date", "2025-06-01", "--relief", "none")
             annual("export", "--portfolio", *flags)
             assert calls[-1] == ("export", {"portfolio":True, "year":2025})
-            annual("export", "maple", "--account-id=house", *flags)
-            assert calls[-1] == ("export", {"propertyId":"maple", "accountId":"house", "year":2025})
-            assert "account-id" in annual("export", "maple", *flags, fail=True)["error"]
-            assert "portfolio" in annual("export", "--portfolio", "--account-id=house", *flags, fail=True)["error"]
+            for account in (["--account-id=house"], ["--account-id", "house"]):
+                annual("export", "maple", *account, *flags)
+                assert calls[-1] == ("export", {"propertyId":"maple", "accountId":"house", "year":2025})
+            before = len(calls)
+            for invalid in (["maple"], ["--portfolio", "--account-id=house"],
+                            ["--portfolio", "--account-id="], ["--portfolio", "--account-id", ""],
+                            ["", "--account-id=house"], ["  ", "--account-id", "house"],
+                            ["maple", "--account-id="], ["maple", "--account-id", "  "]):
+                assert "account-id" in annual("export", *invalid, *flags, fail=True)["error"]
+            assert len(calls) == before
             annual("worksheet","set", *write, *flags, "--source","Review","--no-improvements","--land=10000","--dry-run")
             assert calls[-1][1]["parameters"]["improvements"] == []
             annual("worksheet","set", *write, *flags, "--source=Review", "--improvement", "roof","--improvement=boiler",

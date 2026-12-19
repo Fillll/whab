@@ -61,7 +61,7 @@
         {% if p.projectId %}<p>Project · {{ (a.projects|selectattr('projectId','equalto',p.projectId)|first).name }}</p>{% endif %}
         {% if p.refundOf %}<p>Reverses payment {{ p.refundOf[:8] }}</p>{% endif %}
         {% for item in p.lines %}<div class="property-bar"><span>{{ lines[item.kind] }}{% if item.label %} · {{ item.label }}{% endif %}</span>{{ money(item.amount,code) }}</div>{% endfor %}
-        {% if p.source or p.reference %}<p>{{ p.payee }} {{ p.period }} · {{ p.reference }} {{ p.source }}</p>{% endif %}
+        {{ payment_details(p) }}
         {{ buttons('payment',p.paymentId) }}
       </details>
     {% else %}<p>No payments linked yet.</p>{% endfor %}

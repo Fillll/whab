@@ -364,7 +364,12 @@ calendar-year payments. Annual cash uses the posting date and signed
 allocation amount, including refunds, deposits to escrow and principal.
 A later change to a linked posting flags it for reconciliation. The report
 omits those links from cash until corrected. Actual bills use their payment
-date, including escrow payouts. The covered period stays on the source record.
+date, including escrow payouts. Open a linked payment to check any saved
+payee, covered period, reference and source.
+
+Occupancy counts use only recorded days. A missing endpoint makes the counts
+unknown if the period could overlap the year or the sale's five-year window.
+A period known to fall entirely outside that window leaves the counts intact.
 
 ### Review a worksheet
 
@@ -376,6 +381,9 @@ the proposed report in `data.review`. A save returns the updated property
 and preserves prior events. `worksheet remove` accepts the same home,
 account, currency, year, revision and request ID guards without the
 assumptions. It clears just that worksheet. Archived homes are read-only.
+Before correcting the purchase date or price, correct or remove any worksheet
+that would precede acquisition, place conversion or a selected improvement
+before purchase, or assign more to land than the corrected price.
 
 The fictional Maple example assumes no rental use and no qualifying
 improvements. Money is in USD cents. Rates use basis points in the CLI,
@@ -428,7 +436,10 @@ This calculation does not replace the acquisition basis used for gain.
   ordinary repair or generic closing payment never increases basis by itself.
 - Use `property activity` to find `projectId`. Repeat `--improvement ID` for
   each documented capital improvement still in service. Each must have
-  confirmed status, cost, in-service date by year end and a source or PDF.
+  confirmed status, cost, an in-service date from purchase through year end
+  and a source or PDF. Earlier projects stay in history. If a correction
+  makes a selected project ineligible, basis and gain remain unknown until
+  you correct the project or review the worksheet.
   Review each cost net of reimbursements and avoid counting the same cost
   twice. Only project cost enters basis. Linked payments remain cash.
   Use `--no-improvements` for a confirmed empty set. Omitting both choices
