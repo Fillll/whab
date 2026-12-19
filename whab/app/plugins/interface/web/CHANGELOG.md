@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.99.0 — 2026-12-19
+
+PR: [#274](https://github.com/Fillll/whab/pull/274)
+
+- Open **Payments & projects** from one home to reconcile postings, review mortgage and escrow totals, update projects and manage supporting PDFs.
+
 ## 1.98.0 — 2026-12-19
 
 PR: [#273](https://github.com/Fillll/whab/pull/273)
