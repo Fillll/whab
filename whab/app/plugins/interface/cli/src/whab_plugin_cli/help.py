@@ -52,6 +52,7 @@ Discovery:
   whab BUDGET insights --help            discover reports and get chart data as JSON
   whab BUDGET plan --help                inspect spending, assign funds and choose rollover
   whab BUDGET account --help             inspect/classify by unique name or ID
+  whab BUDGET property --help            homes, history and manual valuations
   whab BUDGET bank --help                mappings, schedules and investments
   whab BUDGET import --help              importer-owned migration workflows
   whab BUDGET history --help             checkpoints and previewed undo/redo

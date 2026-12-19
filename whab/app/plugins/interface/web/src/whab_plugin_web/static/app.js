@@ -14,6 +14,7 @@ import {initTagFilters} from './transaction-tags.js';
 import {initTransactionRegister} from './transaction-register.js';
 import {hydrateCurrencyChoices, initAccountSettings, initSettingsCurrencyChoices} from './account-settings.js';
 import {initAccountList} from './account-list.js';
+import {initProperties} from './properties.js';
 import {initSidebarOrder} from './sidebar-order.js';
 import {bindLogos} from './logo-images.js';
 import {initAiCredentials} from './ai-credentials-settings.js';
@@ -655,6 +656,9 @@ function initPageControls(root = document) {
   initMonthlyInsights({root, monthUrl: month => pageUrl({month}), navigate: (url, focus = '[data-monthly-insight-filters] button[type="submit"]') =>
     accountNavigation.navigate(url, {focus})});
   initSubscriptionInsight(root);
+  const properties = root.querySelector('[data-properties]');
+  if (properties) initProperties(properties, {api, getContext, minorAmount, notify,
+    navigate: url => accountNavigation.navigate(url, {history: 'replace', refresh: true})});
   currentAccounts = initAccountList({root, api, updateFields: updateAccountFields, onDraft: () => accountNavigation.cancelPending()});
   monthRange = initMonthRange({root, async navigate(url, cancel, handle) {
     const handled = await accountNavigation.navigate(url, {onCancel: cancel, focus: `[data-range-handle="${handle}"]`});

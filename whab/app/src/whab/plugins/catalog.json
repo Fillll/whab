@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "host_version": "2.116.1",
+  "host_version": "2.117.0",
   "plugins": [
     {
       "api_version": 1,
@@ -149,7 +149,7 @@
       "state_version": 1,
       "support": "maintained",
       "verifications": [],
-      "version": "2.37.0"
+      "version": "2.38.0"
     },
     {
       "api_version": 1,
@@ -801,6 +801,47 @@
       "capabilities": [
         {
           "composition": "additive",
+          "name": "interface.api",
+          "version": 1
+        },
+        {
+          "composition": "additive",
+          "name": "property.portfolio",
+          "version": 1
+        }
+      ],
+      "conflicts": [],
+      "display_name": "Properties",
+      "distribution": "whab_plugin_property",
+      "documentation": "https://github.com/Fillll/whab/blob/70404c36fbb11ded35edb700671f72f43a5c53d8/whab/app/plugins/extension/property/README.md",
+      "entry_point": {
+        "group": "whab.plugins",
+        "name": "property",
+        "value": "whab_plugin_property.plugin:plugin"
+      },
+      "id": "property",
+      "legacy": false,
+      "lifecycle": "restart",
+      "live_support": "restart-required",
+      "maintainer": "Fillll",
+      "repository": "https://github.com/Fillll/whab",
+      "requires": [],
+      "requires_host": "whab>=2.117,<3",
+      "requires_python": ">=3.15,<3.16",
+      "security": "https://github.com/Fillll/whab/security/advisories/new",
+      "source": "whab/app/plugins/extension/property",
+      "state_upgrades": [],
+      "state_version": 1,
+      "support": "maintained",
+      "verifications": [],
+      "version": "1.0.0"
+    },
+    {
+      "api_version": 1,
+      "authority": "local",
+      "capabilities": [
+        {
+          "composition": "additive",
           "name": "categorization",
           "version": 1
         }
@@ -1155,7 +1196,7 @@
       "state_version": 1,
       "support": "maintained",
       "verifications": [],
-      "version": "1.97.1"
+      "version": "1.98.0"
     },
     {
       "api_version": 1,

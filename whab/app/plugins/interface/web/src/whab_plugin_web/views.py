@@ -357,6 +357,7 @@ def build_context(data, status, items, *, workspace, page, month, selected=None)
         "money": lambda value: display_money(value, currency),
         "sidebar_money": lambda value: sidebar_money(value, currency),
         "money_input": lambda value: money_input(value, currency),
+        "currency_input": money_input,
         "money_number": lambda value: money_number(value, currency),
         "valid_money": valid_money,
         "month_label": month_label,

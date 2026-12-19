@@ -120,6 +120,12 @@
     },
     {
       "schema_version": 1,
+      "id": "property",
+      "category": "extension",
+      "dependencies": []
+    },
+    {
+      "schema_version": 1,
       "id": "random-forest-categorization",
       "category": "automation",
       "dependencies": []

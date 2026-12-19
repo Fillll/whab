@@ -6235,3 +6235,47 @@ dialog.audit-panel {
 .access-plugin > small { max-width: 70px; }
 [data-access] .button { min-height: 40px; white-space: normal; }
 [data-access] .field-error { position: sticky; bottom: 0; background: var(--page); padding: 10px 0; }
+
+/* Accounts → Properties */
+.properties { max-width: 960px; margin: 0 auto; padding-bottom: 36px; overflow-wrap: anywhere; }
+.properties > .text-link { display: inline-flex; margin-bottom: 18px; min-height: 30px; align-items: center; }
+.properties .page-title-row { align-items: center; gap: 16px; margin-bottom: 22px; }
+.properties h1, .properties h2, .properties p, .properties dl, .properties dd { margin: 0; }
+.properties h2 { font-size: 17px; line-height: 1.4; }
+.properties p, .property-card-copy span, .properties dt, .properties small { color: var(--muted); font-size: 13px; line-height: 1.55; }
+.properties p { margin-top: 5px; }
+.properties .button, [data-properties-link] { text-decoration: none; }
+.property-totals, .property-facts, .property-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 17px; }
+.properties .property-totals { margin: 0 0 24px; padding: 20px; background: var(--current); border: 1px solid var(--line); border-radius: 12px; }
+.property-totals dd { font-size: clamp(20px, 2.3vw, 27px); line-height: 1.4; font-weight: 650; font-variant-numeric: tabular-nums; }
+.properties .property-facts { margin-top: 15px; }
+.property-facts dd { font-size: 14px; line-height: 1.6; }
+.property-block, .property-list:not(:empty) { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 16px; }
+.property-block { padding: 20px; }
+.property-card, .property-bar { display: flex; align-items: center; gap: 12px; justify-content: space-between; flex-wrap: wrap; }
+.property-card { color: var(--ink); font-size: 16px; text-decoration: none; padding: 18px 20px; border-radius: 10px; }
+.property-card[hidden], .property-fields [hidden] { display: none; }
+.property-card:hover { background: var(--row-hover); }
+.property-card + .property-card, .property-event { border-top: 1px solid var(--line); }
+.property-card-copy { flex: 1 1 160px; display: grid; gap: 4px; }
+.property-event { padding-top: 14px; margin-top: 14px; font-size: 14px; }
+.property-block summary { cursor: pointer; font-weight: 600; line-height: 1.7; }
+.property-block > .property-list { margin: 16px 0 0; }
+.properties .property-fields { grid-template-columns: repeat(2,minmax(0,1fr)); margin: 20px 0 26px; }
+.property-fields label, .property-search { display: block; font-size: 13px; font-weight: 550; }
+.property-search { max-width: 380px; margin-bottom: 16px; }
+.properties :is(input:not([type=checkbox]),select,textarea,.amount-privacy-reveal) { display: block; box-sizing: border-box; width: 100%; min-width: 0; min-height: 42px; margin-top: 7px; padding: 9px 12px; font: inherit; font-size: 15px; line-height: 1.4; font-weight: 400; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 7px; }
+.properties input[type=date] { appearance: none; }
+.property-fields .property-check { display: flex; align-items: center; gap: 6px; }
+.property-editor > .button-group { margin-top: 18px; }
+.properties .property-preview { color: var(--ink); padding: 14px; background: var(--accent); border-radius: 7px; }
+.properties .field-error { color: var(--action); margin-top: 12px; }
+.properties :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+@media (max-width: 640px) {
+  .properties .property-fields { grid-template-columns: 1fr; }
+  .property-card, .property-block, .properties .property-totals { padding: 15px; }
+  .property-card-copy { flex-basis: 100%; }
+  .properties .page-title-row { flex-wrap: wrap; align-items: start; }
+  .properties :is(input:not([type=checkbox]),select,textarea) { font-size: 16px; }
+  .properties .button { min-height: 42px; }
+}
