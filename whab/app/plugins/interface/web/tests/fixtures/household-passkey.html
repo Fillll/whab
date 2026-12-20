@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Household passkey layout regression</title>
+<h1>Household passkey layout</h1>
+<p>These examples use the Web template and stylesheet with scripts disabled in the preview. No setup request is sent.</p>
+<ol></ol>
+<script type="module">
+const web = '../../src/whab_plugin_web/';
+const response = await fetch(web + 'templates/household-entry.html');
+if (!response.ok) throw new Error('Serve the Web plugin folder to load the template.');
+const markup = (await response.text()).replace(/<script\b[^>]*>.*?<\/script>/gs, '')
+  .replaceAll('/access/logo.svg', web + 'static/logo.svg')
+  .replace('/access/entry.css', web + 'static/household-entry.css');
+const verify = 'Verify once with your new passkey to finish setup.';
+const steps = [
+  ['Create passkey', 'Create the passkey for the budget you confirmed.', true],
+  ['Verify and open budget', verify, true],
+  ['Create passkey', 'Use this device to create your passkey.', false],
+  ['Verify new passkey', verify, false],
+  ['Continue with passkey', 'Confirm sign-in on this device.', false],
+];
+for (const width of [1280, 500, 375, 320]) {
+  const frame = document.createElement('iframe');
+  frame.setAttribute('sandbox', 'allow-same-origin');
+  frame.width = width;
+  frame.height = 480;
+  frame.title = 'Passkey layout at ' + width + ' px';
+  const ready = new Promise(resolve => frame.onload = resolve);
+  frame.srcdoc = markup;
+  document.body.append(frame);
+  await ready;
+  const doc = frame.contentDocument;
+  const get = id => doc.getElementById(id);
+  const status = doc.querySelector('[role="status"]'), prove = get('prove'), timer = get('remaining');
+  const rect = el => el.getBoundingClientRect();
+  const axis = box => box.left + box.width / 2;
+  const centered = el => {
+    const range = doc.createRange();
+    range.selectNodeContents(el);
+    const lines = [...range.getClientRects()];
+    return lines.length && lines.every(line => Math.abs(axis(line) - axis(rect(prove))) < 1);
+  };
+  get('start').hidden = get('waiting').hidden = true;
+  prove.hidden = false;
+  for (const [label, instruction, timed] of steps) {
+    status.textContent = instruction;
+    prove.textContent = label;
+    get('pairing').hidden = get('cancel').hidden = !timed;
+    timer.textContent = timed ? 'Expires in 9:59' : '';
+    const gap = rect(prove).top - rect(timed ? timer : status).bottom;
+    const aligned = centered(status) && centered(prove) && (!timed ||
+      (centered(timer) && centered(get('cancel')) && rect(timer).top > rect(status).bottom));
+    const ok = aligned && gap >= 16 && gap <= 24 && doc.documentElement.scrollWidth <= width;
+    const result = document.createElement('li');
+    result.textContent = [width + ' px', label, timed ? 'Timed' : 'Untimed', gap + ' px gap', ok ? 'PASS' : 'FAIL'].join(' · ');
+    document.querySelector('ol').append(result);
+  }
+  frame.remove();
+}
+document.title = document.querySelector('ol').textContent.includes('FAIL') ? 'FAIL' : 'PASS';
+</script>
+</html>
