@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.119.1 — 2026-12-19
+
+PR: [#276](https://github.com/Fillll/whab/pull/276)
+
+- Bundle Web 1.100.1 or later so the register shows Transaction history beside the date.
+
 ## 2.119.0 — 2026-12-19
 
 PR: [#275](https://github.com/Fillll/whab/pull/275)

@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.100.1 — 2026-12-19
+
+PR: [#276](https://github.com/Fillll/whab/pull/276)
+
+- Move Transaction history from Payee to the start of Date on saved rows. Keep the calendar, selection and transfer actions separate. Restore keyboard focus to the same transaction when history closes.
+
 ## 1.100.0 — 2026-12-19
 
 PR: [#275](https://github.com/Fillll/whab/pull/275)
