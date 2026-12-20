@@ -75,8 +75,8 @@ def fragment(client, path, **headers):
     assert not [attrs for _, attrs in markup.tags if attrs.get("class") in {"sidebar", "topbar", "app-shell"}]
     register_dialogs = {"data-transaction-receipt-dialog", "data-transfer-panel"}
     if "/transactions/" in path:
-        register_dialogs.update({"data-tag-picker", "data-tag-editor"})
-        for marker in ("data-tag-picker", "data-tag-editor"):
+        for marker in ("data-tag-picker", "data-tag-editor", "data-register-filters"):
+            register_dialogs.add(marker)
             assert sum(tag == "dialog" and marker in attrs for tag, attrs in markup.tags) == 1
     elif "/insights/" in path and "insight_report=" in path:
         register_dialogs.add("data-tag-picker")
@@ -98,6 +98,13 @@ def test_every_view_fragment_matches_full_page_context_and_runtime_assets(client
     full = client.get(path)
     response, markup = fragment(client, path)
     parsed_full = PageMarkup(full.text)
+    for parsed in (parsed_full, markup):
+        dialogs = [attrs for tag, attrs in parsed.tags if tag == "dialog" and "data-register-filters" in attrs]
+        assert len(dialogs) == (1 if page == "transactions" else 0)
+        if dialogs:
+            assert dialogs[0]["aria-labelledby"] == "column-filter-title" and "open" not in dialogs[0]
+            assert sum(attrs.get("id") == "column-filter-title" for _, attrs in parsed.tags) == 1
+            assert sum("data-filter-form" in attrs for _, attrs in parsed.tags) == 1
     data = markup.fragments[0]
     expected = parsed_full.transaction_context if page == "transactions" else full_context(full)
     assert data["context"] == expected
@@ -141,6 +148,9 @@ def test_transaction_fragment_keeps_exact_selection_dates_search_and_requested_p
     assert urlsplit(context["canonicalUrl"]).path == "/budgets/my-budget/transactions/2026-10"
     legacy = client.get(path, headers={"X-WHAB-Transactions-Fragment": "1"})
     assert PageMarkup(legacy.text).transaction_context == context
+    assert legacy.text.count("data-register-filters") == 1
+    summary = client.get(path, headers={"X-WHAB-Transactions-Fragment": "summary"})
+    assert summary.status_code == 200 and "data-register-filters" not in summary.text
     assert client.get(context["canonicalUrl"], headers=FRAGMENT).status_code == 200
 
 
@@ -209,6 +219,8 @@ def test_generic_marker_precedes_old_fragment_markers_and_full_pages_stay_defaul
         old = client.get(path, headers={"X-WHAB-Budget-Fragment": "1"})
         assert 'class="budget-planner"' in old.text and not PageMarkup(old.text).fragments
     if page == "transactions":
+        _, combined = fragment(client, path, **{"X-WHAB-Transactions-Fragment": "payees"})
+        assert combined.fragments[0]["context"] == generic.fragments[0]["context"]
         for marker in ("1", "summary"):
             old = client.get(path, headers={"X-WHAB-Transactions-Fragment": marker})
             assert old.headers["X-WHAB-Transactions-Fragment"] == marker

@@ -1,5 +1,5 @@
 /* Keep the app shell in place while fetching server-rendered views. */
-import {getContext, pagePath, parsePageRoute, updateContext} from './client.js';
+import {getContext, pagePath, parsePageRoute, registerQueryFits, updateContext} from './client.js';
 
 function sameBudget(source, target, context) {
   if (source === target) return true;
@@ -26,10 +26,18 @@ export function isPageDestination(target, current, context = {}) {
     !target.hash && !target.username && !target.password);
 }
 
+function registerKeys(...urls) {
+  const keys = new Set(['sort', 'tag', 'exclude_tag', 'untagged']);
+  for (const url of urls) for (const key of url.searchParams.keys()) {
+    if (key.startsWith('tx_') && key !== 'tx_page') keys.add(key);
+  }
+  return keys;
+}
+
 export function preserveTransactionFilters(target, current) {
   if (parsePageRoute(current)?.page !== 'transactions') return target;
   target.searchParams.delete('tx_page');
-  for (const key of ['period', 'start_date', 'end_date', 'review', 'all_dates', 'q']) {
+  for (const key of ['period', 'start_date', 'end_date', 'review', 'all_dates', 'q', ...registerKeys(target, current)]) {
     target.searchParams.delete(key);
     for (const value of current.searchParams.getAll(key)) target.searchParams.append(key, value);
   }
@@ -38,6 +46,12 @@ export function preserveTransactionFilters(target, current) {
 
 export function matchesTransactionFilters(target, context) {
   const params = target.searchParams;
+  if (context.canonicalUrl) {
+    const canonical = new URL(context.canonicalUrl, target);
+    for (const key of registerKeys(target, canonical)) {
+      if (JSON.stringify(params.getAll(key)) !== JSON.stringify(canonical.searchParams.getAll(key))) return false;
+    }
+  }
   if (context.transactionSearch !== undefined && context.transactionSearch !== (params.get('q') || '')) return false;
   if (context.transactionRequestedPage !== undefined && context.transactionRequestedPage !== (params.get('tx_page') ?? '1')) return false;
   const accounts = [...new Set(params.getAll('accounts'))].sort();
@@ -184,6 +198,10 @@ export function initAccountNavigation({beginInsights = () => null, onReplace = (
       (expected?.page !== 'transactions' || parsePageRoute(displayed)?.page !== 'transactions');
     if (disposed || !(generic ? isPageDestination(target, displayed, getContext()) : isAccountDestination(target, displayed, getContext()))) return false;
     // A count refresh belongs to the displayed register and returns false if canceled.
+    if (expected.page === 'transactions' && !registerQueryFits(target)) {
+      notify('Too many transaction filters. Choose fewer items or whole groups.');
+      return true;
+    }
     if (summary && (!refresh || target.href !== displayedTarget.href)) return false;
     if (!refresh && target.href === displayed.href) {
       request += 1;

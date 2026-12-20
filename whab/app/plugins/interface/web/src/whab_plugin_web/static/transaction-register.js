@@ -6,6 +6,7 @@ import {initTransactionGrid, parseRegisterAmount} from './transaction-grid.js';
 import {initTransactionMemos} from './transaction-memos.js';
 import {initTransactionStream} from './transaction-stream.js';
 import {initTagEditor} from './transaction-tags.js';
+import {initColumnFilters} from './transaction-filters.js';
 import {initTransactionColumns} from './transaction-columns.js';
 import {bindLogos} from './logo-images.js';
 import {initTransferMatches} from './transfer-matches.js';
@@ -272,10 +273,14 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
     },
   });
   function needsRescan(patch) {
-    const sorted = new URL(location.href).searchParams.getAll('sort').map(value => value.split(':')[0]);
+    const params = new URL(location.href).searchParams;
+    const sorted = params.getAll('sort').map(value => value.split(':')[0]);
     const fields = {categoryId:'category', accountId:'account'};
     return 'date' in patch || 'accountId' in patch ||
       Boolean(displayedSearch && ('merchant' in patch || 'note' in patch)) ||
+      'merchant' in patch && (params.has('tx_payee') || params.has('tx_except_payee')) || 'note' in patch && params.has('tx_memo') ||
+      'amount' in patch && (params.has('tx_min') || params.has('tx_max')) ||
+      'categoryId' in patch && ['tx_category', 'tx_group', 'tx_uncategorized'].some(key => params.has(key)) ||
       displayedReview !== 'all' && 'reviewed' in patch ||
       Object.keys(patch).some(key => sorted.includes(fields[key] || key));
   }
@@ -351,7 +356,13 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
   }
   function applyFilters(changes, focus) {
     pendingFilters = {...pendingFilters, ...(paged ? {q: search.value} : {}), ...changes, review: reviewFilter.dataset.reviewState || 'all'};
-    void go(pageUrl(pendingFilters), focus);
+    const url = pageUrl(pendingFilters);
+    if (filters && !filters.fits(url)) {
+      editStarted();
+      notify('Too many transaction filters. Choose fewer items or whole groups.');
+      return;
+    }
+    void go(url, focus);
   }
   function refreshAfterMutation(retry = false) {
     refreshNeeded = true;
@@ -400,6 +411,19 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
     applyFilters({accounts}, '#account-filter-toggle');
   });
   const periodPicker = initPeriodPicker(root, changes => applyFilters(changes, '#transaction-period-toggle'));
+  const filters = root.querySelector('[data-register-filters]') && initColumnFilters(root, {
+    current() {
+      const url = new URL(pendingRegisterUrl || pendingDestination() || location.href, location.href);
+      if (search.value) url.searchParams.set('q', search.value);
+      else url.searchParams.delete('q');
+      return url;
+    },
+    apply(url, focus) {
+      clearTimeout(searchTimer);
+      searchTimer = null;
+      void go(url, focus);
+    },
+  });
   for (const link of root.querySelectorAll('[data-transaction-sort], [data-transaction-month]')) listen(link, 'click', event => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -846,6 +870,7 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'The receipt could not be saved.');
       markReceipt(row, method === 'PUT');
+      if (new URL(location.href).searchParams.has('tx_receipt')) stream?.mutation(true);
       receiptFile.value = '';
       onMutation();
       await loadReceipt(row);
@@ -969,6 +994,7 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
     memos?.dispose();
     grid.dispose();
     tagEditor?.dispose();
+    filters?.dispose();
     columns.dispose();
     transfers.dispose();
     categoryBatch.dispose();

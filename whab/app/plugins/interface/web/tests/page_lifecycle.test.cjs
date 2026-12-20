@@ -94,7 +94,7 @@ function harness(initial = 'budget') {
     updateAccountFields() {},
     initAccountList() {return {dirty: false, flush: async () => true, dispose() {}};},
     initMonthRange() {return {dispose() {}};},
-    initTagFilters() {},
+    initTagFilters() {}, registerQueryFits: () => true,
     initInsightMonths() {},
     initPaceControls() {},
     initMonthlyInsights() {},

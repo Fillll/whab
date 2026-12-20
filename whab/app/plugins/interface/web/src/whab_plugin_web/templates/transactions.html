@@ -7,9 +7,26 @@
 {% set review_state = transaction_review_filter|default('all') %}
 {% set review_labels = {'all': 'All', 'needs-review': 'Needs review', 'reviewed': 'Reviewed'} %}
 {% set next_review_labels = {'all': 'Needs review', 'needs-review': 'Reviewed', 'reviewed': 'All'} %}
+{% set params = request.query_params %}
+{% set filtered = {
+  'date': filter_period != 'all', 'account': selected_ids, 'reviewed': review_state != 'all',
+  'merchant': 'tx_payee' in params or 'tx_except_payee' in params or 'tx_no_payees' in params,
+  'category': 'tx_category' in params or 'tx_group' in params or 'tx_uncategorized' in params or 'tx_no_categories' in params,
+  'tags': 'tag' in params or 'exclude_tag' in params or 'untagged' in params,
+  'note': params.get('tx_memo'), 'amount': 'tx_min' in params or 'tx_max' in params,
+  'receipt': params.get('tx_receipt')
+} %}
+{% macro filter_button(field, label) %}
+  <button class="transaction-filter-trigger" type="button" data-column-filter="{{ field }}"{% if filtered.get(field) %} data-filter-active{% endif %}
+          aria-haspopup="dialog" aria-label="Filter {{ label }}{% if filtered.get(field) %}, active{% endif %}" title="Filter {{ label }}{% if filtered.get(field) %} · Active{% endif %}">
+    {% if field == 'receipt' %}{{ icon('image', 14) }}{% endif %}
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"><path d="M1.5 2.5h13l-5 6V13l-3 1V8.5z"/></svg>
+  </button>
+{% endmacro %}
 {% macro sort_heading(field, label) %}
   {% set sort = register.sorts[field] %}
-  <a class="transaction-sort" data-transaction-sort="{{ field }}" href="{{ sort.url }}" aria-label="{{ label }}: {{ sort.direction }}{% if sort.priority %}, priority {{ sort.priority }}{% endif %}. Sort {{ sort.next }}" title="{{ label }}: {{ sort.direction }}. Click for {{ sort.next }}">{{ 'R' if field == 'reviewed' else label }}{% if sort.direction != 'none' %}<span class="transaction-sort-indicator" aria-hidden="true">{{ '↑' if sort.direction == 'asc' else '↓' }}{% if register.sort_count > 1 %}<small>{{ sort.priority }}</small>{% endif %}</span>{% endif %}</a>
+  <a class="transaction-sort" data-transaction-sort="{{ field }}" href="{{ sort.url }}" aria-label="{{ label }}: {{ sort.direction }}{% if sort.priority %}, priority {{ sort.priority }}{% endif %}. Sort {{ sort.next }}" title="{{ label }}: {{ sort.direction }}. Click for {{ sort.next }}"><span class="transaction-sort-label">{{ 'R' if field == 'reviewed' else label }}</span>{% if sort.direction != 'none' %}<span class="transaction-sort-indicator" aria-hidden="true">{{ '↑' if sort.direction == 'asc' else '↓' }}{% if register.sort_count > 1 %}<small>{{ sort.priority }}</small>{% endif %}</span>{% endif %}</a>
+  {{ filter_button(field, label) }}
 {% endmacro %}
 {% macro resize_handle(field, label) %}<button type="button" class="transaction-column-resize" data-resize-column="{{ field }}" role="separator" aria-orientation="vertical" aria-label="Resize {{ label }} column" aria-valuemin="100" aria-valuemax="1000" aria-describedby="transaction-resize-help" title="Drag to resize {{ label }} · Double-click to reset"></button>{% endmacro %}
 {% macro memo_cell(transaction=none) %}
@@ -64,7 +81,7 @@
     {% if month_links.previous %}<a class="icon-button" data-transaction-month href="{{ month_links.previous }}" aria-label="Previous transaction month" title="Previous month">{{ icon('chevron-left', 16) }}</a>{% else %}<button class="icon-button" disabled aria-label="Previous transaction month">{{ icon('chevron-left', 16) }}</button>{% endif %}
   <div class="transaction-period-filter" data-period-picker>
     <button class="account-picker-toggle" id="transaction-period-toggle" type="button" aria-label="Transaction period: {{ period_label }}" aria-expanded="false" aria-controls="transaction-period-options"><span data-period-label>{{ period_label }}</span>{{ icon('chevron-down',14) }}</button>
-    <div id="transaction-period-options" class="transaction-period-popup" data-period-popup hidden>
+    <div id="transaction-period-options" class="transaction-period-popup" role="dialog" aria-label="Choose transaction dates" data-period-popup hidden>
       <div class="transaction-period-presets">
         <button type="button" data-period-choice="all" aria-pressed="{{ 'true' if filter_period == 'all' else 'false' }}">All</button>
         <button type="button" data-period-choice="current-month" aria-pressed="{{ 'true' if filter_period == 'current-month' else 'false' }}">This month</button>
@@ -86,7 +103,9 @@
   {% include 'tag-filter.html' %}
   <button class="filter-button transaction-review-filter" id="review-filter" type="button" data-review-state="{{ review_state }}" aria-label="Review status: {{ review_labels[review_state] }}. Click for {{ next_review_labels[review_state] }}."><span class="transaction-review-letter" data-review-letter aria-hidden="true">R</span><span data-review-label>{{ review_labels[review_state] }}</span></button>
 </div>
-<span id="transaction-count" class="transaction-count" role="status">{{ '{:,}'.format(register.count) }}{% if register.count != register.total %} of {{ '{:,}'.format(register.total) }}{% endif %} {{ 'transaction' if register.count == register.total == 1 else 'transactions' }}</span>
+<div class="transaction-count-tools"><span id="transaction-count" class="transaction-count" role="status">{{ '{:,}'.format(register.count) }}{% if register.count != register.total %} of {{ '{:,}'.format(register.total) }}{% endif %} {{ 'transaction' if register.count == register.total == 1 else 'transactions' }}</span>
+{% if register.search or filtered.values()|select|list %}<button class="text-link" type="button" data-clear-register-filters>Clear filters</button>{% endif %}
+</div>
 <span class="sr-only" data-stream-loaded>{{ register.rows|length }} loaded</span>
 <div class="button-group transaction-toolbar-actions">
   <button class="button secondary transaction-help-button" type="button" data-dialog="transaction-help-dialog"
@@ -97,6 +116,7 @@
 </div>
 </div>
 {% include 'tag-editor.html' %}
+{% include 'transaction-filters.html' %}
 <dialog class="modal transfer-workspace" data-transfer-panel aria-labelledby="transfer-matches-title">
   <header class="modal-heading">
     <h2 id="transfer-matches-title" tabindex="-1">Transfers</h2>
@@ -122,7 +142,7 @@
 <div class="transaction-feedback" data-transaction-feedback hidden role="status"><span data-transaction-feedback-text></span><div class="button-group"><button class="text-link" type="button" data-transaction-retry>Retry save</button><button class="text-link" type="button" data-transaction-discard aria-describedby="transaction-discard-help">Discard local edits &amp; reload</button></div><small id="transaction-discard-help">Discards all unsaved edits in this view and reloads saved data. Saved changes are kept. Wait for active saves or resolve unconfirmed bulk/transfer requests first.</small></div>
 <span class="sr-only" data-transaction-save-status aria-live="polite"></span>
 <template data-transaction-accounts>{% for choice in transaction_accounts %}<option value="{{ choice.id }}"{% if choice.closed|default(false) %} data-account-closed{% endif %}>{{ choice.name }}{% if choice.closed|default(false) %} · Closed{% endif %}</option>{% endfor %}</template>
-<template data-transaction-categories>{% for group in groups %}<optgroup label="{{ group.name }}">{% for row in group.rows %}<option value="{{ row.category.id }}" data-category-kind="{{ row.category.kind|default('expense') }}">{{ category_labels[row.category.id] }}</option>{% endfor %}</optgroup>{% endfor %}</template>
+<template data-transaction-categories>{% for group in groups %}<optgroup label="{{ group.name }}" data-filter-group="{{ group.id }}">{% for row in group.rows %}<option value="{{ row.category.id }}" data-filter-name="{{ row.category.name }}" data-category-kind="{{ row.category.kind|default('expense') }}">{{ category_labels[row.category.id] }}</option>{% endfor %}</optgroup>{% endfor %}</template>
 <form id="transaction-create-form" data-transaction-create hidden></form>
 <span class="sr-only" id="transaction-resize-help">Resize with left and right arrows, Shift for larger steps. Home or double-click resets the column. Escape cancels a drag. Widths are saved in this browser.</span>
 <div class="table-scroll transactions-scroll" role="region" aria-labelledby="transaction-title" tabindex="0">
@@ -131,14 +151,14 @@
       <th class="transaction-select-cell" scope="col"><span class="sr-only">Multi-select</span><input type="checkbox" data-select-all aria-label="Select loaded transactions" title="Multi-select"></th>
       <th scope="col" class="date-cell" aria-sort="{{ 'ascending' if register.sorts['date'].direction == 'asc' else 'descending' if register.sorts['date'].direction == 'desc' else 'none' }}">{{ sort_heading('date', 'Date') }}</th>
       {% if show_account_column %}<th scope="col" class="account-cell" aria-sort="{{ 'ascending' if register.sorts['account'].direction == 'asc' else 'descending' if register.sorts['account'].direction == 'desc' else 'none' }}">{{ sort_heading('account', 'Account') }}{{ resize_handle('account', 'Account') }}</th>{% endif %}
-      <th class="transaction-receipt-cell" scope="col"><span class="sr-only">Receipt</span><span title="Receipt">{{ icon('image', 14) }}</span></th>
+      <th class="transaction-receipt-cell" scope="col">{% if client_context.receiptFiltering %}{{ filter_button('receipt', 'Receipt') }}{% else %}<span class="sr-only">Receipt</span><span title="Receipt">{{ icon('image', 14) }}</span>{% endif %}</th>
       <th scope="col" aria-sort="{{ 'ascending' if register.sorts['merchant'].direction == 'asc' else 'descending' if register.sorts['merchant'].direction == 'desc' else 'none' }}">{{ sort_heading('merchant', 'Payee') }}{{ resize_handle('merchant', 'Payee') }}</th>
       <th scope="col" class="transaction-category-cell" aria-sort="{{ 'ascending' if register.sorts['category'].direction == 'asc' else 'descending' if register.sorts['category'].direction == 'desc' else 'none' }}">{{ sort_heading('category', 'Category') }}{{ resize_handle('category', 'Category') }}</th>
-      <th class="transaction-tags-cell" scope="col">Tags{{ resize_handle('tags', 'Tags') }}</th>
+      <th class="transaction-tags-cell" scope="col" aria-sort="{{ 'ascending' if register.sorts.tags.direction == 'asc' else 'descending' if register.sorts.tags.direction == 'desc' else 'none' }}">{{ sort_heading('tags', 'Tags') }}{{ resize_handle('tags', 'Tags') }}</th>
       <th class="transaction-memo-cell" scope="col" aria-sort="{{ 'ascending' if register.sorts['note'].direction == 'asc' else 'descending' if register.sorts['note'].direction == 'desc' else 'none' }}">{{ sort_heading('note', 'Memo') }}{{ resize_handle('note', 'Memo') }}</th>
       <th scope="col" class="amount-cell" aria-sort="{{ 'ascending' if register.sorts['amount'].direction == 'asc' else 'descending' if register.sorts['amount'].direction == 'desc' else 'none' }}">{{ sort_heading('amount', 'Amount') }}</th>
       <th scope="col" class="transaction-currency-cell" aria-sort="{{ 'ascending' if register.sorts['currency'].direction == 'asc' else 'descending' if register.sorts['currency'].direction == 'desc' else 'none' }}">{{ sort_heading('currency', 'Currency') }}</th>
-      <th scope="col" class="transaction-review-cell">{{ sort_heading('reviewed', 'Reviewed') }}</th>
+      <th scope="col" class="transaction-review-cell" aria-sort="{{ 'ascending' if register.sorts.reviewed.direction == 'asc' else 'descending' if register.sorts.reviewed.direction == 'desc' else 'none' }}">{{ sort_heading('reviewed', 'Reviewed') }}</th>
     </tr></thead>
     <tbody>
       <tr class="transaction-draft-row" data-new-transaction hidden>
@@ -202,7 +222,7 @@
   </table>
   <div class="transaction-stream-status" data-transaction-stream role="status" aria-live="polite"><span data-stream-status></span><button class="text-link" type="button" data-stream-retry hidden>Retry loading</button></div>
 </div>
-{% if not register.count %}<div class="empty-state"><span>{{ icon('transactions', 28) }}</span><h2>{{ 'No matching transactions' if register.total else 'No transactions here yet' }}</h2><p>{{ 'Try another search or review filter.' if register.total else 'This account has no transactions.' if transaction_all_dates and selected_account else 'No transactions match these filters.' if transaction_all_dates else 'Try another month.' if data.accounts else 'Connect a bank account to import transactions.' }}</p></div>{% endif %}
+{% if not register.count %}<div class="empty-state"><span>{{ icon('transactions', 28) }}</span><h2>{{ 'No matching transactions' if register.total else 'No transactions here yet' }}</h2><p>{{ 'Change or clear the filters to see more transactions.' if register.total else 'This account has no transactions.' if transaction_all_dates and selected_account else 'No transactions match these filters.' if transaction_all_dates else 'Try another month.' if data.accounts else 'Connect a bank account to import transactions.' }}</p></div>{% endif %}
 <section id="transaction-memo-reader" class="transaction-memo-reader" popover="manual" role="dialog" aria-labelledby="transaction-memo-title" hidden>
   <header>
     <h2 id="transaction-memo-title"></h2>

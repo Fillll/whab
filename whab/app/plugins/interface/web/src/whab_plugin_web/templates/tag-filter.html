@@ -17,6 +17,7 @@
   <label class="tag-check"><input type="checkbox" data-untagged>Transactions without tags</label>
   <p class="tag-hint">Include any selected tag. Exclusions take priority. Clear all choices to see every transaction.</p>
   {% if page == 'transactions' %}
+  <p class="field-error" data-tag-limit role="alert" hidden>Too many filter values. Choose fewer tags or clear other filters first.</p>
   <label class="tag-check"><input type="checkbox" data-tag-column>Show Tags column</label>
   {% endif %}
   <footer>

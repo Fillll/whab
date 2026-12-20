@@ -82,7 +82,7 @@ def transaction_window(transactions, request, projection=None):
     page, pages = projection["page"], projection["pages"]
     ordering = params.getlist("sort")
     sorts = {}
-    for field in ("date", "account", "merchant", "category", "note", "amount", "currency", "reviewed"):
+    for field in ("date", "account", "merchant", "category", "tags", "note", "amount", "currency", "reviewed"):
         active = next((item for item in ordering if item.split(":")[0] == field), None)
         direction = active.split(":")[1] if active else "none"
         following = f"{field}:asc" if not active else f"{field}:desc" if direction == "asc" else None

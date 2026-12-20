@@ -722,7 +722,7 @@ def create_app(store=None, settings=None, plugins=None, bank_services=None, *, b
                 store, leased_banks, bank_stores, registry, templates, settings.plaid_env, visual_ui,
                 plugin_manager=plugin_manager,
                 budget_name=budget_session.name if budget_session else "My budget",
-                service=service, preferences=view_preferences,
+                service=service, preferences=view_preferences, receipts=receipt_service,
             )
         )
         # The private listener reuses this ledger's visual and preference services.
@@ -734,6 +734,7 @@ def create_app(store=None, settings=None, plugins=None, bank_services=None, *, b
                     store, {}, {}, registry, templates, settings.plaid_env, visual_ui,
                     budget_name=display_name or (budget_session.name if budget_session else "My budget"),
                     service=service, preferences=view_preferences, household=True, household_demo=demo,
+                    receipts=receipt_service,
                 ),
             )
         app.state.household_routes = household_routes

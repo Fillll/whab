@@ -41,13 +41,14 @@ export function tagQuery(url, choices, untagged) {
   return url;
 }
 
-export function initTagFilters(root, context, navigate) {
+export function initTagFilters(root, context, navigate, fits) {
   for (const button of root.querySelectorAll('[data-tag-filter]')) {
     if (initialized.has(button)) continue;
     initialized.add(button);
     const dialog = button.nextElementSibling;
     const list = dialog.querySelector('[data-tag-options]');
     const untagged = dialog.querySelector('[data-untagged]');
+    const error = dialog.querySelector('[data-tag-limit]');
     const reset = searchOptions(dialog);
     const choices = new Map();
     function choose(option, mode) {
@@ -57,6 +58,7 @@ export function initTagFilters(root, context, navigate) {
       }
     }
     button.addEventListener('click', () => {
+      if (error) error.hidden = true;
       choices.clear();
       list.replaceChildren();
       const params = new URL(location.href).searchParams;
@@ -97,6 +99,7 @@ export function initTagFilters(root, context, navigate) {
     dialog.querySelector('[data-tag-close]').addEventListener('click', () => dialog.close());
     dialog.querySelector('[data-tag-apply]').addEventListener('click', async () => {
       const url = tagQuery(new URL(location.href), choices, untagged.checked);
+      if (error && !fits(url)) {error.hidden = false; return;}
       dialog.close();
       if (!(await navigate(url))) location.assign(url);
     });
@@ -111,9 +114,9 @@ export function visibleTags(width, widths) {
     used += widths[i] + (i ? 4 : 0);
     if (used > width) {
       let count = i;
-      while (count > 1 && used - widths[count] - 4 + 18 + String(widths.length - count).length * 8 > width) {
-        used -= widths[count] + 4;
-        count--;
+      used -= widths[i] + 4;
+      while (count > 1 && used + 4 + 18 + String(widths.length - count).length * 7 > width) {
+        used -= widths[--count] + 4;
       }
       return Math.max(1, count);
     }
@@ -130,11 +133,18 @@ export function initTagEditor({root, columns, api, context, workspace, notify, f
   const reset = searchOptions(dialog);
   const controller = new AbortController();
   const resize = new ResizeObserver(entries => {
-    for (const {target, contentRect} of entries) {
-      if (!contentRect.width) continue;
+    // Measure natural sizes together, before flex shrinking and ellipsis.
+    const cells = entries.filter(entry => entry.contentRect.width).map(({target, contentRect}) => {
       const items = [...target.querySelectorAll('.tag-pill')];
+      target.setAttribute('data-measuring', '');
       for (const item of items) item.hidden = false;
-      const count = visibleTags(contentRect.width, items.map(item => item.scrollWidth + 2));
+      return {target, items, width: contentRect.width};
+    });
+    for (const cell of cells) {
+      cell.count = visibleTags(cell.width, cell.items.map(item => item.getBoundingClientRect().width));
+    }
+    for (const {target, items, count} of cells) {
+      target.removeAttribute('data-measuring');
       items.forEach((item, i) => {item.hidden = i >= count;});
       const more = target.querySelector('.tag-more');
       more.hidden = count === items.length;

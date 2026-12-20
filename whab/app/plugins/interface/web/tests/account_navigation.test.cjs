@@ -709,3 +709,18 @@ test('failed background count transport preserves the mounted register and selec
   assert.equal(state.navigator.pendingDestination(), null);
   assert.match(state.notices[0], /Saved rows stay visible/);
 });
+
+test('account changes and sidebar refresh validate every repeated register choice in order', () => {
+  const {context} = harness();
+  const source = new URL(first + '&sort=tags:desc&sort=amount:asc&tx_payee=Two&tx_payee=One&tx_group=g&tx_category=a&tx_category=b&tx_min=-2.34&tx_receipt=yes&tag=one&tag=two&exclude_tag=three&untagged=1&tx_page=9');
+  const target = context.preserveTransactionFilters(new URL(second + '&tx_memo=stale&tx_category=old'), source);
+  assert.equal(target.searchParams.get('account'), 'second');
+  assert(!target.searchParams.has('tx_memo') && !target.searchParams.has('tx_page'));
+  for (const key of ['tx_payee', 'tx_group', 'tx_category', 'tx_min', 'tx_receipt', 'sort', 'tag', 'exclude_tag', 'untagged']) {
+    assert.deepEqual(target.searchParams.getAll(key), source.searchParams.getAll(key));
+    const mismatch = new URL(target);
+    mismatch.searchParams.delete(key);
+    assert.equal(context.matchesTransactionFilters(target, {canonicalUrl: mismatch.href}), false);
+  }
+  assert(context.matchesTransactionFilters(target, {canonicalUrl: target.href}));
+});

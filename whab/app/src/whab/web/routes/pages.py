@@ -29,12 +29,12 @@ from whab.web.plugin_snapshot import build_snapshot, prior_calendar_previews
 from whab.web.properties import properties, property_router
 from whab.web.schemas import valid_month
 from whab.web.spending_overview import overview_preview, spending_overview
-from whab.web.transaction_filters import transaction_period
+from whab.web.transaction_filters import REPEATED_COLUMNS, register_columns, transaction_period
 
 
 def create_router(
     store, banks, bank_stores, plugins, templates, environment, ui, plugin_manager=None,
-    budget_name="My budget", service=None, preferences=None, household=False, household_demo=False,
+    budget_name="My budget", service=None, preferences=None, household=False, household_demo=False, receipts=None,
 ):
     router = APIRouter()
 
@@ -199,6 +199,24 @@ def create_router(
             month = transaction_range.month
         transaction_all_dates = transaction_range is not None and transaction_range.start is None and transaction_range.end is None
         if page == "transactions" and ui.transaction_page_size:
+            columns = register_columns(request.query_params, currency, receipts, workspace)
+            if (request.headers.get("X-WHAB-Page-Fragment") != "1"
+                    and request.headers.get("X-WHAB-Transactions-Fragment") == "payees"):
+                # The picker is lazy. It spans the complete account and date scope,
+                # independent of other column selections and the mounted window.
+                if account is not None and not any(
+                    row["id"] == account and row.get("currency", "USD") == currency for row in all_accounts
+                ):
+                    raise HTTPException(404, "Account not found for this currency")
+                register = service.transaction_register(
+                    workspace, transaction_range.query_month, currency, account, account_ids=selected_ids,
+                    start_date=transaction_range.start, end_date=transaction_range.end,
+                )
+                names = {row["merchant"] for row in register["transactions"]}
+                return JSONResponse(
+                    {"payees": sorted(names, key=lambda name: (name.casefold(), name))},
+                    headers={"Cache-Control": "no-store", "Vary": "X-WHAB-Page-Fragment, X-WHAB-Transactions-Fragment"},
+                )
             try:
                 requested_page = max(1, int(request.query_params.get("tx_page", "1")))
             except ValueError:
@@ -217,6 +235,7 @@ def create_router(
                 search=request.query_params.get("q", ""), review=review,
                 page=requested_page, page_size=page_size,
                 sort=request.query_params.getlist("sort"),
+                columns=columns, tag_index=tag_index,
                 **({"tag_selection": selection} if selection else {}),
             )
             if page_size != ui.transaction_page_size:
@@ -266,6 +285,8 @@ def create_router(
             if selection and not ui.transaction_page_size:
                 data["transactions"] = [row for row in data["transactions"] if selection.matches(row)]
             tag_index.annotate(data["transactions"])
+            for row in data["transactions"]:
+                row["tags"].sort(key=lambda tag: tag["name"].casefold())
         category_suggestions = service.category_suggestions(workspace, data.get("transactions")) if page == "transactions" else {}
         request_bank_items = {}
         status = public_status({}) if household else public_status(request_bank_items)
@@ -323,8 +344,9 @@ def create_router(
             for name in FILTERS:
                 if name in request.query_params:
                     canonical_filters[name] = request.query_params.getlist(name)
-        if request.query_params.getlist("sort"):
-            canonical_filters["sort"] = request.query_params.getlist("sort")
+        for name in ("sort", *REPEATED_COLUMNS):
+            if name in request.query_params:
+                canonical_filters[name] = request.query_params.getlist(name)
         if page == "insights":
             canonical_filters.update(insight_selections(request.query_params))
             if not report and request.query_params.get("return_report"):
@@ -353,6 +375,7 @@ def create_router(
             bulkReview=service.supports_bulk_review and not request.scope.get("whab.read_only"),
             transactionDetails=service.supports_transaction_details and not request.scope.get("whab.read_only"),
             receiptIndexScoped=True,
+            receiptFiltering=bool(page == 'transactions' and receipts and receipts.supported),
             canonicalUrl=canonical_url,
             personalBudgetKey=personal_key, monthToken=month_token, page=page,
             uiGeneration=ui_generation,

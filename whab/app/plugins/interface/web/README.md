@@ -8,7 +8,7 @@ approved person, budget and role before creating and verifying a new passkey.
 Approval alone grants no session. Existing private codes still work under
 **Set up with a code**.
 
-Distributed independently as `whab_plugin_web`; this version requires WHAB 2.116+. Bounded register and account metadata reads require WHAB 2.14 or newer. Its version and dependency compatibility range are defined in [pyproject.toml](pyproject.toml); its dated history belongs in [CHANGELOG.md](CHANGELOG.md). Material changes confined to this plugin update its version and changelog, without an app version or app changelog change.
+This version of `whab_plugin_web` requires WHAB 2.120 or newer for register column filters and Tags sorting. Bounded register and account metadata reads require WHAB 2.14 or newer. Its version and dependency compatibility range are defined in [pyproject.toml](pyproject.toml); its dated history belongs in [CHANGELOG.md](CHANGELOG.md). Material changes confined to this plugin update its version and changelog, without an app version or app changelog change.
 
 `src/whab_plugin_web/` owns the bundled visual descriptor, view models, icons, Jinja templates and browser assets. Keep rendering and presentation tests alongside them in this folder. The host owns HTTPS routes and access guards through the public UI contract. Every request requires TLS; ordinary visual/private routes remain loopback-only, with only bearer-authorized remote protocol and verified bank-webhook routes exempt from local Host/origin checks.
 
@@ -269,7 +269,7 @@ Compatible model settings expose **Preview low-score guesses**, an explicit acti
 
 In-place navigation requests smaller batches with `X-WHAB-Transactions-Page-Size`. Each continuation reuses the size returned in `data-stream-size`. The descriptor opts into `transaction_page_size=100` and `lightweight_accounts=True`. The host supplies bounded rows and complete-selection counts, while this plugin builds filter controls, page links and labels. Older storage plugins retain public-read fallbacks. Account and merchant images begin loading near visible fallback marks, with at most two requests at once; closed account pickers wait until opened. Errors, detached rows and a ten-second load deadline release image slots. Explicit account-logo previews remain immediate.
 
-Account, Payee, Category and Memo have resize handles at the right edge of their
+Account, Payee, Category, Tags and Memo have resize handles at the right edge of their
 headings. Drag an edge to adjust that column without changing adjacent columns,
 or focus its handle and press Left/Right (10 pixels, Shift for 50). Double-click
 or press Home to restore that column's automatic width; Escape cancels a drag.
@@ -281,7 +281,7 @@ Wide layouts scroll horizontally, including on compact screens. Sorting remains
 on the heading text, separate from the resize handle. Date, receipt, selection,
 amount, currency and review columns retain their automatic sizing.
 
-Register data headings (Date, Account, Payee, Category, Memo, Amount, Currency and R)
+Register data headings (Date, Account, Payee, Category, Tags, Memo, Amount, Currency and R)
 cycle **ascending → descending → none**. Clicking another heading adds a secondary
 sort, preserving priority; small arrows carry priority numbers when several columns
 are active. Removing a column renumbers the remaining sorts. With none selected,
@@ -294,6 +294,39 @@ Amounts use the displayed signed value, text uses Unicode casefold, category ord
 uses saved **Group > Category**, and ties retain stable date/ID order. Provisional
 suggestions do not determine saved-category ordering. Selection and Receipt headings
 remain controls rather than sort columns.
+
+The funnel beside each heading opens its filter independently of sorting and
+resizing. Highlighted funnels mark active columns. Date, Account, Tags and R
+share the toolbar's settings. **Clear filters** returns to all accounts and
+dates in this currency, clearing search and review filters and keeping numbered
+sorts. Switching currency clears accounts, categories, payees and amount limits.
+
+- Payee and Category support **Select all**, **Select none** and a search.
+  Use **Only matches** to start with the search results and **Add matches** or
+  **Remove matches** to adjust the selection across searches. An empty selection
+  matches no rows. Group checkboxes cover all their children, even during search.
+  **Uncategorized** follows the saved category even while a suggestion is visible.
+- Payee choices load on demand across the full account, date and currency scope.
+  Search narrows the choices. An applied selection matches exact saved names.
+  Unchecking names from **Select all** excludes those payees, so new names still
+  match. **Only matches** or **Select none** followed by individual choices keeps
+  an explicit list, even when the account or date range changes.
+  Memo matches part of the saved text, ignoring case. Amount limits are inclusive
+  and use the signed value in this currency. Either bound may be left blank.
+- Receipt presence is available only with receipt support. It reads an index
+  without opening files. Tags include any chosen label and optionally untagged
+  transactions, with exclusions taking priority. Other columns further narrow
+  the result. The count, order and page boundaries use all matching rows.
+- Filters travel in the register URL. Keep links private, including when amounts
+  are hidden. Whole category groups take one query field each. Select all removes
+  the corresponding Payee or Category restriction. A partial selection that would
+  exceed the visual worker's 128 fields (including a page slot) or 4096 characters
+  per value is rejected with guidance. Choose fewer values or whole groups.
+
+Tags are displayed and compared as an alphabetized sequence of case-folded names.
+Untagged rows come last in both directions at the Tags priority. The register
+keeps one label and a count when additional labels do not fit. Stored assignments
+keep their original order.
 
 The period picker has previous/next calendar-month arrows. Choose **This month**
 inside the picker to return to the current month. Arrows use the displayed route month and switch to a concrete month,

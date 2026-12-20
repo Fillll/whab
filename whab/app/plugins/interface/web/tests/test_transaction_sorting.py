@@ -15,7 +15,7 @@ def request(query='', month='2026-11'):
     return SimpleNamespace(url=url, query_params=QueryParams(url.query))
 
 
-@pytest.mark.parametrize('field', ['date', 'account', 'merchant', 'category', 'note', 'amount', 'currency', 'reviewed'])
+@pytest.mark.parametrize('field', ['date', 'account', 'merchant', 'category', 'tags', 'note', 'amount', 'currency', 'reviewed'])
 def test_heading_cycles_and_combined_sort_priorities(field):
     query = 'q=東京&review=reviewed&accounts=a&accounts=b&tx_page=2'
     for direction, following in [('none', 'asc'), ('asc', 'desc'), ('desc', None)]:

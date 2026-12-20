@@ -33,6 +33,14 @@ export function apiUrl(path) {
   return `${context.apiPrefix}${path}`;
 }
 
+// The visual worker accepts 128 query pairs and 4096 characters per value.
+// Leave room for the next streamed page, including when filters fill the URL.
+export function registerQueryFits(url) {
+  const pairs = [...url.searchParams];
+  return pairs.length + Number(!url.searchParams.has('tx_page')) <= 128 &&
+    pairs.every(([key, value]) => [...key].length <= 4096 && [...value].length <= 4096);
+}
+
 export function pageUrl(overrides = {}) {
   const url = new URL(location.href);
   const page = overrides.page ?? context.page;
@@ -62,6 +70,10 @@ export function pageUrl(overrides = {}) {
   }
   url.searchParams.delete('account');
   url.searchParams.delete('accounts');
+  for (const key of [...url.searchParams.keys()]) {
+    if (key.startsWith('tx_') && (page !== 'transactions' ||
+        currency !== context.currency && !['tx_memo', 'tx_receipt'].includes(key))) url.searchParams.delete(key);
+  }
   const clearPeriod = () => ['all_dates', 'period', 'start_date', 'end_date'].forEach(key => url.searchParams.delete(key));
   if (page !== 'transactions') {
     clearPeriod();

@@ -1,6 +1,6 @@
 /* WHAB controls. Business rules live in Python; bank UI is loaded by enabled plugins. */
 import {initPluginFilter, initPluginSelection} from './plugin-filter.js';
-import {api, apiUrl, getContext, notify, pageUrl} from './client.js';
+import {api, apiUrl, getContext, notify, pageUrl, registerQueryFits} from './client.js';
 import {budgetPasswordHeaders} from './household-auth.js';
 import {initHouseholdAccess} from './household-access.js';
 import {initBudgetHistory} from './budget-history.js';
@@ -206,7 +206,8 @@ for (const button of document.querySelectorAll('[data-close-dialog]')) button.ad
   if (!dialog.querySelector('[data-plugin-selection][data-busy], [data-budget-new][data-busy], [data-budget-open][data-busy], [data-budget-switch][data-busy], [data-account-classification][data-busy], [data-budget-history][data-busy]')) dialog.close();
 });
 for (const dialog of document.querySelectorAll('dialog')) {
-  if (dialog.hasAttribute('data-tag-editor') || dialog.hasAttribute('data-tag-picker')) continue;
+  // Register controls own their listeners on both direct and fragment mounts.
+  if (dialog.hasAttribute('data-tag-editor') || dialog.hasAttribute('data-tag-picker') || dialog.hasAttribute('data-register-filters')) continue;
   if (dialog.hasAttribute('data-transaction-receipt-dialog') || dialog.hasAttribute('data-transfer-panel')) continue;
   dialog.addEventListener('click', event => {
     if (event.target === dialog && !dialog.querySelector('[data-plugin-selection][data-busy], [data-budget-new][data-busy], [data-budget-open][data-busy], [data-budget-switch][data-busy], [data-account-classification][data-busy], [data-budget-history][data-busy]')) dialog.close();
@@ -650,7 +651,7 @@ for (const dialog of document.querySelectorAll('[data-settings-page][data-plugin
 
 const pageControls = new WeakSet();
 function initPageControls(root = document) {
-  initTagFilters(root, getContext(), url => accountNavigation.navigate(url, {focus: '[data-tag-filter]'}));
+  initTagFilters(root, getContext(), url => accountNavigation.navigate(url, {focus: '[data-tag-filter]'}), registerQueryFits);
   initInsightMonths(root);
   initPaceControls(root);
   initMonthlyInsights({root, monthUrl: month => pageUrl({month}), navigate: (url, focus = '[data-monthly-insight-filters] button[type="submit"]') =>

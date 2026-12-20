@@ -2,12 +2,12 @@
 
 from whab.domain.errors import StoreError
 
-FIELDS = {"date", "account", "merchant", "category", "note", "amount", "currency", "reviewed"}
+FIELDS = {"date", "account", "merchant", "category", "tags", "note", "amount", "currency", "reviewed"}
 
 
 def normalize_sort(values):
     if type(values) not in (list, tuple) or len(values) > len(FIELDS):
-        raise StoreError("Choose at most eight distinct transaction sort columns.")
+        raise StoreError("Choose at most nine distinct transaction sort columns.")
     result = []
     for value in values:
         if type(value) is not str:
@@ -34,6 +34,8 @@ def sort_transactions(rows, accounts, categories, ordering):
             return account_names.get(row["accountId"], "disconnected account")
         if field == "category":
             return category_names.get(row["categoryId"], "uncategorized")
+        if field == "tags":
+            return tuple(sorted(tag["name"].casefold() for tag in row.get("tags", ())))
         if field == "amount":
             return -row["amount"]  # Sort the signed amount shown in the register.
         if field == "currency":
@@ -43,4 +45,7 @@ def sort_transactions(rows, accounts, categories, ordering):
 
     for field, direction in reversed(ordering):
         result.sort(key=lambda row: value(row, field), reverse=direction == "desc")
+        if field == "tags":
+            # Partition at this priority only, independent of direction.
+            result.sort(key=lambda row: not row.get("tags"))
     return result
