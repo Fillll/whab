@@ -206,7 +206,8 @@ for (const button of document.querySelectorAll('[data-close-dialog]')) button.ad
   if (!dialog.querySelector('[data-plugin-selection][data-busy], [data-budget-new][data-busy], [data-budget-open][data-busy], [data-budget-switch][data-busy], [data-account-classification][data-busy], [data-budget-history][data-busy]')) dialog.close();
 });
 for (const dialog of document.querySelectorAll('dialog')) {
-  if (dialog.hasAttribute('data-tag-editor') || dialog.hasAttribute('data-tag-picker')) continue;
+  // Register controls own their listeners on both direct and fragment mounts.
+  if (dialog.hasAttribute('data-tag-editor') || dialog.hasAttribute('data-tag-picker') || dialog.hasAttribute('data-register-filters')) continue;
   if (dialog.hasAttribute('data-transaction-receipt-dialog') || dialog.hasAttribute('data-transfer-panel')) continue;
   dialog.addEventListener('click', event => {
     if (event.target === dialog && !dialog.querySelector('[data-plugin-selection][data-busy], [data-budget-new][data-busy], [data-budget-open][data-busy], [data-budget-switch][data-busy], [data-account-classification][data-busy], [data-budget-history][data-busy]')) dialog.close();

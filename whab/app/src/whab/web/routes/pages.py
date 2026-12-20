@@ -200,7 +200,8 @@ def create_router(
         transaction_all_dates = transaction_range is not None and transaction_range.start is None and transaction_range.end is None
         if page == "transactions" and ui.transaction_page_size:
             columns = register_columns(request.query_params, currency, receipts, workspace)
-            if request.headers.get("X-WHAB-Transactions-Fragment") == "payees":
+            if (request.headers.get("X-WHAB-Page-Fragment") != "1"
+                    and request.headers.get("X-WHAB-Transactions-Fragment") == "payees"):
                 # The picker is lazy. It spans the complete account and date scope,
                 # independent of other column selections and the mounted window.
                 if account is not None and not any(
@@ -214,7 +215,7 @@ def create_router(
                 names = {row["merchant"] for row in register["transactions"]}
                 return JSONResponse(
                     {"payees": sorted(names, key=lambda name: (name.casefold(), name))},
-                    headers={"Cache-Control": "no-store", "Vary": "X-WHAB-Transactions-Fragment"},
+                    headers={"Cache-Control": "no-store", "Vary": "X-WHAB-Page-Fragment, X-WHAB-Transactions-Fragment"},
                 )
             try:
                 requested_page = max(1, int(request.query_params.get("tx_page", "1")))
