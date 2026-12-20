@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.100.2 — 2026-12-20
+
+PR: [#277](https://github.com/Fillll/whab/pull/277)
+
+- Center passkey instructions above Create, Verify and Continue. Leave space between the countdown and the action, and close the gap when there is no timer.
+
 ## 1.100.1 — 2026-12-19
 
 PR: [#276](https://github.com/Fillll/whab/pull/276)
