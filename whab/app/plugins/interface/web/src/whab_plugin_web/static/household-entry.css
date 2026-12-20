@@ -46,4 +46,19 @@ dd { margin: 0; font-weight: 650; }
 #confirm { margin-top: .6rem; }
 #status, #error { margin: .85rem 0 0; }
 #error { color: var(--accent); }
+
+/* Keep the existing live region and focus order. Only a visible passkey prompt
+   brings its instruction above the optional countdown and actions. */
+main:has(#prove:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr); }
+main:has(#prove:not([hidden])) #status {
+  grid-row: 2;
+  margin-top: 1.5rem;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--ink);
+  font-weight: 500;
+}
+main:has(#prove:not([hidden])) #remaining { margin-top: .5rem; }
+#prove { margin-top: 1.25rem; }
+
 [hidden], p:empty { display: none !important; }

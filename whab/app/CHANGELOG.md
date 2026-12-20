@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.119.2 — 2026-12-20
+
+PR: [#277](https://github.com/Fillll/whab/pull/277)
+
+- Require Web 1.100.2 or later in the bundled installation for the household passkey layout fix.
+
 ## 2.119.1 — 2026-12-19
 
 PR: [#276](https://github.com/Fillll/whab/pull/276)

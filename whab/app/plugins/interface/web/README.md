@@ -465,6 +465,12 @@ Choose **Settings → Appearance**, then **Light** or **Dark**. The change appli
 
 ## Development checks
 
+Serve this plugin folder with the static fixture command below and open
+`/tests/fixtures/household-passkey.html` in both appearances. Create, Verify and
+Continue should center the instruction above the action, with room for the
+countdown only when present. The fixture checks wrapped lines and spacing at
+320, 375, 500 and 1280 pixels without running the sign-in script.
+
 The accepted redesign uses a focused preferences window rather than a full Settings page or side panel. Serve this plugin folder with the static fixture command below, then open `/tests/fixtures/settings-preferences.html` for desktop and compact layouts in Light and Dark. It exercises the shipped navigation, theme and plugin filter against fictional content, checking overflow, focus, draft/scroll restoration and Close/reopen. The fixture blocks runtime requests; HTTPS integration tests separately verify host-owned actions. `/tests/fixtures/llm-settings.html` also checks the longer plugin editor and its sticky heading inside the shared window.
 
 Serve this plugin folder with the static fixture command below and open
