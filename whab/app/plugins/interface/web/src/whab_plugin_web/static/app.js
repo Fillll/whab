@@ -1,6 +1,6 @@
 /* WHAB controls. Business rules live in Python; bank UI is loaded by enabled plugins. */
 import {initPluginFilter, initPluginSelection} from './plugin-filter.js';
-import {api, apiUrl, getContext, notify, pageUrl} from './client.js';
+import {api, apiUrl, getContext, notify, pageUrl, registerQueryFits} from './client.js';
 import {budgetPasswordHeaders} from './household-auth.js';
 import {initHouseholdAccess} from './household-access.js';
 import {initBudgetHistory} from './budget-history.js';
@@ -650,7 +650,7 @@ for (const dialog of document.querySelectorAll('[data-settings-page][data-plugin
 
 const pageControls = new WeakSet();
 function initPageControls(root = document) {
-  initTagFilters(root, getContext(), url => accountNavigation.navigate(url, {focus: '[data-tag-filter]'}));
+  initTagFilters(root, getContext(), url => accountNavigation.navigate(url, {focus: '[data-tag-filter]'}), registerQueryFits);
   initInsightMonths(root);
   initPaceControls(root);
   initMonthlyInsights({root, monthUrl: month => pageUrl({month}), navigate: (url, focus = '[data-monthly-insight-filters] button[type="submit"]') =>

@@ -51,3 +51,22 @@ def test_sort_keys_use_labels_unicode_casefold_signed_amounts_and_stable_ties():
     for field, identifiers in expected.items():
         assert [row['id'] for row in sort_transactions(rows, accounts, categories, [(field, 'asc')])] == identifiers
     assert [row['id'] for row in sort_transactions(rows, accounts, categories, [('account', 'desc'), ('reviewed', 'asc')])] == ['0', '2', '1']
+
+def test_tag_sort_uses_the_displayed_names_and_keeps_untagged_last_within_each_priority():
+    tags = [("Work", "art"), ("ART", "Work"), ("Art",), ("Straße",), ("strasse",), (), ()]
+    rows = [
+        dict(id=str(index), date="2026-12-01", merchant="B" if index == 6 else "A",
+             amount=index, tags=[{"name": name} for name in names])
+        for index, names in enumerate(tags)
+    ]
+
+    def result(*keys):
+        return [row["id"] for row in sort_transactions(rows, [], [], normalize_sort(keys))]
+
+    assert result("tags:asc", "amount:asc") == ["2", "1", "0", "4", "3", "6", "5"]
+    assert result("tags:desc", "amount:desc") == ["3", "4", "0", "1", "2", "5", "6"]
+    assert result("merchant:desc", "tags:desc") == ["6", "4", "3", "1", "0", "2", "5"]
+    assert [tag["name"] for tag in rows[0]["tags"]] == ["Work", "art"]
+    assert len(normalize_sort([f"{field}:asc" for field in (
+        "date", "merchant", "account", "note", "amount", "category", "tags", "currency", "reviewed"
+    )])) == 9

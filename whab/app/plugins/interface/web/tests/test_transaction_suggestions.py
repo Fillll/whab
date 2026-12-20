@@ -32,4 +32,6 @@ def test_suggestion_shares_category_editor_with_short_label_and_accessible_metad
         assert "60% · Low score" in title and '<span aria-hidden="true">60%</span>' in cell
     assert 'data-dismiss-suggestion aria-label="Dismiss category suggestion for Fictional cafe"' in cell
     assert cell.endswith("</span></div>")
+    assert f'data-transaction-id="{tx}"' in client.get("/budgets/home/transactions/2026-10?tx_uncategorized=1").text
+    assert f'data-transaction-id="{tx}"' not in client.get(f"/budgets/home/transactions/2026-10?tx_category={category}").text
     assert store.export_budget("personal") == before

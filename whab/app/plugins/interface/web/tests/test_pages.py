@@ -65,7 +65,7 @@ def test_default_formats_and_only_children_in_category_choices(client):
     assert 'aria-label="Date for new transaction"' in text
     assert 'type="date" name="date"' in text
     assert 'aria-label="Budget currency"' not in text
-    assert '<optgroup label="Everyday">' in text
+    assert '<optgroup label="Everyday" data-filter-group="' in text
     category_selects = re.findall(r'<select name="categoryId"[^>]*>(.*?)</select>', text, re.S)
     assert category_selects
     assert all('<option value="Everyday"' not in select for select in category_selects)
@@ -124,7 +124,7 @@ def test_pages_keep_currency_totals_and_categories_separate(client):
             f"/budgets/home/transactions/2026-10/{currency.lower()}"
         ).text
         assert f"{currency} market" in transactions
-        assert '<optgroup label="Living">' in transactions
+        assert '<optgroup label="Living" data-filter-group="' in transactions
         assert '2026-10-05' in transactions
 
 

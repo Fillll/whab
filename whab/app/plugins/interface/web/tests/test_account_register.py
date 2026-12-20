@@ -109,10 +109,10 @@ def test_account_register_skips_envelope_projection_and_reuses_category_choices(
     ).text
     assert len(register_rows(text)) == 12
     assert text.count('<template data-transaction-categories>') == 1
-    assert text.count('<optgroup label="Everyday">') == 1
+    assert text.count('<optgroup label="Everyday" data-filter-group="') == 1
     assert text.count('data-category-options-lazy') == 13
     options = re.search(r'<template data-transaction-categories>(.*?)</template>', text, re.S)[1]
-    assert '<option value="groceries" data-category-kind="expense">Everyday ⟩ Groceries</option>' in options
+    assert '<option value="groceries" data-filter-name="Groceries" data-category-kind="expense">Everyday ⟩ Groceries</option>' in options
     for row in register_rows(text):
         category = re.search(r'<select name="categoryId"[^>]*>(.*?)</select>', row, re.S)[1]
         assert len(re.findall(r'<option\b', category)) == 2

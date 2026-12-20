@@ -1099,6 +1099,7 @@ class LedgerService:
     def transaction_page(
         self, workspace, month, currency, account_id=None, *, account_ids=None,
         start_date=None, end_date=None, search="", review="all", page=1, page_size=100, sort=(), tag_selection=None,
+        columns=None, tag_index=None,
     ) -> dict:
         """Tag each bounded register read with the same locked ledger revision."""
         with self._lock:
@@ -1106,6 +1107,7 @@ class LedgerService:
                 workspace, month, currency, account_id, account_ids=account_ids,
                 start_date=start_date, end_date=end_date, search=search, review=review,
                 page=page, page_size=page_size, sort=sort, tag_selection=tag_selection,
+                columns=columns, tag_index=tag_index,
             )
             return {**data, "transactionPage": {**data["transactionPage"], "revision": self._revision}}
 
@@ -1303,6 +1305,7 @@ class LedgerService:
     def _transaction_page(
         self, workspace, month, currency, account_id=None, *, account_ids=None,
         start_date=None, end_date=None, search="", review="all", page=1, page_size=100, sort=(), tag_selection=None,
+        columns=None, tag_index=None,
     ) -> dict:
         """Read one public register page, preserving legacy storage compatibility."""
         self._workspace(workspace)
@@ -1354,16 +1357,20 @@ class LedgerService:
             }
 
         read = getattr(self._store, "transaction_register_page", None)
-        if ordering or not callable(read) or (
+        if ordering or columns is not None or not callable(read) or (
                 tag_selection is not None and not callable(getattr(self._store, "transaction_tag_rows", None))):
             data = self.transaction_register(
                 workspace, month, currency, account_id, account_ids=account_ids,
                 start_date=start_date, end_date=end_date,
             )
             scoped = data["transactions"]
-            rows = sort_transactions(
-                [row for row in scoped if matches(row)], data["accounts"], data["categories"], ordering,
-            )
+            candidates = columns.select(scoped, data["categories"]) if columns else scoped
+            rows = [row for row in candidates if matches(row)]
+            if any(field == "tags" for field, _ in ordering):
+                index = tag_index or (self.tags.index(workspace) if self.tags else None)
+                if index:
+                    index.annotate(rows)
+            rows = sort_transactions(rows, data["accounts"], data["categories"], ordering)
             to_review = sum(not row["reviewed"] and not row["pending"] for row in scoped)
             window = metadata(len(scoped), len(rows), to_review)
             offset = window["start"] - 1 if rows else 0

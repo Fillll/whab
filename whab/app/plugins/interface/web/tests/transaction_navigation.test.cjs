@@ -194,3 +194,17 @@ test('report month navigation keeps the plugin and clears a stale calendar day',
   assert.equal(next.searchParams.has('calendar_day'), false);
   assert.equal(next.hash, '');
 });
+
+test('register column filters survive date changes and stay inside their currency and page', () => {
+  const start = 'https://localhost:5173/budgets/home/transactions/2026-10?sort=tags:asc&tx_memo=train&tx_min=-10&tx_receipt=no&tx_group=g&tx_payee=a&tx_payee=b&tx_category=b&tx_uncategorized=1&tx_page=2';
+  const change = navigation(start);
+  const period = change({period:'all'});
+  assert.deepEqual(period.searchParams.getAll('tx_payee'), ['a', 'b']);
+  assert.equal(period.searchParams.get('tx_min'), '-10');
+  assert.equal(period.searchParams.get('sort'), 'tags:asc');
+  assert(!period.searchParams.has('tx_page'));
+  const currency = change({currency:'EUR'});
+  assert.deepEqual([...currency.searchParams], [['sort','tags:asc'],['tx_memo','train'],['tx_receipt','no']]);
+  assert.equal(change({page:'insights'}).search, '');
+  assert.equal(change({page:'budget'}).search, '');
+});

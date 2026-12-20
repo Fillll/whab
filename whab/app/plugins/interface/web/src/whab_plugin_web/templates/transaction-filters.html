@@ -1,0 +1,43 @@
+<dialog class="modal tag-dialog register-filters" data-register-filters aria-labelledby="column-filter-title">
+  <form data-filter-form>
+    <header class="modal-heading">
+      <h2 id="column-filter-title"></h2>
+      <button class="icon-button" type="button" data-filter-close aria-label="Cancel">{{ icon('close', 18) }}</button>
+    </header>
+    <div data-filter-panel="choices" hidden>
+      <input type="search" data-choice-search autocomplete="off">
+      <div class="tag-tools">
+        <button class="text-link" type="button" data-choices-all>Select all</button>
+        <button class="text-link" type="button" data-choices-none>Select none</button>
+        <button class="text-link" type="button" data-choices-only hidden>Only matches</button>
+        <span data-choice-count role="status"></span>
+      </div>
+      <div class="register-options" data-choice-list></div>
+      <button class="text-link" data-more-options type="button" hidden>Show more payees</button>
+      <p class="tag-hint" data-choice-empty hidden>No matching options</p>
+    </div>
+    <div data-filter-panel="note" hidden>
+      <label>Memo contains<input type="text" name="tx_memo" autocomplete="off" maxlength="1000"></label>
+    </div>
+    <div data-filter-panel="amount" hidden>
+      <p class="tag-hint">Use signed {{ currency }} amounts. Spending is negative. Leave either limit blank for an open range.</p>
+      <label>Minimum<input data-private-amount name="tx_min" inputmode="decimal" autocomplete="off" data-minor-units="{{ minor_units }}"></label>
+      <label>Maximum<input data-private-amount name="tx_max" inputmode="decimal" autocomplete="off"></label>
+    </div>
+    <div data-filter-panel="currency" hidden>
+      <label>Currency<select name="scope">{% for code in currencies %}<option value="{{ code }}">{{ code }}</option>{% endfor %}</select></label>
+      <p class="tag-hint">Changing currency clears the account, category, payee and amount selections.</p>
+    </div>
+    <div data-filter-panel="reviewed" hidden>
+      {% for value, label in review_labels.items() %}<label class="tag-check"><input type="radio" name="review" value="{{ value }}">{{ label }}</label>{% endfor %}
+    </div>
+    <div data-filter-panel="receipt" hidden>
+      {% for value, label in [('all', 'All transactions'), ('yes', 'With receipt'), ('no', 'Without receipt')] %}<label class="tag-check"><input type="radio" name="tx_receipt" value="{{ value }}">{{ label }}</label>{% endfor %}
+    </div>
+    <p class="field-error" data-filter-error role="alert" hidden></p>
+    <footer>
+      <button type="button" class="text-link" data-filter-clear>Clear filter</button>
+      <button type="submit" class="button primary" data-filter-apply>Apply filter</button>
+    </footer>
+  </form>
+</dialog>

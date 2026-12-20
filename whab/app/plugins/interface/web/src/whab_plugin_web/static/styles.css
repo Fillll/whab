@@ -1321,7 +1321,7 @@ strong {
   flex: 1;
 }
 .transactions-table-multi-account {
-  min-width: 1160px;
+  min-width: 1250px;
 }
 .transactions-table .account-cell {
   width: 160px;
@@ -1373,13 +1373,13 @@ strong {
   width: 108px;
 }
 .transactions-table .transaction-currency-cell {
-  width: 64px;
+  width: 102px;
   color: var(--muted);
   text-align: center;
   font-size: 10px;
 }
 .transactions-table .transaction-review-cell {
-  width: 36px;
+  width: 65px;
   padding: 2px 3px;
   text-align: center;
 }
@@ -5905,16 +5905,36 @@ html[data-sidebar='collapsed'] .app-shell > main { margin-left: 62px; }
 }
 .topbar:not(:has(.topbar-right)) .breadcrumb { max-width: 100%; }
 
-/* The complete sortable header is the link; resize grips remain independent. */
+/* Give sorting, filtering and resizing separate pointer and focus targets. */
 .transactions-table th:has(> .transaction-sort) { padding: 0; }
 .transactions-table th > .transaction-sort {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
-  padding: 5px 8px;
+  padding: 5px 2px 5px 7px;
+  right: calc(28px + var(--resize-gap, 0px));
+  gap: 2px;
 }
-.transactions-table th:has(.transaction-column-resize) > .transaction-sort { padding-right: 14px; }
+.transactions-table th:has(.transaction-column-resize) { --resize-gap: 10px; }
+.transactions-table[data-column-widths] th:has(.transaction-column-resize) > .transaction-sort {
+  padding-inline: 3px 0; gap: 1px;
+}
+.transaction-sort-label { overflow: hidden; text-overflow: ellipsis; }
+.transaction-sort-indicator { flex-shrink: 0; }
+.transaction-filter-trigger {
+  position: absolute; inset: 2px var(--resize-gap, 0px) 2px auto;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  width: 28px; padding: 0; border-radius: 5px; color: var(--text-secondary);
+}
+.transactions-table th.transaction-receipt-cell:has(.transaction-filter-trigger) { width: 48px; }
+.transaction-receipt-cell .transaction-filter-trigger { width: 100%; }
+.transaction-filter-trigger:hover { color: var(--ink); background: var(--row-hover); }
+.transaction-filter-trigger:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.transaction-filter-trigger[data-filter-active] { background: var(--selection); color: var(--selection-ink); }
+.transaction-filter-trigger[data-filter-active] svg:last-child { fill: currentColor; }
+.transaction-count-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.transaction-count-tools .text-link { font-size: 11px; }
 .transactions-table th.amount-cell > .transaction-sort { justify-content: flex-end; }
 .transactions-table th > .transaction-sort:focus-visible { outline-offset: -3px; }
 .transaction-selection-help { flex: 1; color: var(--text-secondary); font-size: 10px; }
@@ -6122,6 +6142,9 @@ html[data-amounts='hidden'] :is(.calendar-bars, .calendar-mini-day) i { visibili
   display: flex; align-items: center; gap: 4px; width: 100%; height: 26px;
   padding: 0; border: 0; color: var(--muted); background: transparent; cursor: pointer;
 }
+.tag-cell .tag-pill { padding-inline: 5px; }
+.tag-cell .tag-more { padding-inline: 4px; font-variant-numeric: tabular-nums; }
+.tag-cell[data-measuring] .tag-pill { flex: none; }
 .tag-add { padding: 0 6px; color: var(--quiet); font-size: 16px; opacity: 0; }
 .tag-cell:is(:hover, :focus-visible) .tag-add, .grid-current .tag-add { opacity: 1; }
 @media (hover: none) { .tag-add { opacity: 1; } }
@@ -6153,6 +6176,22 @@ dialog.tag-dialog[open] { display: grid; gap: 14px; }
 .tag-dialog footer, .tag-choice { justify-content: space-between; }
 .tag-dialog footer { border-top: 1px solid var(--line); padding-top: 14px; }
 .tag-dialog footer span, .tag-hint { font-size: 12px; color: var(--muted); line-height: 1.45; }
+dialog.register-filters { width: min(404px, calc(100vw - 24px)); }
+.register-filters form, .register-filters [data-filter-panel] { display: grid; min-width: 0; gap: 12px; }
+.register-filters form { gap: 16px; }
+.register-filters .tag-tools { flex-wrap: wrap; gap: 4px 12px; font-size: 12px; }
+.register-filters .text-link { font-size: 12px; min-height: 28px; }
+.register-filters [data-choice-count] { margin-left: auto; color: var(--muted); }
+.register-options { max-height: min(42dvh, 340px); overflow: auto; overscroll-behavior: contain; }
+.register-filters .tag-check {
+  font-size: 13px; min-height: 34px; padding: 4px 8px; overflow-wrap: anywhere; cursor: pointer;
+}
+.register-filters .tag-check input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--focus); }
+.register-options .filter-group { background: var(--table-heading); border-radius: 6px; font-weight: 600; }
+.register-options .filter-child { padding-left: 30px; }
+.register-filters .tag-check:hover { background: var(--row-hover); }
+.register-filters label:not(.tag-check) { display: grid; min-width: 0; gap: 6px; font-size: 13px; }
+.register-filters label:not(.tag-check) :is(input, select) { width: 100%; min-width: 0; }
 .tag-options { max-height: min(36dvh, 325px); overflow: auto; overscroll-behavior: contain; }
 .tag-choice { min-height: 42px; padding: 4px; }
 .tag-choice + .tag-choice { border-top: 1px solid var(--line); }
