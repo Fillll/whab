@@ -545,7 +545,7 @@ note with its original line breaks. Choose **Edit** or press **F2** to edit.
 Shift+Enter adds a line. Done or Escape returns to the cell. Changes to a saved
 transaction use the register's usual autosave. A new row saves with the transaction.
 
-Add transaction opens a blank row in the register. The date column reserves room for the full date and native picker. A single selected account is prefilled; the account column stays visible and editable in every register. Negative displayed amounts record spending and positive amounts record income. Save commits the row, Cancel discards it, and Ctrl+Enter saves from the keyboard. An unfinished row blocks navigation and remains available after validation or save errors.
+Add transaction opens a blank row in the register. History appears only on saved rows where it is available. The date column reserves room for the full date and native picker. A single selected account is prefilled; the account column stays visible and editable in every register. Negative displayed amounts record spending and positive amounts record income. Save commits the row, Cancel discards it, and Ctrl+Enter saves from the keyboard. An unfinished row blocks navigation and remains available after validation or save errors.
 
 Click a field to edit it immediately. Up/Down move within a text column; Left/Right move between fields at text boundaries. F2 or double-click keeps native arrows inside the editor. Native date and account pickers keep their usual controls. Enter finishes the edit and moves down, Tab moves between cells, and Escape finishes editing. Date, payee, amount and account corrections require WHAB 2.47 and a supporting backend. Category, memo, review and receipt controls keep their existing behavior. Account currency remains derived from its account; moves between currencies are rejected.
 
@@ -930,13 +930,19 @@ The [register and Insights guide](../../../../docs/usage.md#transaction-tags) co
 
 ## Transaction history
 
-Use the history button next to a payee to see the current payment, the original
-record if known, provider values retained for overrides and the most recent
-editor of each recorded field. Expand an event for identifiers and exact values.
+On a saved transaction, use the history button just before the date to see
+the current payment, the original record if known, provider values retained
+for overrides and the most recent editor of each recorded field. Expand an
+event for identifiers and exact values.
 A missing original means WHAB cannot prove the creation from the available
 journal. The earliest known state may already include edits. A payment that
 changed IDs when posted links to its pending history where the provider supplied
 a recorded replacement.
+
+Tab reaches History before the date editor. Press Enter or Space on the
+button to open the record, then Escape to return. On the Date cell, Enter
+or F2 still edits the date when allowed. Matched transfers keep History
+available beside the locked date. The household Demo has no history action.
 
 Click a session name to see all its changes in this budget. **Back** returns to
 the payment. **Open in Transactions** locates the transaction in the register.

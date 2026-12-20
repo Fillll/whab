@@ -47,6 +47,10 @@ function harness(count = 5, options = {}) {
       .map(selector => [selector, element()]));
     const details = options.details ? [element({dataset:{transactionDetail:'date'},value:'2026-10-01',setCustomValidity(){},checkValidity:()=>true})] : [];
     if (options.amountDetails) details.push(element({dataset:{transactionDetail:'amount',minorUnits:'2'},value:'68000.49',setCustomValidity(){},checkValidity:()=>true,closest:()=>element(),dispatchEvent(){}}));
+    if (options.merchantDetails) {
+      details.push(element({dataset:{transactionDetail:'merchant'},value:`Payee ${index}`,setCustomValidity(){},checkValidity:()=>true}));
+      controls['[data-audit-open]'] = element();
+    }
     if (options.accountDetails) details.push(element({dataset:{transactionDetail:'accountId'},value:'first',setCustomValidity(){},checkValidity:()=>true}));
     if (options.agentLabel) controls['[data-category-agent]'] = element({removed: false, remove() {this.removed = true;}});
     controls['[data-select-transaction]'].checked = true;
@@ -1386,5 +1390,19 @@ test('opening Transfers cancels an in-flight search debounce and leaves register
   assert.equal(state.stream.ready(), true);
   await new Promise(resolve => setTimeout(resolve, 330));
   assert.deepEqual(state.navigations, []);
+  state.register.dispose();
+});
+
+test('the history action follows a saved payee correction on its own row', async () => {
+  const state = harness(2, {merchantDetails:true});
+  const [row, other] = state.rows;
+  row.details[0].value = 'Practice & Co';
+  row.details[0].emit('change');
+  await tick();
+  assert.equal(state.requests[0].body.merchant, 'Practice & Co');
+  state.requests[0].resolve({ok:true});
+  await tick();
+  assert.equal(row.controls['[data-audit-open]'].getAttribute('aria-label'), 'Transaction history for Practice & Co');
+  assert.equal(other.controls['[data-audit-open]'].getAttribute('aria-label'), undefined);
   state.register.dispose();
 });

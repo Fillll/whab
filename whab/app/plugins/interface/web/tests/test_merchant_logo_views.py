@@ -25,7 +25,7 @@ def render_transactions(transactions, **extra):
     environment = Environment(
         loader=FileSystemLoader(resources / "templates"), autoescape=select_autoescape()
     )
-    return environment.get_template("transactions.html").render(**context, **extra)
+    return environment.get_template("transactions.html").render(**(context | extra))
 
 
 def transaction(identifier="purchase", **changes):
@@ -86,3 +86,27 @@ def test_artwork_and_payee_content_remain_escaped():
     assert f'data-logo-src="{LOGO_PATH}?label=&#34;bad&#34;&amp;size=28"' in text
     assert ' onmouseover="bad' not in text
     assert 'data-transaction-id="purchase&#34; onmouseover=&#34;bad"' in text
+
+
+def test_date_history_leaves_pending_and_transfer_status_with_payee_and_skips_household_demo():
+    records = [
+        transaction(pending=True),
+        transaction("transfer", isTransfer=True, transferPeerId="peer", merchant="Second & Third"),
+    ]
+    for household in (False, True):
+        text = render_transactions(records, household=household, merchant_logos={"transfer": LOGO_PATH})
+        draft, *rows = text.split('<tr class="transaction-row"')
+        assert "data-audit-open" not in draft
+        assert len(rows) == 2
+        for row, marker, name in zip(rows, ("Pending", "Transfer"), ("Fictional Market", "Second &amp; Third"), strict=True):
+            date = re.search(r'<td class="date-cell">(.*?)</td>', row, re.S)[1]
+            payee = re.search(r'<td class="transaction-payee-cell".*?>(.*?)</td>', row, re.S)[1]
+            assert 'data-transaction-detail="date"' not in date and 'data-audit-open' not in payee
+            assert row.count('data-audit-open') == 1 and 'data-audit-open' in date
+            assert f'aria-label="Transaction history for {name}"' in date and 'aria-haspopup="dialog"' in date
+            assert f'aria-label="{marker}"' in payee and f"<strong>{name}</strong>" in payee
+            assert ("data-transfer-unmatch" in payee) == (marker == "Transfer")
+            if marker == "Transfer":
+                assert "data-merchant-logo" in payee and f'aria-label="Unmatch transfer for {name}"' in payee
+    assert "data-audit-open" not in render_transactions(records, household=True, workspace="demo")
+    assert render_transactions(records, household=False, workspace="demo").count("data-audit-open") == 2

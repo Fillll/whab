@@ -128,3 +128,132 @@ test('rounded amount activation joins grid editing so Enter, arrows, Tab and typ
   activate(first);key(first,'Tab');assert.equal(active,rows[0].cells[1]);assert.equal(first.value,'68000.49');
   key(rows[0].cells[1],'ArrowLeft');key(rows[0].cells[0],'7');assert.equal(active,first);assert.equal(first.value,'7');assert.equal(first.inputs,1);
 });
+
+test('Tab visits history separately from Date and native activation never edits or toggles the row', () => {
+  const handlers = {}, row = {cells: []};
+  let focused, changes = 0;
+  const [selection, date, next] = ['select', 'date', 'account'].map((name, cellIndex) => {
+    const cell = {cellIndex, parentElement: row, classList: {add() {}, remove() {}},
+      matches: selector => name === 'date' && selector.includes('.date-cell'),
+      closest: selector => selector === 'td' ? cell : null,
+      focus() {focused = cell;}, scrollIntoView() {}};
+    row.cells.push(cell);
+    return cell;
+  });
+  const button = {focus() {focused = button;}, closest: selector => selector === 'td' ? date : button,
+    matches: selector => selector.includes('button') || selector === '[data-audit-open]',
+    click() {assert.fail('Grid must leave history activation to the button');}};
+  const input = {dataset:{}, disabled:false, focus() {focused = input;},
+    closest: selector => selector === 'td' ? date : null,
+    matches: selector => selector.includes('input[type="date"]'),
+    dispatchEvent(event) {if (event.type === 'change') changes++;}};
+  selection.querySelector = next.querySelector = () => ({});
+  date.querySelector = selector => {
+    if (selector === 'input:enabled') return input.disabled ? null : input;
+    if (selector.includes(':not([data-audit-open])')) return input;
+    return button;
+  };
+  const table = {tBodies:[{rows:[row]}], addEventListener(key, fn) {handlers[key] = fn;}};
+  const grid = context.initTransactionGrid(table);
+  const key = (target, key, shiftKey = false) => {
+    let prevented = false;
+    handlers.keydown({target,key,shiftKey,preventDefault(){prevented = true;},stopPropagation(){}});
+    return prevented;
+  };
+  key(selection, 'Tab');
+  assert.equal(focused, button);
+  for (const value of ['Enter',' ','F2']) assert.equal(key(button, value), false);
+  handlers.pointerdown({target:button});
+  handlers.dblclick({target:button});
+  assert.equal(focused, button);
+  assert.equal(changes, 0);
+  key(button, 'Tab');
+  assert.equal(focused, date);
+  for (const value of ['Enter','F2']) {
+    key(date, value);
+    assert.equal(focused, input);
+    key(input, 'Escape');
+    assert.equal(focused, date);
+  }
+  key(date, 'Tab', true);
+  assert.equal(focused, button);
+  key(button, 'Tab', true);
+  assert.equal(focused, selection);
+  key(selection, 'ArrowRight');
+  assert.equal(focused, date);
+  handlers.pointerdown({target:input});
+  assert.equal(focused, input);
+  key(input, 'Tab');
+  assert.equal(focused, next);
+  const before = changes;
+  input.disabled = true;
+  key(next, 'Tab', true);
+  assert.equal(focused, button);
+  assert.equal(key(button, 'Enter'), false);
+  key(button, 'Tab');
+  assert.equal(focused, next);
+  date.querySelector = selector => selector.includes('input:enabled') || selector.includes(':not([data-audit-open])') ? null : button;
+  key(selection, 'Tab');
+  assert.equal(focused, button);
+  key(button, 'Tab');
+  assert.equal(focused, next);
+  assert.equal(changes, before);
+  grid.dispose();
+});
+
+test('text-only matched Payee ignores surrounding clicks and keeps Unmatch separately keyboard accessible', () => {
+  const handlers = {}, row = {cells: []};
+  let focused, editable = false;
+  const [previous, payee, next] = ['previous', 'payee', 'next'].map((name, cellIndex) => {
+    const cell = {cellIndex, parentElement: row, classList: {add() {}, remove() {}},
+      matches: selector => name === 'payee' && selector.includes('.transaction-payee-cell'),
+      closest: selector => selector === 'td' ? cell : null, querySelector: () => ({}),
+      focus() {focused = cell;}, scrollIntoView() {}};
+    row.cells.push(cell);
+    return cell;
+  });
+  const unmatch = {focus() {focused = unmatch;}, closest: selector => selector === 'td' ? payee : unmatch,
+    matches: selector => selector.includes('button') || selector.includes('[data-transfer-unmatch]'),
+    click() {assert.fail('Only deliberate button activation can open the unmatch preview');}};
+  const input = {dataset:{}, focus() {focused = input;}, select() {}, dispatchEvent() {},
+    closest: selector => selector === 'td' ? payee : null, matches: () => false};
+  payee.querySelector = selector => {
+    if (editable && selector.includes('input')) return input;
+    if (selector === 'input:enabled' || selector.includes(':not([data-transfer-unmatch])')) return null;
+    return unmatch;
+  };
+  const grid = context.initTransactionGrid({tBodies:[{rows:[row]}], addEventListener(key, fn) {handlers[key] = fn;}});
+  const key = (target, key, shiftKey = false) => {
+    let prevented = false;
+    handlers.keydown({target,key,shiftKey,preventDefault(){prevented = true;},stopPropagation(){}});
+    return prevented;
+  };
+  for (const name of ['strong','merchant-mark','transaction-status']) {
+    const target = {name, closest: selector => selector === 'td' ? payee : null};
+    handlers.pointerdown({target});
+    handlers.dblclick({target, preventDefault() {assert.fail(name);}});
+    assert.equal(focused, undefined, name);
+  }
+  handlers.pointerdown({target:unmatch});
+  handlers.dblclick({target:unmatch});
+  for (const value of ['Enter',' ']) assert.equal(key(unmatch, value), false);
+  key(previous, 'Tab');
+  assert.equal(focused, unmatch);
+  key(unmatch, 'Tab');
+  assert.equal(focused, next);
+  key(next, 'Tab', true);
+  assert.equal(focused, unmatch);
+  key(unmatch, 'Tab', true);
+  assert.equal(focused, previous);
+  editable = true;
+  key(previous, 'Tab');
+  assert.equal(focused, payee);
+  key(payee, 'Enter');
+  assert.equal(focused, input);
+  key(input, 'Tab');
+  assert.equal(focused, unmatch);
+  for (const value of ['Enter',' ']) assert.equal(key(unmatch, value), false);
+  key(unmatch, 'Tab', true);
+  assert.equal(focused, payee);
+  grid.dispose();
+});

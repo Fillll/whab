@@ -1307,7 +1307,18 @@ strong {
   margin: auto;
 }
 .transactions-table th.date-cell {
-  width: 128px;
+  width: 156px;
+}
+.transactions-table td.date-cell {
+  padding-inline: 4px;
+}
+.transaction-date {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.transaction-date input {
+  flex: 1;
 }
 .transactions-table-multi-account {
   min-width: 1160px;
@@ -6102,9 +6113,10 @@ html[data-amounts='hidden'] :is(.calendar-bars, .calendar-mini-day) i { visibili
 }
 
 /* Tag names describe a transaction. The muted category badge describes its editor. */
-.transactions-table .transaction-tags-cell { width: 150px; }
-.transactions-table:not([data-column-widths]):has(th.transaction-tags-cell:not([hidden])) .transaction-category-cell { width: clamp(192px, 15vw, 240px); }
-.transactions-table:not([data-column-widths]):has(th.transaction-tags-cell:not([hidden])) .transaction-memo-cell { width: clamp(132px, 11vw, 200px); }
+/* Keep Date and payee indicators visible together before any column resizing. */
+.transactions-table .transaction-tags-cell { width: clamp(100px, 7vw, 150px); }
+.transactions-table:not([data-column-widths]):has(th.transaction-tags-cell:not([hidden])) .transaction-category-cell { width: clamp(192px, 13vw, 240px); }
+.transactions-table:not([data-column-widths]):has(th.transaction-tags-cell:not([hidden])) .transaction-memo-cell { width: clamp(132px, 9vw, 200px); }
 .transactions-table .transaction-tags-cell[hidden], .tag-dialog [hidden], .tag-cell [hidden] { display: none; }
 .tag-cell {
   display: flex; align-items: center; gap: 4px; width: 100%; height: 26px;
@@ -6160,8 +6172,11 @@ dialog.tag-dialog[open] { display: grid; gap: 14px; }
 .tag-check { font-size: 13px; cursor: pointer; }
 
 /* Transaction history shares one read-only inspector with Budget history. */
-.transaction-payee .audit-trigger { color:var(--muted); width:22px; height:24px; flex:none; border-radius:4px; }
-.audit-trigger:hover, .audit-trigger:focus-visible { color:var(--action); background:var(--surface); }
+.audit-trigger { flex: none; color: var(--muted); border-radius: 4px; }
+.audit-trigger:hover, .audit-trigger:focus-visible { color: var(--action); background: var(--surface); }
+@media (pointer: coarse) {
+  .audit-trigger { width: 34px; height: 34px; }
+}
 dialog.audit-panel {
   margin:0 0 0 auto; border:0; border-left:1px solid var(--line); border-radius:0; background:var(--page);
   color:var(--ink); padding:24px; width:min(608px,100vw); max-width:100%; height:100dvh; max-height:100dvh;

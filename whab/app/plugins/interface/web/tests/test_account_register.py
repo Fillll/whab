@@ -146,6 +146,8 @@ def test_large_register_searches_unrendered_transactions_and_preserves_page_filt
         next_url = re.search(r'data-stream-next="([^"]*)"', chunk)[1]
     identifiers = [re.search(r'data-transaction-id="([^"]+)"', row)[1] for row in loaded]
     assert len(identifiers) == len(set(identifiers)) == 205
+    assert all(row.count("data-audit-open") == 1 and "data-audit-open" in row.split('class="account-cell"')[0]
+               for row in loaded)
 
     # A sidebar switch opens a smaller window, then uses that same offset
     # for every continuation. Deep links retain their original page boundaries.
@@ -211,7 +213,8 @@ def test_account_column_stays_editable_for_single_and_multiple_selected_accounts
         assert len(rows) == (1 if "q=First" in query else 2)
         for row in rows:
             expected = "Daily &lt;wallet&gt; &amp; savings" if "First purchase" in row else "Reserve wallet"
-            assert re.search(r'class="date-cell"><input[^>]*value="2026-10-05"[^>]*></td>\s*<td class="account-cell"', row)
+            assert re.search(r'class="date-cell">.*?data-audit-open.*?<input[^>]*value="2026-10-05"[^>]*>'
+                             r'\s*</div>\s*</td>\s*<td class="account-cell"', row, re.S)
             assert f'title="{expected}"' in row
             assert re.search(r'<option[^>]* selected>' + re.escape(expected) + r'</option>', row)
             assert "Daily <wallet>" not in row
@@ -220,3 +223,4 @@ def test_account_column_stays_editable_for_single_and_multiple_selected_accounts
         assert 'scope="col" class="account-cell"' in text
         assert '<td class="account-cell"' in text
         assert len(register_rows(text)) == 1
+        assert text.count('data-audit-open') == 1
