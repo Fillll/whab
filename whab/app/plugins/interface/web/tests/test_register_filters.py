@@ -49,6 +49,10 @@ def test_full_choices_scoped_and_repeated_filters_survive_direct_stream_and_side
     assert parse_qs(urlsplit(next_url).query)["tx_category"] == ["groceries", "unavailable"]
     second = client.get(next_url, headers={FRAGMENT: "1"})
     assert names(second) == [f"Market {i:03}" for i in range(100, 153)]
+    omitted = client.get(ADDRESS, params=[*params, ("tx_except_payee", "Market 000"), ("tx_except_payee", "Market 152")])
+    assert 'data-stream-count="151"' in omitted.text
+    assert names(omitted)[0] == "Market 001"
+    assert 'data-column-filter="merchant" data-filter-active' in omitted.text
     params.extend([("tx_payee", "Market 151"), ("tx_payee", "Market 152")])
     options = client.get(ADDRESS, params=params, headers={FRAGMENT: "payees"})
     assert options.headers["cache-control"] == "no-store"

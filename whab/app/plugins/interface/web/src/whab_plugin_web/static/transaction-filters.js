@@ -5,7 +5,7 @@ import {categoryOptions, choiceList, payeeOptions} from './transaction-choices.j
 
 const fields = {
   category: ['tx_group', 'tx_category', 'tx_uncategorized', 'tx_no_categories'],
-  merchant: ['tx_payee', 'tx_no_payees'],
+  merchant: ['tx_payee', 'tx_except_payee', 'tx_no_payees'],
   amount: ['tx_min', 'tx_max'], note: ['tx_memo'], reviewed: ['review'], receipt: ['tx_receipt'],
 };
 const titles = {category: 'category', merchant: 'payee', amount: 'amount', note: 'memo',

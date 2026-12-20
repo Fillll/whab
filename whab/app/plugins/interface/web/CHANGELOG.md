@@ -1,5 +1,12 @@
 # Web interface plugin changelog
 
+## 1.101.0 — 2026-12-20
+
+PR: [#278](https://github.com/Fillll/whab/pull/278)
+
+- Filter Transactions from each heading. Search grouped categories and payees, combine choices across columns, and clear filters without losing numbered sorts.
+- Sort by alphabetized tag names, keep untagged rows last and show a count for labels that do not fit.
+
 ## 1.100.2 — 2026-12-20
 
 PR: [#277](https://github.com/Fillll/whab/pull/277)

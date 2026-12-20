@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.120.0 — 2026-12-20
+
+PR: [#278](https://github.com/Fillll/whab/pull/278)
+
+- Filter the complete transaction register by saved category, payee, memo, signed amount and receipt presence before counting and streaming. Support prioritized Tags sorting and scoped payee choices in Web 1.101.0.
+
 ## 2.119.2 — 2026-12-20
 
 PR: [#277](https://github.com/Fillll/whab/pull/277)

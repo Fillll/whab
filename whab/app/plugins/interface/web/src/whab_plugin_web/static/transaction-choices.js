@@ -9,7 +9,7 @@ export function categoryOptions(root) {
 
 export function payeeOptions(names, params) {
   // Keep selected values removable after narrowing the date or account scope.
-  const values = new Set([...names, ...params.getAll('tx_payee')]);
+  const values = new Set([...names, ...params.getAll('tx_payee'), ...params.getAll('tx_except_payee')]);
   return [{items: [...values].map(id => ({id, name: id || 'No payee'}))}];
 }
 
@@ -20,10 +20,16 @@ export function selection(groups, category, params) {
   const values = new Set(params.getAll(category ? 'tx_category' : 'tx_payee'));
   const groupIds = new Set(category ? params.getAll('tx_group') : []);
   const uncategorized = category && params.has('tx_uncategorized');
-  let unrestricted = !values.size && !groupIds.size && !uncategorized && !params.has(none);
+  const excluded = new Set(category ? [] : params.getAll('tx_except_payee'));
+  let unrestricted = !values.size && !groupIds.size && !uncategorized && !params.has(none) && !excluded.size;
+  // Select all minus a few names stays compact even for very large registers.
+  // Explicit matches keep their exact inclusion list as the date range changes.
+  let except = !category && (unrestricted || excluded.size > 0);
   for (const group of groups) {
     for (const {id} of group.items) {
-      if (unrestricted || values.has(id) || groupIds.has(group.id) || (!id && uncategorized)) selected.add(id);
+      if (except ? !excluded.has(id) : unrestricted || values.has(id) || groupIds.has(group.id) || (!id && uncategorized)) {
+        selected.add(id);
+      }
     }
   }
   return {
@@ -32,16 +38,22 @@ export function selection(groups, category, params) {
       if (mode === 'only') selected.clear();
       for (const item of matches) mode === 'remove' ? selected.delete(item.id) : selected.add(item.id);
       unrestricted = mode === 'all';
+      if (!category && (unrestricted || mode === 'only' || !selected.size)) except = unrestricted;
     },
     write(query) {
       if (unrestricted) return;
-      if (!selected.size) query.set(none, '1');
+      if (!selected.size && !except) query.set(none, '1');
+      if (!category) {
+        for (const {id} of items) {
+          if (selected.has(id) !== except) query.append(except ? 'tx_except_payee' : 'tx_payee', id);
+        }
+        return;
+      }
       for (const group of groups) {
         if (group.id && group.items.every(item => selected.has(item.id))) query.append('tx_group', group.id);
         else for (const {id} of group.items) {
           if (!selected.has(id)) continue;
-          if (!category) query.append('tx_payee', id);
-          else if (id) query.append('tx_category', id);
+          if (id) query.append('tx_category', id);
           else query.set('tx_uncategorized', '1');
         }
       }

@@ -67,7 +67,7 @@ def transaction_period(month, month_token, selection, start, end, all_dates):
                              label if start or end else "All dates")
 
 
-REPEATED_COLUMNS = ("tx_category", "tx_group", "tx_payee")
+REPEATED_COLUMNS = ("tx_category", "tx_group", "tx_payee", "tx_except_payee")
 _SINGLE_COLUMNS = ("tx_uncategorized", "tx_no_categories", "tx_no_payees", "tx_memo", "tx_min", "tx_max", "tx_receipt")
 
 
@@ -84,8 +84,8 @@ def register_columns(query, currency, receipts, workspace):
     if any(key in query and query[key] != "1" for key in ("tx_uncategorized", "tx_no_categories", "tx_no_payees")):
         raise StoreError("Invalid transaction selection.")
     if ("tx_no_categories" in query and any(key in query for key in ("tx_category", "tx_group", "tx_uncategorized"))
-            or "tx_no_payees" in query and "tx_payee" in query):
-        raise StoreError("Choose specific values or select none.")
+            or sum(key in query for key in ("tx_no_payees", "tx_payee", "tx_except_payee")) > 1):
+        raise StoreError("Choose one selection mode for each column.")
     if any(not item.strip() for key in ("tx_category", "tx_group") for item in query.getlist(key)):
         raise StoreError("Select a category or group.")
     memo = query.get("tx_memo", "").strip()
@@ -111,6 +111,7 @@ def register_columns(query, currency, receipts, workspace):
         categories=frozenset(query.getlist("tx_category")), groups=frozenset(query.getlist("tx_group")),
         uncategorized="tx_uncategorized" in query, no_categories="tx_no_categories" in query,
         payees=frozenset(query.getlist("tx_payee")), no_payees="tx_no_payees" in query,
+        except_payees=frozenset(query.getlist("tx_except_payee")),
         memo=memo.casefold(), minimum=minimum, maximum=maximum,
         receipt_ids=frozenset(receipts.index(workspace)["transactionIds"]) if receipt else frozenset(),
         with_receipt=None if receipt is None else receipt == "yes",

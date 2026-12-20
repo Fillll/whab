@@ -18,6 +18,7 @@ def columns(params, currency="USD", receipts=None):
 @pytest.mark.parametrize("query", [
     "tx_min=1.001", "tx_max=1e3", "tx_min=", "tx_max=nan", "tx_min=0&tx_max=-1",
     "tx_min=2&tx_min=1", "tx_no_categories=1&tx_uncategorized=1", "tx_no_payees=1&tx_payee=Cafe",
+    "tx_payee=A&tx_except_payee=B", "tx_except_payee=A&tx_no_payees=1",
     "tx_no_categories=no", "tx_uncategorized=0", "tx_group=", "tx_category=%20",
     "tx_receipt=maybe", "tx_receipt=yes", "tx_memo=" + "m" * 1001,
     "tx_payee=" + "p" * 4097, "&".join("tx_payee=Shop" for _ in range(129)),
@@ -43,7 +44,7 @@ def test_scoped_signed_money_and_query_boundaries():
 def test_whole_group_uses_one_key_even_with_more_children_than_the_worker_limit():
     group = category_group_id("Fictional school")
     categories = [{"id": f"club-{i}", "group": "Fictional school"} for i in range(200)]
-    rows = [{"categoryId": item["id"]} for item in categories] + [{"categoryId": None}]
+    rows = [{"categoryId": item["id"], "merchant": "Club"} for item in categories] + [{"categoryId": None, "merchant": "School"}]
     assert columns({"tx_group": group}).select(rows, categories) == rows[:-1]
     assert columns("tx_group=gone").select(rows, categories) == []
     assert columns("tx_category=gone").select(rows, categories) == []

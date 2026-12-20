@@ -10,7 +10,7 @@
 {% set params = request.query_params %}
 {% set filtered = {
   'date': filter_period != 'all', 'account': selected_ids, 'reviewed': review_state != 'all',
-  'merchant': 'tx_payee' in params or 'tx_no_payees' in params,
+  'merchant': 'tx_payee' in params or 'tx_except_payee' in params or 'tx_no_payees' in params,
   'category': 'tx_category' in params or 'tx_group' in params or 'tx_uncategorized' in params or 'tx_no_categories' in params,
   'tags': 'tag' in params or 'exclude_tag' in params or 'untagged' in params,
   'note': params.get('tx_memo'), 'amount': 'tx_min' in params or 'tx_max' in params,
@@ -81,7 +81,7 @@
     {% if month_links.previous %}<a class="icon-button" data-transaction-month href="{{ month_links.previous }}" aria-label="Previous transaction month" title="Previous month">{{ icon('chevron-left', 16) }}</a>{% else %}<button class="icon-button" disabled aria-label="Previous transaction month">{{ icon('chevron-left', 16) }}</button>{% endif %}
   <div class="transaction-period-filter" data-period-picker>
     <button class="account-picker-toggle" id="transaction-period-toggle" type="button" aria-label="Transaction period: {{ period_label }}" aria-expanded="false" aria-controls="transaction-period-options"><span data-period-label>{{ period_label }}</span>{{ icon('chevron-down',14) }}</button>
-    <div id="transaction-period-options" class="transaction-period-popup" data-period-popup role="dialog" aria-label="Choose transaction dates" hidden>
+    <div id="transaction-period-options" class="transaction-period-popup" role="dialog" aria-label="Choose transaction dates" data-period-popup hidden>
       <div class="transaction-period-presets">
         <button type="button" data-period-choice="all" aria-pressed="{{ 'true' if filter_period == 'all' else 'false' }}">All</button>
         <button type="button" data-period-choice="current-month" aria-pressed="{{ 'true' if filter_period == 'current-month' else 'false' }}">This month</button>

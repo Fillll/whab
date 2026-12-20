@@ -59,7 +59,19 @@ test('payees use exact names beyond the mounted page and Select all has a consta
   state.change(items, 'all');
   assert.equal(read(state).search, '');
   state.change([items[0]], 'remove');
+  assert.deepEqual([...read(state).searchParams], [['tx_except_payee', names[0]]]);
+  const params = read(state).searchParams;
+  const reopened = selection(payeeOptions(names.slice(1), params), false, params);
+  assert.equal(reopened.selected.size, 499);
+  assert(!reopened.selected.has(names[0]));
+  reopened.change([items[200]], 'only');
+  assert.deepEqual([...read(reopened).searchParams], [['tx_payee', names[200]]]);
+  state.change(items.slice(1, 160), 'remove');
   assert(!registerQueryFits(read(state)));
+  state.change(items, 'remove');
+  assert.equal(read(state).search, '?tx_no_payees=1');
+  state.change(items.slice(0, 3), 'add');
+  assert.deepEqual(read(state).searchParams.getAll('tx_payee'), names.slice(0, 3));
 });
 
 test('worker bounds count repeated keys, reserve a page and count Unicode scalars', () => {

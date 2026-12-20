@@ -12,6 +12,7 @@ class RegisterFilters:
     uncategorized: bool
     no_categories: bool
     payees: frozenset[str]
+    except_payees: frozenset[str]
     no_payees: bool
     memo: str
     minimum: int | None
@@ -37,6 +38,7 @@ class RegisterFilters:
             row for row in rows
             if (not by_category or row["categoryId"] in selected)
             and (not self.payees or row["merchant"] in self.payees)
+            and row["merchant"] not in self.except_payees
             and (not self.memo or self.memo in row["note"].casefold())
             and (self.minimum is None or -row["amount"] >= self.minimum)
             and (self.maximum is None or -row["amount"] <= self.maximum)

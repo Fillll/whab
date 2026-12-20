@@ -8,7 +8,7 @@ approved person, budget and role before creating and verifying a new passkey.
 Approval alone grants no session. Existing private codes still work under
 **Set up with a code**.
 
-Distributed independently as `whab_plugin_web`; this version requires WHAB 2.116+. Bounded register and account metadata reads require WHAB 2.14 or newer. Its version and dependency compatibility range are defined in [pyproject.toml](pyproject.toml); its dated history belongs in [CHANGELOG.md](CHANGELOG.md). Material changes confined to this plugin update its version and changelog, without an app version or app changelog change.
+This version of `whab_plugin_web` requires WHAB 2.120 or newer for register column filters and Tags sorting. Bounded register and account metadata reads require WHAB 2.14 or newer. Its version and dependency compatibility range are defined in [pyproject.toml](pyproject.toml); its dated history belongs in [CHANGELOG.md](CHANGELOG.md). Material changes confined to this plugin update its version and changelog, without an app version or app changelog change.
 
 `src/whab_plugin_web/` owns the bundled visual descriptor, view models, icons, Jinja templates and browser assets. Keep rendering and presentation tests alongside them in this folder. The host owns HTTPS routes and access guards through the public UI contract. Every request requires TLS; ordinary visual/private routes remain loopback-only, with only bearer-authorized remote protocol and verified bank-webhook routes exempt from local Host/origin checks.
 
@@ -308,6 +308,9 @@ sorts. Switching currency clears accounts, categories, payees and amount limits.
   **Uncategorized** follows the saved category even while a suggestion is visible.
 - Payee choices load on demand across the full account, date and currency scope.
   Search narrows the choices. An applied selection matches exact saved names.
+  Unchecking names from **Select all** excludes those payees, so new names still
+  match. **Only matches** or **Select none** followed by individual choices keeps
+  an explicit list, even when the account or date range changes.
   Memo matches part of the saved text, ignoring case. Amount limits are inclusive
   and use the signed value in this currency. Either bound may be left blank.
 - Receipt presence is available only with receipt support. It reads an index

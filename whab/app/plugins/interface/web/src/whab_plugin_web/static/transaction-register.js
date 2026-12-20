@@ -278,7 +278,7 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
     const fields = {categoryId:'category', accountId:'account'};
     return 'date' in patch || 'accountId' in patch ||
       Boolean(displayedSearch && ('merchant' in patch || 'note' in patch)) ||
-      'merchant' in patch && params.has('tx_payee') || 'note' in patch && params.has('tx_memo') ||
+      'merchant' in patch && (params.has('tx_payee') || params.has('tx_except_payee')) || 'note' in patch && params.has('tx_memo') ||
       'amount' in patch && (params.has('tx_min') || params.has('tx_max')) ||
       'categoryId' in patch && ['tx_category', 'tx_group', 'tx_uncategorized'].some(key => params.has(key)) ||
       displayedReview !== 'all' && 'reviewed' in patch ||
