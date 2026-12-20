@@ -89,9 +89,12 @@ def test_artwork_and_payee_content_remain_escaped():
 
 
 def test_date_history_leaves_pending_and_transfer_status_with_payee_and_skips_household_demo():
-    records = [transaction(pending=True), transaction("transfer", isTransfer=True, merchant="Second & Third")]
+    records = [
+        transaction(pending=True),
+        transaction("transfer", isTransfer=True, transferPeerId="peer", merchant="Second & Third"),
+    ]
     for household in (False, True):
-        text = render_transactions(records, household=household)
+        text = render_transactions(records, household=household, merchant_logos={"transfer": LOGO_PATH})
         draft, *rows = text.split('<tr class="transaction-row"')
         assert "data-audit-open" not in draft
         assert len(rows) == 2
@@ -101,6 +104,9 @@ def test_date_history_leaves_pending_and_transfer_status_with_payee_and_skips_ho
             assert 'data-transaction-detail="date"' not in date and 'data-audit-open' not in payee
             assert row.count('data-audit-open') == 1 and 'data-audit-open' in date
             assert f'aria-label="Transaction history for {name}"' in date and 'aria-haspopup="dialog"' in date
-            assert f'aria-label="{marker}"' in payee
+            assert f'aria-label="{marker}"' in payee and f"<strong>{name}</strong>" in payee
+            assert ("data-transfer-unmatch" in payee) == (marker == "Transfer")
+            if marker == "Transfer":
+                assert "data-merchant-logo" in payee and f'aria-label="Unmatch transfer for {name}"' in payee
     assert "data-audit-open" not in render_transactions(records, household=True, workspace="demo")
     assert render_transactions(records, household=False, workspace="demo").count("data-audit-open") == 2
