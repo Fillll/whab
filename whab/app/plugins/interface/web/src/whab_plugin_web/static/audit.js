@@ -107,7 +107,7 @@ export function initAudit({api, getContext, pageUrl, settingsNavigation}) {
   const find = key => root.querySelector('[data-audit-' + key + ']');
   const form = root.querySelector('form');
   const intro = find('intro'), rows = find('list'), status = find('status'), heading = find('title');
-  let serial = 0, next = null, state = {}, trail = [], originHash = '', opener;
+  let serial = 0, next = null, state = {}, trail = [], originHash = '', openerId;
   const url = filters => '#history?' + new URLSearchParams(filters);
   function route(label, filters) {
     const link = el('a', label, 'text-link');
@@ -270,12 +270,17 @@ export function initAudit({api, getContext, pageUrl, settingsNavigation}) {
   find('clear').addEventListener('click', () => go(base(), false));
   find('more').addEventListener('click', () => load(true));
   find('back').addEventListener('click', () => go(trail.pop() || {view:'events'}, false));
+  function entryButton(id) {
+    const row = [...document.querySelectorAll('[data-transaction-id]')].find(item => item.dataset.transactionId === id);
+    return row?.querySelector('[data-audit-open]');
+  }
   function reset() {
     ++serial; trail = [];
     if (location.hash.startsWith('#history?')) history.replaceState(history.state, '', location.pathname + location.search + originHash);
     page.append(root);
     rows.replaceChildren(); intro.replaceChildren();
-    opener?.focus({preventScroll:true}); opener = null;
+    if (openerId) entryButton(openerId)?.focus({preventScroll:true});
+    openerId = null;
   }
   panel.addEventListener('close', reset);
   page.addEventListener('close', reset);
@@ -288,16 +293,16 @@ export function initAudit({api, getContext, pageUrl, settingsNavigation}) {
     const clicked = event.target.closest('[data-audit-open]');
     if (!clicked) return;
     originHash = location.hash;
-    opener = clicked;
+    openerId = clicked.closest('[data-transaction-id]').dataset.transactionId;
     panel.append(root);
     panel.showModal();
-    go({view:'transaction', transaction:clicked.closest('[data-transaction-id]').dataset.transactionId}, false);
+    go({view:'transaction', transaction:openerId}, false);
   });
   if (location.hash.startsWith('#history?')) settingsNavigation.open(page.id);
   if (location.hash.startsWith('#entry?')) {
     const id = new URLSearchParams(location.hash.slice(7)).get('id');
-    const row = [...document.querySelectorAll('[data-transaction-id]')].find(item => item.dataset.transactionId === id);
-    row?.scrollIntoView({block:'center'});
-    row?.querySelector('[data-audit-open]')?.focus({preventScroll:true});
+    const button = entryButton(id);
+    button?.scrollIntoView({block:'center', inline:'nearest'});
+    button?.focus({preventScroll:true});
   }
 }

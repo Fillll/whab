@@ -2016,9 +2016,10 @@ Each subcommand has `--help`. Substitute `tags.list`, `tags.create`, `tags.renam
 
 ## Transaction history
 
-Use the history button next to a payee to see the current payment, the original
-record if known, provider values retained for overrides and the most recent
-editor of each recorded field. Expand an event for identifiers and exact values.
+On a saved transaction, use the history button just before the date to see
+the current payment, the original record if known, provider values retained
+for overrides and the most recent editor of each recorded field. Expand an
+event for identifiers and exact values.
 A missing original means WHAB cannot prove the creation from the available
 journal. The earliest known state may already include edits. A payment that
 changed IDs when posted links to its pending history where the provider supplied

@@ -362,7 +362,7 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
       if (!disposed && !filterNavigationPending && !pendingDestination() && !timers.size && !searchTimer &&
           search.value === displayedSearch && !searchPicker?.open && accountPopup?.hidden !== false && periodPopup?.hidden !== false &&
           document.activeElement?.matches?.('[data-transaction-field="note"]') !== true &&
-          !document.activeElement?.closest?.('td.grid-current') && (!draft || draft.hidden) &&
+          !document.activeElement?.closest?.('td.grid-current, [data-audit-open]') && (!draft || draft.hidden) &&
           !memos?.open && !transfers.open && !receiptDialog.open && !receiptBusy && !bulkBusy &&
           ![...editors.values()].some(writer => writer.dirty)) {
         void go(new URL(location.href), false, true, true);
@@ -551,7 +551,11 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
           delete row.dataset.suggestionId;
           row.querySelector('.ml-suggestion')?.remove();
         }
-        if ('merchant' in patch) {row.dataset.merchant = patch.merchant; memos?.sync(row);}
+        if ('merchant' in patch) {
+          row.dataset.merchant = patch.merchant;
+          row.querySelector('[data-audit-open]')?.setAttribute('aria-label', 'Transaction history for ' + patch.merchant);
+          memos?.sync(row);
+        }
         if ('accountId' in patch) row.dataset.account = patch.accountId;
         if ('date' in patch) row.dataset.transactionDate = patch.date;
         if ('amount' in patch) row.dataset.amount = String(patch.amount);

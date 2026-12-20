@@ -26,6 +26,12 @@ test('history opens one internal session across all payments, restores focus and
   const document = {...node(), createElement:node, getElementById:()=>page, querySelector:()=>panel};
   page.querySelector = () => root;
   root.querySelector = key => fields[key] ??= node();
+  let mounted = trigger;
+  const other = node();
+  document.querySelectorAll = () => [
+    {dataset:{transactionId:'second'},querySelector:()=>other},
+    {dataset:{transactionId:'first'},querySelector:()=>mounted},
+  ];
   const location = {hash:'', pathname:'/transactions', search:'?period=all'};
   const urls = [], calls = [];
   const history = {replaceState(a,b,url) { urls.push(url); location.hash = url; }};
@@ -62,4 +68,28 @@ test('history opens one internal session across all payments, restores focus and
   panel.close();
   assert.equal(trigger.focused, true);
   assert.equal(urls.at(-1), '/transactions?period=all');
+  document.click({target:{closest:()=>trigger}});
+  await next();
+  mounted = node();
+  panel.close();
+  assert.equal(mounted.focused, true, 'A replacement row owns return focus');
+  assert.equal(other.focused, undefined);
+});
+
+test('entry links reveal and focus the exact saved transaction history action', () => {
+  const root = node(), page = node(), fields = {}, other = node(), expected = node();
+  page.querySelector = () => root;
+  root.querySelector = key => fields[key] ??= node();
+  expected.scrollIntoView = options => {expected.scrolled = options.block;};
+  const document = {...node(), getElementById:()=>page, querySelector:()=>node(),
+    querySelectorAll:()=>[
+      {dataset:{transactionId:'second'}, querySelector:()=>other},
+      {dataset:{transactionId:'first&saved'}, querySelector:selector=>selector==='[data-audit-open]' ? expected : null}
+    ]};
+  const context = {document, location:{hash:'#entry?id=first%26saved'}, URLSearchParams, Intl};
+  vm.runInNewContext(source.replaceAll('export function ', 'function '), context);
+  context.initAudit({});
+  assert.equal(expected.scrolled, 'center');
+  assert.equal(expected.focused, true);
+  assert.equal(other.focused, undefined);
 });

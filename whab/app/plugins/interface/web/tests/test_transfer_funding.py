@@ -24,5 +24,10 @@ def test_cross_scope_transfer_funding_and_off_page_pair_review(client, store):
     register = client.get('/budgets/home/transactions/2026-10').text
     row = re.search(r'<tr class="transaction-row" data-transaction-id="'+re.escape(out)+r'".*?</tr>', register, re.S)[0]
     assert 'data-review-classified="true"' in row
+    date = re.search(r'<td class="date-cell">(.*?)</td>', row, re.S)[1]
+    payee = re.search(r'<td class="transaction-payee-cell".*?>(.*?)</td>', row, re.S)[1]
+    assert 'data-transaction-detail="date" disabled' in date
+    assert re.search(r'<button [^>]*data-audit-open[^>]*>', date) and "disabled" not in date.split("</button>")[0]
+    assert "data-transfer-unmatch" in payee and "data-audit-open" not in payee
     assert not re.search(r'data-transaction-reviewed[^>]* disabled', row)
     assert client.patch('/api/transactions/'+out, json={'workspace': 'personal', 'reviewed': True}).status_code == 200
