@@ -355,11 +355,18 @@ def test_sqlite_paged_and_filtered_reads_prove_peer_outside_selection(tmp_path):
         rows = {row['id']: row for row in page['transactions']}
         assert rows['out-0']['transferPairValid']
         assert 'in-0' not in rows
+        from whab.services.ledger import LedgerService
+        service = LedgerService(store)
+        ordered = service.transaction_page('personal', None, 'USD', 'a', sort=['amount:asc'])
+        assert {row['id'] for row in ordered['transactions']} == set(rows)
+        assert next(row for row in ordered['transactions'] if row['id'] == 'out-0')['transferPairValid']
         filtered = store.transaction_register_filtered('personal', None, None, 'USD', ('a',))
         assert next(row for row in filtered['transactions'] if row['id'] == 'out-0')['transferPairValid']
         store.db.execute("UPDATE transactions SET transfer_peer_id='out-0' WHERE workspace='personal' AND id='in-1'")
         page = store.transaction_register_page('personal', None, None, 'USD', ('a',), '', 'all', 1, 100)
         assert not next(row for row in page['transactions'] if row['id'] == 'out-0')['transferPairValid']
+        ordered = service.transaction_page('personal', None, 'USD', 'a', sort=['amount:asc'])
+        assert not next(row for row in ordered['transactions'] if row['id'] == 'out-0')['transferPairValid']
         with pytest.raises(StoreError):
             store.edit_transaction('personal', 'out-0', reviewed=True)
     finally:

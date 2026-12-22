@@ -1024,21 +1024,11 @@ class LedgerService:
                 "toReview": to_review,
             }
 
-    def transaction_register(
-        self, workspace: str, month: str | None, currency: str, account_id: str | None = None,
-        *, account_ids: list[str] | tuple[str, ...] | None = None,
-        start_date: str | None = None, end_date: str | None = None,
-    ) -> dict:
-        """Read a scoped register without calculating unrelated envelope histories.
-
-        Optional backend row selection avoids loading other accounts' histories.
-        Existing backends retain compatibility through their public read methods.
-        Every read remains serialized with commands; no financial page cache is used.
-        """
+    def _register_selection(self, workspace, month, currency, account_id, account_ids, start_date, end_date):
         self._workspace(workspace)
         if month is not None:
             _month(month)
-        currency = currency_code(currency)
+        currency_code(currency)
         if account_id is not None:
             _identifier(account_id)
         if account_ids is not None:
@@ -1052,6 +1042,60 @@ class LedgerService:
                 validate_date(value)
         if start_date is not None and end_date is not None and start_date > end_date:
             raise StoreError("Start date must not be after end date.")
+        return account_ids
+
+    def _bounded_scope(self, workspace, month, currency, account_id, account_ids, start_date, end_date):
+        selected = account_ids
+        if selected is None and account_id is not None:
+            known = self._store.accounts(workspace)
+            selected = (account_id,) if any(
+                row["id"] == account_id and row.get("currency", "USD") == currency for row in known
+            ) else None
+        if month is not None:
+            year, number = map(int, month.split("-"))
+            first, last = month + "-01", f"{month}-{monthrange(year, number)[1]:02d}"
+            start_date = max(first, start_date) if start_date is not None else first
+            end_date = min(last, end_date) if end_date is not None else last
+        return start_date, end_date, selected
+
+    def transaction_payees(
+        self, workspace, month, currency, account_id=None, *, account_ids=None, start_date=None, end_date=None,
+    ) -> list[str]:
+        """The picker spans the entire account/date selection, independent of page filters."""
+        with self._lock:
+            read = getattr(self._store, "transaction_payees", None)
+            if callable(read):
+                account_ids = self._register_selection(
+                    workspace, month, currency, account_id, account_ids, start_date, end_date,
+                )
+                start, end, selected = self._bounded_scope(
+                    workspace, month, currency, account_id, account_ids, start_date, end_date,
+                )
+                if selected == () or start and end and start > end:
+                    return []
+                names = read(workspace, start, end, currency, selected)
+                if type(names) is not list or any(type(name) is not str for name in names):
+                    raise StoreError("Storage returned invalid transaction payees.")
+            else:
+                register = self.transaction_register(
+                    workspace, month, currency, account_id, account_ids=account_ids,
+                    start_date=start_date, end_date=end_date,
+                )
+                names = [row["merchant"] for row in register["transactions"]]
+            return sorted(set(names), key=lambda name: (name.casefold(), name))
+
+    def transaction_register(
+        self, workspace: str, month: str | None, currency: str, account_id: str | None = None,
+        *, account_ids: list[str] | tuple[str, ...] | None = None,
+        start_date: str | None = None, end_date: str | None = None,
+    ) -> dict:
+        """Read a scoped register without calculating unrelated envelope histories.
+
+        Optional backend row selection avoids loading other accounts' histories.
+        Existing backends retain compatibility through their public read methods.
+        Every read remains serialized with commands; no financial page cache is used.
+        """
+        account_ids = self._register_selection(workspace, month, currency, account_id, account_ids, start_date, end_date)
         with self._lock:
             read = getattr(self._store, "transaction_register", None)
             filtered_read = getattr(self._store, "transaction_register_filtered", None)
@@ -1308,23 +1352,7 @@ class LedgerService:
         columns=None, tag_index=None,
     ) -> dict:
         """Read one public register page, preserving legacy storage compatibility."""
-        self._workspace(workspace)
-        if month is not None:
-            _month(month)
-        currency = currency_code(currency)
-        if account_id is not None:
-            _identifier(account_id)
-        if account_ids is not None:
-            if type(account_ids) not in (list, tuple) or len(account_ids) > MAX_REGISTER_ACCOUNTS:
-                raise StoreError("Invalid account selection.")
-            for identifier in account_ids:
-                _identifier(identifier)
-            account_ids = tuple(dict.fromkeys(account_ids))
-        for value in (start_date, end_date):
-            if value is not None:
-                validate_date(value)
-        if start_date is not None and end_date is not None and start_date > end_date:
-            raise StoreError("Start date must not be after end date.")
+        account_ids = self._register_selection(workspace, month, currency, account_id, account_ids, start_date, end_date)
         if type(search) is not str or len(search) > 2000:
             raise StoreError("Transaction search must be text of at most 2000 characters.")
         if type(review) is not str or review not in {"all", "needs-review", "reviewed"}:
@@ -1356,9 +1384,13 @@ class LedgerService:
                 "end": min(offset + page_size, count), "toReview": to_review,
             }
 
-        read = getattr(self._store, "transaction_register_page", None)
-        if ordering or columns is not None or not callable(read) or (
-                tag_selection is not None and not callable(getattr(self._store, "transaction_tag_rows", None))):
+        advanced = bool(ordering) or columns is not None
+        read = getattr(self._store, "transaction_register_query" if advanced else "transaction_register_page", None)
+        index = None
+        if any(field == "tags" for field, _ in ordering):
+            index = tag_index or (self.tags.index(workspace) if self.tags else None)
+        if not callable(read) or (
+                not advanced and tag_selection is not None and not callable(getattr(self._store, "transaction_tag_rows", None))):
             data = self.transaction_register(
                 workspace, month, currency, account_id, account_ids=account_ids,
                 start_date=start_date, end_date=end_date,
@@ -1366,10 +1398,8 @@ class LedgerService:
             scoped = data["transactions"]
             candidates = columns.select(scoped, data["categories"]) if columns else scoped
             rows = [row for row in candidates if matches(row)]
-            if any(field == "tags" for field, _ in ordering):
-                index = tag_index or (self.tags.index(workspace) if self.tags else None)
-                if index:
-                    index.annotate(rows)
+            if index:
+                index.annotate(rows)
             rows = sort_transactions(rows, data["accounts"], data["categories"], ordering)
             to_review = sum(not row["reviewed"] and not row["pending"] for row in scoped)
             window = metadata(len(scoped), len(rows), to_review)
@@ -1379,21 +1409,18 @@ class LedgerService:
                 "transactionPage": window, "toReview": to_review,
             }
 
-        selected = account_ids
-        if selected is None and account_id is not None:
-            known = self._store.accounts(workspace)
-            selected = (account_id,) if any(
-                row["id"] == account_id and row.get("currency", "USD") == currency for row in known
-            ) else None
-        if month is not None:
-            year, number = map(int, month.split("-"))
-            first, last = month + "-01", f"{month}-{monthrange(year, number)[1]:02d}"
-            start_date = max(first, start_date) if start_date is not None else first
-            end_date = min(last, end_date) if end_date is not None else last
-        data = _public(read(
-            workspace, start_date, end_date, currency, selected, search, review, page, page_size,
-            **({"tag_selection": tag_selection.wire()} if tag_selection is not None else {}),
-        ))
+        start_date, end_date, selected = self._bounded_scope(
+            workspace, month, currency, account_id, account_ids, start_date, end_date,
+        )
+        args = (workspace, start_date, end_date, currency, selected, search, review, page, page_size)
+        selection = tag_selection.wire() if tag_selection is not None else None
+        if advanced:
+            data = _public(read(*args, {
+                "sort": ordering, "columns": columns.wire() if columns else None,
+                "tagSelection": selection, "tagRanks": index.sort_ranks(tag_selection) if index else {},
+            }))
+        else:
+            data = _public(read(*args, **({"tag_selection": selection} if selection is not None else {})))
         try:
             accounts = data["accounts"]
             categories = data["categories"]
@@ -1408,7 +1435,7 @@ class LedgerService:
                 "total", "count", "toReview", "page", "pages", "start", "end",
             )) or counts["count"] > counts["total"] or counts["toReview"] > counts["total"]:
                 raise ValueError
-            if tag_selection is None and not query and review == "all" and counts["count"] != counts["total"]:
+            if columns is None and tag_selection is None and not query and review == "all" and counts["count"] != counts["total"]:
                 raise ValueError
             empty_scope = (
                 not available or selected is not None and not available.intersection(selected)
@@ -1439,7 +1466,14 @@ class LedgerService:
                     raise ValueError
             if len({row["id"] for row in rows}) != len(rows):
                 raise ValueError
-            rows = sorted(rows, key=lambda row: (row["date"], row["id"]), reverse=True)
+            if columns and len(columns.select(rows, categories)) != len(rows):
+                raise ValueError
+            if index:
+                index.annotate(rows)
+            ordered = sort_transactions(rows, accounts, categories, ordering)
+            if advanced and rows != ordered:
+                raise ValueError
+            rows = ordered
         except (KeyError, TypeError, ValueError):
             raise StoreError("Storage returned an invalid transaction page.") from None
         return {

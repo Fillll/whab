@@ -5,6 +5,7 @@ import mimetypes
 import os
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 from importlib import metadata
 from pathlib import Path
 
@@ -138,9 +139,22 @@ class LeasedVisualUI:
             return getattr(selected, name)
 
 
+def _native_templates(generation, files, extensions):
+    """Compile only immutable source resources. Generation is part of the cache key."""
+    templates = Jinja2Templates(directory=".")
+    templates.env.loader = ChoiceLoader([
+        DictLoader({path.removeprefix("templates/"): raw.decode("utf-8") for path, raw in files}),
+        DictLoader(dict(extensions)),
+    ])
+    return templates
+
+
 class VisualTemplates:
     def __init__(self, runtime, plugins):
         self.runtime, self.plugins = runtime, plugins
+        # The out-of-process renderer already reuses compiled templates. Keep the
+        # native register equally bounded without caching requests or responses.
+        self._register_templates = lru_cache(maxsize=1)(_native_templates)
 
     def TemplateResponse(self, *, request, name, context):
         if name != "base.html":
@@ -163,12 +177,10 @@ class VisualTemplates:
                 values.pop("request", None)
                 return HTMLResponse(visual.ui.render(render_arguments(inputs, values, routing, request, extensions,
                                                                      workspace_pages=visual.ui.workspace_pages)))
-            templates = Jinja2Templates(directory=".")
-            templates.env.loader = ChoiceLoader([
-                DictLoader({path.removeprefix("templates/"): raw.decode("utf-8")
-                            for path, raw in visual.bundle.resources.files.items() if path.startswith("templates/")}),
-                DictLoader(extensions),
-            ])
+            files = tuple((path, raw) for path, raw in visual.bundle.resources.files.items()
+                          if path.startswith("templates/"))
+            build = self._register_templates if context.get("page") == "transactions" else _native_templates
+            templates = build(visual.generation, files, tuple(extensions.items()))
             return templates.TemplateResponse(request=request, name=name, context=context)
 
 

@@ -3,7 +3,7 @@
 [publisher]
 maintainer = "Fillll"
 repository = "https://github.com/Fillll/whab"
-documentation_ref = "8180c4fe47234fb49347bfcfcb517f95ef900d8e"
+documentation_ref = "4a88aa0d2c37ab3d81425555b68d049fc0fc8d2d"
 security = "https://github.com/Fillll/whab/security/advisories/new"
 security_policy = "https://github.com/Fillll/whab/blob/d9a0c4dc300097c4cfb8f022b3534c1c63ad334c/SECURITY.md"
 security_verified_date = "2026-10-23"
@@ -496,4 +496,4 @@ whab_plugin_sqlite = "1.12.0"
 whab_plugin_json = "1.3.0"
 
 [marketplace]
-source_ref = "8180c4fe47234fb49347bfcfcb517f95ef900d8e"
+source_ref = "4a88aa0d2c37ab3d81425555b68d049fc0fc8d2d"

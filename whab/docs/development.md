@@ -33,6 +33,19 @@ Use the existing fictional benchmark for representative large budgets:
 .venv/bin/python scripts/benchmark_register.py --page transaction-edit --portable
 ```
 
+To compare register reads separately from rendering, run the same
+[fictional benchmark](../app/scripts/benchmark_register_queries.py) against
+both bundled installations from `whab/app`. It creates an in-memory Sandbox
+and reports median service time after one warmup, match counts and a result
+fingerprint per query. Compare counts and fingerprints before interpreting
+timings. Add `--fallback` on the new host to disable the two optional reads.
+The fallback retains the installed store's default paging path.
+
+```sh
+.venv/bin/python scripts/benchmark_register_queries.py --rows 10000 --requests 3
+.venv/bin/python scripts/benchmark_register_queries.py --rows 100000 --requests 3
+```
+
 Record before/after timings with the same data size, flags and machine. The benchmark measures server work, excluding browser layout and network time. Also inspect the affected flow in the built-in browser at the reported viewport. Check shell stability, request behavior and persistence; do not treat a fast server response alone as proof of a responsive interaction. Preserve the benchmark's independent saved-file verification when measuring portable writes.
 
 ## Completion and running-version verification
