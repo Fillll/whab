@@ -1,5 +1,11 @@
 # SQLite budget storage plugin changelog
 
+## 1.36.0 — 2026-12-22
+
+PR: [#279](https://github.com/Fillll/whab/pull/279)
+
+- Count, filter and order register entries before loading the requested page. Read distinct Payee choices directly and reuse counts only while the selection and database are unchanged.
+
 ## 1.35.2 — 2026-12-14
 
 PR: [#253](https://github.com/Fillll/whab/pull/253)

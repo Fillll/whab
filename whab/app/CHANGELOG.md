@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.121.0 — 2026-12-22
+
+PR: [#279](https://github.com/Fillll/whab/pull/279)
+
+- Let storage plugins page sorted and filtered Transactions and return scoped Payee choices. Keep the existing public register fallback and reuse compiled templates for native register views.
+
 ## 2.120.0 — 2026-12-20
 
 PR: [#278](https://github.com/Fillll/whab/pull/278)
