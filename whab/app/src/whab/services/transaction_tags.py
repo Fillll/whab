@@ -59,6 +59,20 @@ class TagIndex:
         for row in rows:
             row["tags"] = [self.definitions[key] for key in self.ids(row["id"])]
 
+    def sort_ranks(self, selection=None):
+        """Send sparse ordinal keys, keeping tag definitions and history in the host."""
+        names = {key: tag["name"].casefold() for key, tag in self.definitions.items()}
+        # An explicit allowlist already accounts for exclusions. Nothing else
+        # can reach this sort, even when other filters subsequently narrow it.
+        identifiers = (selection.ids if selection is not None and not selection.exclude
+                       else self.members.keys() | self.subscriptions)
+        keys = {
+            identifier: tuple(sorted(names[tag] for tag in self.ids(identifier)))
+            for identifier in identifiers
+        }
+        ranks = {key: rank for rank, key in enumerate(sorted(set(keys.values())))}
+        return {identifier: ranks[key] for identifier, key in keys.items() if key}
+
     def select(self, query):
         if not any(key in query for key in FILTERS):
             return None

@@ -1351,6 +1351,30 @@ class TransactionRegisterPage(Protocol):
     ) -> dict: ...
 
 
+class TransactionRegisterQuery(Protocol):
+    """Optional extension of bounded paging, counting matches before LIMIT.
+
+    Use TransactionRegisterPage scope, metadata and public fields. options carries
+    validated sort pairs, column predicates, an optional tag selection and sparse
+    tag ranks. All ties use descending date then ID. See the register SDK guide.
+    """
+
+    def transaction_register_query(
+        self, workspace: str, start_date: str | None, end_date: str | None,
+        currency: str, account_ids: tuple[str, ...] | None, search: str,
+        review: str, page: int, page_size: int, options: dict,
+    ) -> dict: ...
+
+
+class TransactionPayees(Protocol):
+    """Distinct exact merchant names for the same currency, dates and accounts."""
+
+    def transaction_payees(
+        self, workspace: str, start_date: str | None, end_date: str | None,
+        currency: str, account_ids: tuple[str, ...] | None,
+    ) -> list[str]: ...
+
+
 class AccountOverview(Protocol):
     """Optional account/category metadata and selected month/currency review count.
 

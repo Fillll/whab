@@ -71,6 +71,7 @@ class Store(Authority):
             raise StoreError("New storage requires a primary, staged or copy role.")
         self._lock = RLock()
         self._planner = None
+        self._register_counts = None
         if type(read_only) is not bool:
             raise StoreError("Storage read-only mode must be a plain boolean.")
         self._read_only = read_only
@@ -152,6 +153,7 @@ class Store(Authority):
     def close(self) -> None:
         with self._lock:
             self._planner = None
+            self._register_counts = None
             cached = getattr(self, '_merchant_index', None)
             if cached is not None:
                 cached.close()
@@ -757,6 +759,22 @@ class Store(Authority):
         return transaction_register_page(
             self, workspace, start_date, end_date, currency, account_ids, search, review, page, page_size, tag_selection,
         )
+
+    def transaction_register_query(
+        self, workspace, start_date, end_date, currency, account_ids, search, review, page, page_size, options,
+    ):
+        from .register import transaction_register_page
+
+        return transaction_register_page(
+            self, workspace, start_date, end_date, currency, account_ids, search, review, page, page_size,
+            tag_selection=options["tagSelection"], columns=options["columns"],
+            ordering=options["sort"], tag_ranks=options["tagRanks"],
+        )
+
+    def transaction_payees(self, workspace, start_date, end_date, currency, account_ids):
+        from .register import transaction_payees
+
+        return transaction_payees(self, workspace, start_date, end_date, currency, account_ids)
 
     def transaction_tag_rows(self, workspace, ids, peers):
         from .register import transaction_tag_rows

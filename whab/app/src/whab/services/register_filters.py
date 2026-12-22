@@ -20,6 +20,19 @@ class RegisterFilters:
     receipt_ids: frozenset[str]
     with_receipt: bool | None
 
+    def wire(self):
+        """Only saved-value predicates cross the optional storage boundary."""
+        return {
+            "none": self.no_categories or self.no_payees,
+            "categories": sorted(self.categories), "groups": sorted(self.groups),
+            "uncategorized": self.uncategorized,
+            "payees": sorted(self.payees), "exceptPayees": sorted(self.except_payees),
+            "memo": self.memo, "minimum": self.minimum, "maximum": self.maximum,
+            "receipts": None if self.with_receipt is None else {
+                "ids": sorted(self.receipt_ids), "exclude": not self.with_receipt,
+            },
+        }
+
     def select(self, rows, categories):
         """Combine columns by intersection, before totals, ordering and paging."""
         if self.no_categories or self.no_payees:

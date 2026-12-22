@@ -1,7 +1,20 @@
 # SQLite storage plugin
 
-This version requires WHAB 2.98 or newer for compact Budget projections.
-Each open store can reuse one transaction-free planner result. Its key includes
+The plugin supports WHAB 2.102 and later in the 2.x series. WHAB 2.121
+can use its [optional register reads](../../../../docs/plugins.md#bounded-register-queries)
+for compound ordering, saved-value filters and scoped Payee choices. The
+plugin reads counts and the selected page in one snapshot. It binds filter
+values, uses Python case folding for Unicode and orders ties by descending
+date and ID. Only the requested rows need full transaction records. Payee
+choices read distinct names across the entire account and date selection.
+
+Each open store keeps one set of three counts and a fingerprint of the
+selection. Local writes, commits from other connections and selection
+changes invalidate reuse. An existing transaction bypasses reuse, and
+closing the store discards the counts. Rows and financial responses are
+always read afresh. No new index, persistent cache or migration is needed.
+
+For compact Budget projections, each open store can reuse one transaction-free planner result. Its key includes
 workspace, start month, period count, currency, current month, connection change
 count and SQLite data version. The store checks these in a read snapshot, copies
 results before returning them and bypasses reuse in an existing transaction.

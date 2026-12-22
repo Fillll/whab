@@ -59,7 +59,17 @@ def test_client_server_commands_export_and_concurrent_conflict(store):
     assert client.transactions("personal", "2026-10")[0]["note"] == "Memo from the remote client"
     assert client.export_budget() == store.export_budget()
     assert "token" not in str(client.workspace("personal", "2026-10"))
-    periods = LedgerService(client).workspace_periods("personal", "2026-10", 3)
+    from starlette.datastructures import QueryParams
+
+    from whab.web.transaction_filters import register_columns
+
+    remote = LedgerService(client)
+    assert remote.transaction_payees("personal", "2026-10", "USD", account) == ["Shop"]
+    page = remote.transaction_page("personal", "2026-10", "USD", account, sort=["amount:desc"],
+                                   columns=register_columns(QueryParams("tx_memo=REMOTE"), "USD", None, "personal"))
+    assert [row["id"] for row in page["transactions"]] == [transaction]
+    assert page["transactionPage"]["count"] == 1 and page["toReview"] == 0
+    periods = remote.workspace_periods("personal", "2026-10", 3)
     assert [period["month"] for period in periods] == ["2026-10", "2026-11", "2026-12"]
     assert periods == [service.workspace("personal", period["month"]) for period in periods]
 

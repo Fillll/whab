@@ -457,3 +457,48 @@ def test_authored_native_refusal_remains_definitive_and_history_readable(proxy):
         service.query('history','personal',parameters={'before':'fictional-missing'})
     assert proxy.budget_history('personal',limit=1)['total'] == 3
     assert proxy.category_deletion_status('personal',identifier)['assignments']['nonzeroMonths'] == [start_month]
+
+
+def test_register_query_and_payee_names_cross_only_supported_storage_workers(proxy, monkeypatch):
+    from starlette.datastructures import QueryParams
+
+    from whab.services.ledger import RevisionConflict
+    from whab.services.transaction_tags import Selection, TagIndex
+    from whab.web.transaction_filters import register_columns
+
+    service = LedgerService(proxy)
+    account = service.add_account("personal", {"name": "Practice", "type": "depository", "balance": 10000})
+    ids = [service.add_transaction("personal", {
+        "accountId": account, "date": "2026-10-04", "merchant": name,
+        "amount": amount, "categoryId": None, "note": "Blue",
+    }) for name, amount in (("Straße", 100), ("STRASSE", 120), ("Garden", 300))]
+    index = TagIndex({"tags": [{"id": "art", "name": "Art"}], "members": {ids[1]: ["art"]}}, {ids[0]}, True)
+    options = dict(columns=register_columns(QueryParams("tx_memo=blue&tx_max=-1"), "USD", None, "personal"),
+                   tag_index=index, tag_selection=Selection(set(ids)), sort=["tags:asc", "amount:desc"], page_size=1)
+    supported = proxy.worker.plugin_id == "sqlite"
+    assert hasattr(proxy, "transaction_register_query") == hasattr(proxy, "transaction_payees") == supported
+    calls = []
+    original = proxy.worker.call
+
+    def record(name, *args, **kwargs):
+        calls.append(name)
+        return original(name, *args, **kwargs)
+
+    monkeypatch.setattr(proxy.worker, "call", record)
+    previous = proxy.commit_evidence()
+    result = service.transaction_page("personal", None, "USD", **options)
+    assert result["transactionPage"]["count"] == 3
+    assert [row["id"] for row in result["transactions"]] == [ids[1]]
+    assert service.transaction_payees("personal", None, "USD") == ["Garden", "STRASSE", "Straße"]
+    assert previous == proxy.commit_evidence()
+    if supported:
+        assert {"transaction_register_query", "transaction_payees"} <= set(calls)
+        assert {"transactions", "transaction_register", "transaction_register_filtered"}.isdisjoint(calls)
+    revision = result["transactionPage"]["revision"]
+    service.edit_transaction("personal", ids[1], note="Changed")
+    after = service.transaction_page("personal", None, "USD", **options)
+    assert after["transactionPage"]["count"] == 2 and after["transactionPage"]["revision"] != revision
+    assert after["transactions"][0]["id"] == ids[0]
+    with pytest.raises(RevisionConflict):
+        service.command("edit_transaction", "personal", {"transactionId": ids[1], "note": "Stale"},
+                        request_id="stale-register", expected_revision=revision)

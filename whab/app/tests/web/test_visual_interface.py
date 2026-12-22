@@ -116,3 +116,43 @@ def test_native_code_identity_includes_source_changes_and_bounds_links(tmp_path,
     with pytest.raises(Exception) as failure:
         native_code_identity(plugin)
     assert failure.value.code == "ui_code_unavailable"
+
+
+def test_native_register_reuses_source_only_and_reloads_changed_extensions(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from jinja2 import Environment
+
+    plugin = descriptor("one")
+    resources = PluginResources({"templates/base.html":
+        b"{{ data.amount }} {{ request.url.path }} {% include 'plugins/sample.html' %}"})
+    plugin = replace(plugin, ui=replace(plugin.ui, resources=resources))
+    visual = VisualGeneration.prepare(plugin, UIResourceArchive(tmp_path), code_identity="1" * 64)
+    runtime = BudgetRuntime("fictional", {"visual": visual})
+    extensions = {"plugins/sample.html": "First"}
+    templates = VisualTemplates(runtime, SimpleNamespace(ui_templates=lambda: extensions))
+    compiled = []
+    compile_source = Environment.compile
+
+    def track(self, source, *args, **kwargs):
+        compiled.append(source)
+        return compile_source(self, source, *args, **kwargs)
+
+    monkeypatch.setattr(Environment, "compile", track)
+
+    def render(path, amount, page="transactions"):
+        request = Request({"type": "http", "scheme": "https", "path": path, "headers": [], "query_string": b""})
+        return templates.TemplateResponse(request=request, name="base.html",
+                                          context={"page": page, "data": {"amount": amount}}).body
+
+    try:
+        assert render("/one", 123) == b"123 /one First"
+        assert render("/two", 456) == b"456 /two First"
+        assert len(compiled) == 2
+        extensions["plugins/sample.html"] = "Second"
+        assert render("/three", 789) == b"789 /three Second"
+        assert len(compiled) == 4
+        assert render("/other", 999, "accounts") == b"999 /other Second"
+        assert len(compiled) == 6
+    finally:
+        asyncio.run(runtime.close())

@@ -266,3 +266,35 @@ def test_register_chunks_share_a_revision_until_a_committed_edit(store):
     assert current["transactionPage"]["revision"] != first["transactionPage"]["revision"]
     assert current["transactionPage"]["revision"] == service.revision
     assert current["transactions"][0]["note"] == "A committed edit"
+
+
+def test_bounded_query_rejects_unmatched_rows_bad_priorities_or_invalid_names():
+    from starlette.datastructures import QueryParams
+
+    from whab.web.transaction_filters import register_columns
+
+    data = page_projection()
+    data["transactions"][0]["categoryId"] = None
+    service = LedgerService(SimpleNamespace(transaction_register_query=lambda *_: data,
+                                            transaction_payees=lambda *_: ["Shop", {}]))
+    with pytest.raises(StoreError, match="invalid transaction payees"):
+        service.transaction_payees("personal", None, "USD")
+    with pytest.raises(StoreError, match="invalid transaction page"):
+        service.transaction_page("personal", None, "USD",
+                                 columns=register_columns(QueryParams("tx_memo=other"), "USD", None, "personal"))
+    data["transactions"].append({**data["transactions"][0], "id": "second", "merchant": "Apple"})
+    data["transactionPage"].update(count=2, end=2)
+    with pytest.raises(StoreError, match="invalid transaction page"):
+        service.transaction_page("personal", None, "USD", sort=["merchant:asc"])
+
+
+def test_optional_register_failures_do_not_retry_with_unbounded_reads():
+    def broken(*args):
+        raise StoreError("Storage unavailable")
+
+    service = LedgerService(SimpleNamespace(transaction_register_query=broken, transaction_payees=broken,
+                                            transaction_register=lambda *_: pytest.fail("Unexpected retry")))
+    with pytest.raises(StoreError, match="unavailable"):
+        service.transaction_payees("personal", None, "USD")
+    with pytest.raises(StoreError, match="unavailable"):
+        service.transaction_page("personal", None, "USD", sort=["merchant:desc"])

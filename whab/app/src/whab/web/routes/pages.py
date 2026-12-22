@@ -208,13 +208,12 @@ def create_router(
                     row["id"] == account and row.get("currency", "USD") == currency for row in all_accounts
                 ):
                     raise HTTPException(404, "Account not found for this currency")
-                register = service.transaction_register(
+                names = service.transaction_payees(
                     workspace, transaction_range.query_month, currency, account, account_ids=selected_ids,
                     start_date=transaction_range.start, end_date=transaction_range.end,
                 )
-                names = {row["merchant"] for row in register["transactions"]}
                 return JSONResponse(
-                    {"payees": sorted(names, key=lambda name: (name.casefold(), name))},
+                    {"payees": names},
                     headers={"Cache-Control": "no-store", "Vary": "X-WHAB-Page-Fragment, X-WHAB-Transactions-Fragment"},
                 )
             try:

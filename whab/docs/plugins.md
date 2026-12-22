@@ -538,6 +538,40 @@ From WHAB 2.14, `UserInterface(..., transaction_page_size=100)` requests a bound
 
 WHAB 2.98 lets register fragments request fewer rows via *X-WHAB-Transactions-Page-Size*. The host accepts a positive decimal integer below the configured page size and returns the accepted value in *transactionPage.streamSize*. Reuse that value for every continuation so offsets stay consistent. Full page loads and invalid hints use the configured size.
 
+#### Bounded register queries
+
+WHAB 2.121 adds two optional local storage reads. Importing these protocols
+from `whab.plugins` requires `whab>=2.121,<3`. Both use the inclusive dates,
+currency and account selection of `TransactionRegisterFiltered`. A backend
+without either method keeps the corresponding public register fallback.
+Errors from an implemented method propagate without a broader retry.
+
+- `TransactionPayees.transaction_payees(workspace, start_date, end_date, currency, account_ids)`
+  returns distinct exact merchant strings for non-deleted rows before column,
+  review, search or tag filters. The host orders by case-folded then exact name.
+- `TransactionRegisterQuery.transaction_register_query(workspace, start_date, end_date, currency, account_ids, search, review, page, page_size, options)`
+  returns the same snapshot and counts as `TransactionRegisterPage`.
+  Apply every predicate before calculating `count`, clamp the requested page
+  and return only its rows. Keep `total` and `toReview` scoped as above.
+
+The host sends four entries in `options`.
+
+| Entry | Meaning |
+| --- | --- |
+| `sort` | Ordered pairs of a field and `asc` or `desc`. Fields are `date`, `account`, `merchant`, `category`, `tags`, `note`, `amount`, `currency` and `reviewed`. Compare text with Python case folding, accounts by name, categories by `group > name` or `Uncategorized`, and amounts by the displayed sign. Break ties by descending date then ID. |
+| `tagRanks` | Sparse transaction ID to integer rank for the sorted tuple of folded tag names. A lower rank comes first ascending. Missing ranks sort last in both directions at this priority. An inclusive selection can omit ranks outside that selection. |
+| `tagSelection` | Null for unrestricted, otherwise `ids` and a boolean `exclude` indicating a deny set. An empty allow set matches nothing. |
+| `columns` | Null or the predicates below. Combine active columns with AND. |
+
+Within Category, include any of the saved `categories`, children of `groups`
+or null assignments when `uncategorized` is true. Match `payees` exactly
+and omit `exceptPayees`. An empty list alone imposes no restriction.
+The `none` flag rejects every row. Search for literal folded `memo` within
+the folded note. Apply inclusive, nullable `minimum` and `maximum` to signed
+minor units. The nullable `receipts` selection uses the tag selection shape.
+
+#### Other optional projections
+
 `UserInterface(..., lightweight_accounts=True)` requests account/category metadata, core account totals and the selected month's review count without envelope projections. The default is `False`. Storage may implement `AccountOverview.account_overview(workspace, month, currency)` returning all account/category metadata and `toReview` in one snapshot; the host filters currencies and computes totals. `AccountSettings.account_settings(workspace, account_id)` optionally returns a public `account` and explicit boolean `currencyEditable`; all history, including deleted rows, must lock currency. Existing workspace/export fallbacks remain supported, and missing proof never enables a currency change.
 
 `WorkspacePeriods.workspace_periods(workspace, month, count)` optionally returns consecutive ordinary workspace projections from one snapshot. The service validates and caps the range and keeps its shared command lock; other backends retain separate `workspace` reads. These are optional SDK capabilities, not additions to the required `StorageBackend` protocol. The bundled web and SQLite plugins use them from WHAB 2.14.
