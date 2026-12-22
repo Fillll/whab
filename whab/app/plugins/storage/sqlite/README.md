@@ -27,6 +27,21 @@ Distributed independently as `whab_plugin_sqlite`. Its version and dependency co
 
 `src/whab_plugin_sqlite/` owns the bundled SQLite descriptor, ledger transactions, additive schema upgrades and fictional seeding. Keep its implementation and tests in this folder. The host uses the public storage protocol rather than importing this package.
 
+## By category reports
+
+With WHAB 2.122, the detail page can reuse the account overview query with
+the selected month's tag and review criteria. It keeps empty groups and
+currencies used only for funding or rollover. The report reads a separate
+snapshot for the exact date, account and currency selection. A bounded probe
+checks for a 30,001st row before applying tags or financial rules.
+
+For an eligible range the plugin reads only transaction ID, date, category,
+amount, pending status and transfer status. It applies the core
+`posted_expense_amount` rule and accumulates integer totals in the storage
+process. This keeps refunds and uncategorized deposits consistent with
+the register and leaves individual payees and notes out of the response.
+Each request reads fresh data. See the [optional SDK contracts](../../../../docs/plugins.md#category-report-reads).
+
 ## Reads and atomic mutations
 
 Offline transfer checks legacy SQLite filenames in the same read-only snapshot

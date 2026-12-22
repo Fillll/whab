@@ -46,6 +46,18 @@ The fallback retains the installed store's default paging path.
 .venv/bin/python scripts/benchmark_register_queries.py --rows 100000 --requests 3
 ```
 
+The [By category benchmark](../app/scripts/benchmark_category_spending.py)
+compares the ordinary paged register with compact totals on the same fictional
+ledger. It fails on unequal results. The fragment mode compares the entire
+rendered response with both optional storage methods disabled and enabled.
+Each mode measures three warm requests by default.
+
+```sh
+.venv/bin/python scripts/benchmark_category_spending.py --rows 25000
+.venv/bin/python scripts/benchmark_category_spending.py --rows 25000 --worker
+.venv/bin/python scripts/benchmark_category_spending.py --rows 25000 --fragment
+```
+
 Record before/after timings with the same data size, flags and machine. The benchmark measures server work, excluding browser layout and network time. Also inspect the affected flow in the built-in browser at the reported viewport. Check shell stability, request behavior and persistence; do not treat a fast server response alone as proof of a responsive interaction. Preserve the benchmark's independent saved-file verification when measuring portable writes.
 
 ## Completion and running-version verification

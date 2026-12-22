@@ -121,14 +121,15 @@ def test_declared_pages_are_bound_to_generation_and_round_trip_without_changing_
     assert VisualBundle.decode(legacy.encoded()).encoded() == legacy.encoded()
 
 
-def test_lightweight_budget_is_an_opt_in_generation_flag(tmp_path):
+@pytest.mark.parametrize("flag", ["lightweight_budget", "lightweight_category_report"])
+def test_lightweight_views_are_opt_in_generation_flags(tmp_path, flag):
     ui = interface()
     original = capture_visual("fictional", ui, "a" * 64)
-    assert "lightweight_budget" not in original.flags
-    compact = capture_visual("fictional", replace(ui, lightweight_budget=True), "a" * 64)
+    assert flag not in original.flags
+    compact = capture_visual("fictional", replace(ui, **{flag: True}), "a" * 64)
     assert compact.generation != original.generation
     archive = UIResourceArchive(tmp_path)
     archive.store(compact)
-    assert archive.load(compact.generation).flags["lightweight_budget"] is True
-    with pytest.raises(ValueError, match="lightweight budget"):
-        replace(ui, lightweight_budget=1)
+    assert archive.load(compact.generation).flags[flag] is True
+    with pytest.raises(ValueError, match=flag.replace("_", " ")):
+        replace(ui, **{flag: 1})

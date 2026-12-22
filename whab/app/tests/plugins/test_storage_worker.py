@@ -502,3 +502,38 @@ def test_register_query_and_payee_names_cross_only_supported_storage_workers(pro
     with pytest.raises(RevisionConflict):
         service.command("edit_transaction", "personal", {"transactionId": ids[1], "note": "Stale"},
                         request_id="stale-register", expected_revision=revision)
+
+
+def test_exact_category_report_uses_one_supported_worker_read_and_keeps_saved_edits(proxy, monkeypatch):
+    from whab.services.transaction_tags import Selection
+
+    ledger = LedgerService(proxy)
+    account = ledger.add_account("personal", {"name": "Practice", "type": "depository", "balance": 0})
+    tx = ledger.add_transaction("personal", {"accountId": account, "amount": 480, "categoryId": None,
+                                             "merchant": "Market", "date": "2040-02-29"})
+    ledger.add_transaction("personal", {"accountId": account, "amount": 160, "categoryId": None,
+                                        "merchant": "Test", "date": "2040-02-28"})
+    calls = []
+    original = proxy.worker.call
+
+    def record(name, *args, **kwargs):
+        calls.append(name)
+        return original(name, *args, **kwargs)
+
+    monkeypatch.setattr(proxy.worker, "call", record)
+
+    def report():
+        return ledger.insight_spending("personal", "2040-02", "2040-02", "USD", account_ids=[account],
+                                       include_off_budget=True, tag_selection=Selection({tx}),
+                                       date_bounds=("2040-02-27", "2040-02-29"))[0].uncategorized_cents
+
+    previous = proxy.commit_evidence()
+    calls.clear()
+    assert report() == 480
+    if proxy.worker.plugin_id == "sqlite":
+        assert calls == ["category_spending_totals"]
+    else:
+        assert "category_spending_totals" not in calls
+    assert previous == proxy.commit_evidence()
+    ledger.edit_transaction("personal", tx, details={"amount": 250})
+    assert report() == 250

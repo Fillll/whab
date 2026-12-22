@@ -213,3 +213,28 @@ def test_budget_planner_uses_only_visible_currency_scoped_periods(tmp_path, stor
         assert seen[-1]["toReview"] == seen[-1]["uncategorizedSpending"] == 0
         assert client.get("/budgets/home/budget/2200-12/usd?months=5").status_code == 200
         assert len(seen[-1]["periods"]) == 1
+
+
+@pytest.mark.parametrize("opted_in,available", [(False, True), (True, True), (True, False)])
+def test_only_opted_in_category_detail_can_omit_month_rows(tmp_path, store, monkeypatch, opted_in, available):
+    if not available:
+        monkeypatch.setattr(store, "category_report_metadata", None)
+    account = store.add_account("personal", {"name": "Travel", "type": "depository", "balance": 500})
+    store.add_transaction("personal", {"accountId": account, "date": "2026-10-12", "merchant": "Fictional",
+                                       "amount": 300, "categoryId": None})
+    seen = []
+    (tmp_path / "base.html").write_text("Fictional chart")
+    ui = UserInterface(tmp_path, tmp_path, lambda data, *_args, **_kwargs: seen.append(data) or {},
+                       lightweight_category_report=opted_in)
+    registry = PluginRegistry((Plugin("alternate", "Alternate", ui=ui),))
+    with TestClient(create_app(store=store, settings=settings(tmp_path, "alternate"), plugins=registry),
+                    base_url="https://127.0.0.1:5173") as client:
+        address = "/budgets/home/insights/2026-10/usd"
+        for query in ("?insight_report=categories", "?insight_report=overview", ""):
+            assert client.get(address + query).status_code == 200
+            data = seen[-1]
+            assert data["month"] == "2026-10" and data["currency"] == "USD"
+            if opted_in and available and query == "?insight_report=categories":
+                assert data["transactions"] == data["budget"] == [] and data["toReview"] == 1
+            else:
+                assert [row["merchant"] for row in data["transactions"]] == ["Fictional"]

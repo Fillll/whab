@@ -118,7 +118,7 @@ def test_native_code_identity_includes_source_changes_and_bounds_links(tmp_path,
     assert failure.value.code == "ui_code_unavailable"
 
 
-def test_native_register_reuses_source_only_and_reloads_changed_extensions(tmp_path, monkeypatch):
+def test_native_views_reuse_source_only_and_reload_changed_extensions(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
     from jinja2 import Environment
@@ -126,7 +126,7 @@ def test_native_register_reuses_source_only_and_reloads_changed_extensions(tmp_p
     plugin = descriptor("one")
     resources = PluginResources({"templates/base.html":
         b"{{ data.amount }} {{ request.url.path }} {% include 'plugins/sample.html' %}"})
-    plugin = replace(plugin, ui=replace(plugin.ui, resources=resources))
+    plugin = replace(plugin, ui=replace(plugin.ui, resources=resources, lightweight_category_report=True))
     visual = VisualGeneration.prepare(plugin, UIResourceArchive(tmp_path), code_identity="1" * 64)
     runtime = BudgetRuntime("fictional", {"visual": visual})
     extensions = {"plugins/sample.html": "First"}
@@ -140,8 +140,8 @@ def test_native_register_reuses_source_only_and_reloads_changed_extensions(tmp_p
 
     monkeypatch.setattr(Environment, "compile", track)
 
-    def render(path, amount, page="transactions"):
-        request = Request({"type": "http", "scheme": "https", "path": path, "headers": [], "query_string": b""})
+    def render(path, amount, page="transactions", query=b""):
+        request = Request({"type": "http", "scheme": "https", "path": path, "headers": [], "query_string": query})
         return templates.TemplateResponse(request=request, name="base.html",
                                           context={"page": page, "data": {"amount": amount}}).body
 
@@ -152,7 +152,11 @@ def test_native_register_reuses_source_only_and_reloads_changed_extensions(tmp_p
         extensions["plugins/sample.html"] = "Second"
         assert render("/three", 789) == b"789 /three Second"
         assert len(compiled) == 4
+        assert render("/report", 321, "insights", b"insight_report=categories") == b"321 /report Second"
+        assert render("/filtered", 432, "insights", b"insight_report=categories&tag=a") == b"432 /filtered Second"
+        assert len(compiled) == 4
         assert render("/other", 999, "accounts") == b"999 /other Second"
-        assert len(compiled) == 6
+        assert render("/gallery", 888, "insights") == b"888 /gallery Second"
+        assert len(compiled) == 8
     finally:
         asyncio.run(runtime.close())

@@ -42,9 +42,10 @@ def test_explicit_visual_only_contract_and_projection_information():
     assert not supports_live_visual(replace(plugin, contract=replace(plugin.contract, lifecycle="restart")))
     assert not supports_live_visual(replace(plugin, contract=replace(plugin.contract, state_version=2)))
     flags = adapter_info(plugin.ui)
-    assert "lightweight_budget" not in flags
-    compact = adapter_info(replace(plugin.ui, lightweight_budget=True))
-    assert validate_adapter_info(compact)["lightweight_budget"] is True
+    for flag in ("lightweight_budget", "lightweight_category_report"):
+        assert flag not in flags
+        compact = adapter_info(replace(plugin.ui, **{flag: True}))
+        assert validate_adapter_info(compact)[flag] is True
     assert validate_adapter_info(flags) == flags
     assert adapter_info(None) is None
     for invalid in ({}, {**flags, "extra": True}, {**flags, "budget_months": True},

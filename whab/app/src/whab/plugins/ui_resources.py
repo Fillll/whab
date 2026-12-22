@@ -41,7 +41,7 @@ def _pairs(values):
 
 
 def _flags(value):
-    if type(value) is not dict or (value.keys() - {"workspace_pages", "lightweight_budget"}) != set(_FLAGS):
+    if type(value) is not dict or (value.keys() - {"workspace_pages", "lightweight_budget", "lightweight_category_report"}) != set(_FLAGS):
         raise ValueError()
     # Public SDK validation defines projection bounds and strict boolean types.
     UserInterface(Path("templates"), Path("static"), lambda *args, **kw: {}, **value)
@@ -113,8 +113,9 @@ def capture_visual(plugin_id, ui, code_identity):
             raise ValueError()
         resources = ui.resources if ui.resources is not None else capture_resource_paths(ui.templates, ui.static)
         flags = {name: getattr(ui, name) for name in _FLAGS}
-        if ui.lightweight_budget:
-            flags["lightweight_budget"] = True
+        for name in ("lightweight_budget", "lightweight_category_report"):
+            if getattr(ui, name):
+                flags[name] = True
         if ui.workspace_pages:
             flags["workspace_pages"] = ui.workspace_pages
         return VisualBundle(plugin_id, code_identity, resources, flags)

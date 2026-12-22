@@ -61,3 +61,48 @@ def test_gallery_and_report_keep_filter_choices_and_private_charts(store, tmp_pa
             assert again.count("overview_category=") == 2 and "overview_group=category" in again
         assert "data-report-empty" in client.get(detail + "&overview_account_none=1").text
         assert "Choose one chart type" in client.get(detail + "&overview_view=unknown").text
+
+
+@pytest.mark.parametrize("fragment", [False, True])
+def test_compact_report_preserves_tagged_review_count_filters_links_and_amounts(store, client, monkeypatch, fragment):
+    wallet = store.add_account("personal", {"name": "Pocket money", "type": "depository", "balance": 800})
+    euro = store.add_account("personal", {"name": "Travel fund", "type": "depository", "balance": 300, "currency": "EUR"})
+    store.add_category_group("personal", "Empty garden")
+    tagged = []
+    for account, date, amount, label in [
+        (wallet, "2026-10-01", 100, "tagged"), (wallet, "2026-10-17", 200, "plain"),
+        (wallet, "2026-10-18", 300, "pending"), (wallet, "2026-10-19", 400, "reviewed"),
+        (wallet, "2026-09-14", 500, "prior"), (euro, "2026-10-12", 600, "foreign"),
+    ]:
+        tx = store.add_transaction("personal", {"accountId": account, "merchant": "Market", "date": date,
+                                                "amount": amount, "categoryId": None})
+        if label in ("pending", "reviewed"):
+            store.db.execute(f"UPDATE transactions SET {label}=1 WHERE id=?", (tx,))
+        if label != "plain":
+            tagged.append(tx)
+    for body in ({"action": "create", "name": "Autumn"},
+                 {"action": "assign", "transactionIds": tagged, "tags": ["Autumn"]}):
+        assert client.post("/api/transaction-tags", json={"workspace": "personal", **body}).status_code == 200
+    path = "/budgets/home/insights/2026-10/usd?insight_report=categories&overview_period=last3"
+    headers = {"X-WHAB-Page-Fragment": "1"} if fragment else {}
+
+    def page(query):
+        response = client.get(path + query, headers=headers)
+        assert response.status_code == 200
+        return unescape(response.text)
+
+    for query, review, total in [("", 2, "$12.00"), ("&tag=Autumn", 1, "$10.00"),
+                                 ("&untagged=1", 1, "$2.00"), ("&exclude_tag=Autumn", 1, "$2.00")]:
+        with monkeypatch.context() as patch:
+            patch.setattr(store, "category_report_metadata", None)
+            patch.setattr(store, "category_spending_totals", None)
+            original = page(query)
+        with monkeypatch.context() as patch:
+            patch.setattr(store, "workspace", lambda *_: pytest.fail("Loaded full workspace"))
+            patch.setattr(store, "transaction_register_page", lambda *_: pytest.fail("Loaded register page"))
+            compact = page(query)
+        assert f'<span class="nav-count">{review}</span>' in compact
+        assert total in compact.split('data-spending-chart="linear"')[1].split("</section>")[0]
+        assert "Pocket money" in compact and "Travel fund" in compact
+        assert "Empty garden" in compact and "data-insight-back" in compact
+        assert compact == original

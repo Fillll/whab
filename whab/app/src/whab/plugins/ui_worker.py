@@ -33,15 +33,16 @@ def adapter_info(ui):
     if ui is None:
         return None
     result = {name: getattr(ui, name) for name in sorted(_FLAGS)}
-    if ui.lightweight_budget:
-        result["lightweight_budget"] = True
+    for name in ("lightweight_budget", "lightweight_category_report"):
+        if getattr(ui, name):
+            result[name] = True
     if ui.workspace_pages:
         result["workspace_pages"] = ui.workspace_pages
     return result
 
 
 def validate_adapter_info(value):
-    if type(value) is not dict or (value.keys() - {"workspace_pages", "lightweight_budget"}) != _FLAGS:
+    if type(value) is not dict or (value.keys() - {"workspace_pages", "lightweight_budget", "lightweight_category_report"}) != _FLAGS:
         raise WireError()
     # Keep SDK projection limits authoritative, without touching any directory.
     from pathlib import Path
