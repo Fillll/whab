@@ -952,6 +952,8 @@ class UserInterface:
     lightweight_transactions opts into register metadata/rows without envelope
     summaries on transaction pages; the default retains full workspace inputs.
     lightweight_accounts requests account metadata/totals without envelopes.
+    lightweight_category_report accepts the selected month, account and
+    category metadata and a scoped review count for By category detail.
     lightweight_budget requests envelope totals, uncategorized spending and the
     review count without sending transaction records to the budget planner.
     Only visible periods are included (months parameter, default three, capped
@@ -972,6 +974,7 @@ class UserInterface:
     view_protocol: int = 0
     workspace_pages: tuple[str, ...] = ()
     lightweight_budget: bool = False
+    lightweight_category_report: bool = False
 
     def __post_init__(self) -> None:
         if (type(self.workspace_pages) not in (tuple, list) or len(self.workspace_pages) > 16
@@ -997,6 +1000,8 @@ class UserInterface:
             raise ValueError("User interface lightweight transactions must be a boolean.")
         if type(self.lightweight_budget) is not bool:
             raise ValueError("User interface lightweight budget selection must be boolean.")
+        if type(self.lightweight_category_report) is not bool:
+            raise ValueError("User interface lightweight category report selection must be boolean.")
         if type(self.lightweight_accounts) is not bool:
             raise ValueError("User interface lightweight accounts must be a boolean.")
         if type(self.transaction_page_size) is not int or not 0 <= self.transaction_page_size <= 1000:
@@ -1349,6 +1354,29 @@ class TransactionRegisterPage(Protocol):
         currency: str, account_ids: tuple[str, ...] | None, search: str,
         review: str, page: int, page_size: int,
     ) -> dict: ...
+
+
+class CategoryReportMetadata(Protocol):
+    """Optional account overview with tag-scoped review count, currencies and empty groups."""
+
+    def category_report_metadata(
+        self, workspace: str, month: str, currency: str, tag_selection: dict | None,
+    ) -> dict: ...
+
+
+class CategorySpendingTotals(Protocol):
+    """Optional bounded monthly expense totals for an exact date and account scope.
+
+    Count all scoped register rows before tags or financial eligibility. Over
+    limit, report only limit + 1. Otherwise return the scope metadata and
+    ordered net amounts described in the storage guide. None requests the
+    ordinary register projection when compact representation is unsuitable.
+    """
+
+    def category_spending_totals(
+        self, workspace: str, start_date: str, end_date: str, currency: str,
+        account_ids: tuple[str, ...] | None, tag_selection: dict | None, limit: int,
+    ) -> dict | None: ...
 
 
 class TransactionRegisterQuery(Protocol):

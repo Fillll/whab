@@ -96,3 +96,14 @@ def test_optional_reads_retain_workspace_guards(store, read):
     store.db.execute("DELETE FROM meta WHERE workspace='personal'")
     with pytest.raises(StoreError, match="Workspace not found"):
         read(store, "personal", *arguments)
+
+
+def test_category_metadata_preserves_empty_groups_and_currencies_without_accounts(store):
+    store.add_category_group("personal", "Seasonal")
+    store.db.execute("INSERT INTO future_funding VALUES('personal','2026-12','CAD',500)")
+    store.db.execute("INSERT INTO rollover_modes VALUES('personal','2026-11','EUR','balance')")
+    result = store.category_report_metadata("personal", "2026-10", "USD", None)
+    assert {"CAD", "EUR", "USD"} <= set(result["currencies"])
+    assert any(group["name"] == "Seasonal" for group in result["categoryGroups"])
+    assert not any(group["children"] for group in result["categoryGroups"])
+    assert "transactions" not in result

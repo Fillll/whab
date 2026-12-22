@@ -69,6 +69,10 @@ def test_client_server_commands_export_and_concurrent_conflict(store):
                                    columns=register_columns(QueryParams("tx_memo=REMOTE"), "USD", None, "personal"))
     assert [row["id"] for row in page["transactions"]] == [transaction]
     assert page["transactionPage"]["count"] == 1 and page["toReview"] == 0
+    scope = dict(account_ids=[account], include_off_budget=True, date_bounds=("2026-10-01", "2026-10-03"))
+    assert remote.insight_spending("personal", "2026-10", "2026-10", "USD", **scope) == service.insight_spending(
+        "personal", "2026-10", "2026-10", "USD", **scope,
+    )
     periods = remote.workspace_periods("personal", "2026-10", 3)
     assert [period["month"] for period in periods] == ["2026-10", "2026-11", "2026-12"]
     assert periods == [service.workspace("personal", period["month"]) for period in periods]

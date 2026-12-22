@@ -18,6 +18,7 @@ plugin = Plugin(
         lightweight_budget=True,
         lightweight_transactions=True,
         lightweight_accounts=True,
+        lightweight_category_report=True,
         transaction_page_size=100,
         view_protocol=1,
         workspace_pages=("subscriptions",),

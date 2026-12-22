@@ -255,7 +255,10 @@ def create_router(
             ]
             data = {**periods[0], "periods": periods}
         elif data is None:
-            data = select_currency(service.workspace(workspace, month), currency)
+            if page == "insights" and report == "categories" and ui.lightweight_category_report:
+                data = service.category_report_metadata(workspace, month, currency, selection)
+            if data is None:
+                data = select_currency(service.workspace(workspace, month), currency)
         data = {**data, "allAccounts": all_accounts,
                 "viewPreferences": preferences.read(workspace) if preferences else {"defaultCurrency": "USD"}}
         if page == "accounts":

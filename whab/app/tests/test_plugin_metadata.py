@@ -230,7 +230,8 @@ def test_api_factories_dynamic_or_invalid_adapter_shapes_cannot_claim_live_suppo
         metadata_tool.descriptor_metadata(path, "plugin", root)
 
 
-@pytest.mark.parametrize("options", ["view_protocol=1", "view_protocol=1,budget_months=3,lightweight_accounts=True", "view_protocol=1,lightweight_budget=True"])
+@pytest.mark.parametrize("options", ["view_protocol=1", "view_protocol=1,budget_months=3,lightweight_accounts=True", "view_protocol=1,lightweight_budget=True",
+                                     "view_protocol=1,lightweight_category_report=True"])
 def test_visual_participation_is_classified_without_importing_the_context_builder(metadata_tool, static_repository, options):
     root, _, module = static_repository
     path = module / "__init__.py"
@@ -243,7 +244,8 @@ def test_visual_participation_is_classified_without_importing_the_context_builde
 
 @pytest.mark.parametrize("options", ["", "view_protocol=0", "view_protocol=True", "view_protocol=dynamic()",
     "view_protocol=1,view_protocol=0", "view_protocol=1,render=callback", "view_protocol=1,budget_months=True",
-    "view_protocol=1,lightweight_budget=1", "view_protocol=1,lightweight_accounts=1", "view_protocol=1,transaction_page_size=1001", "view_protocol=1,unknown=True"])
+    "view_protocol=1,lightweight_budget=1", "view_protocol=1,lightweight_category_report=1",
+    "view_protocol=1,lightweight_accounts=1", "view_protocol=1,transaction_page_size=1001", "view_protocol=1,unknown=True"])
 def test_invalid_or_legacy_visual_descriptor_cannot_claim_worker_participation(metadata_tool, static_repository, options):
     root, _, module = static_repository
     path = module / "__init__.py"

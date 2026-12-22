@@ -113,6 +113,14 @@ access to other plugins' data. Older stores retain the complete projection
 and host sort. Native register rendering can reuse compiled templates for
 identical UI resources. Each request supplies fresh data and context.
 
+By category detail can request [compact report inputs](plugins.md#category-report-reads).
+The host validates dates and filters, applies the range limit, and assembles
+monthly results including empty months. Storage can combine a bounded scan
+with the core expense calculation before sending totals across the worker
+boundary. Other reports that use individual transactions keep their existing
+read paths. The UI can opt into separate metadata for the anchor month.
+Only compiled visual resources can be reused across report requests.
+
 The streamed Insights gallery sends current totals immediately. It waits 300 ms
 before starting the history projection so a quick exit can cancel that work
 before it takes the shared ledger lock. The wait holds no worker thread or

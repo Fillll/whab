@@ -568,6 +568,11 @@ class Store(Authority):
 
         return account_overview(self, workspace, month, currency)
 
+    def category_report_metadata(self, workspace, month, currency, tag_selection):
+        from .account_reads import category_report_metadata
+
+        return category_report_metadata(self, workspace, month, currency, tag_selection)
+
     def account_settings(self, workspace: str, account_id: str) -> dict:
         from .account_reads import account_settings
 
@@ -775,6 +780,11 @@ class Store(Authority):
         from .register import transaction_payees
 
         return transaction_payees(self, workspace, start_date, end_date, currency, account_ids)
+
+    def category_spending_totals(self, workspace, start_date, end_date, currency, account_ids, tag_selection, limit):
+        from .spending import category_spending_totals
+
+        return category_spending_totals(self, workspace, start_date, end_date, currency, account_ids, tag_selection, limit)
 
     def transaction_tag_rows(self, workspace, ids, peers):
         from .register import transaction_tag_rows

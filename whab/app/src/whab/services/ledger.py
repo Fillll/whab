@@ -1024,6 +1024,35 @@ class LedgerService:
                 "toReview": to_review,
             }
 
+    def category_report_metadata(self, workspace, month, currency, tag_selection):
+        """Read only By category navigation inputs when the backend supports them."""
+        from whab.domain.budget import select_currency
+        from whab.services.transaction_tags import Selection
+
+        self._workspace(workspace)
+        _month(month)
+        currency_code(currency)
+        with self._lock:
+            read = getattr(self._store, "category_report_metadata", None)
+            if not callable(read):
+                return None
+            if tag_selection is not None and (not isinstance(tag_selection, Selection) or len(tag_selection.ids) > 30_000):
+                return None
+            tags = tag_selection.wire() if tag_selection is not None else None
+            data = _public(read(workspace, month, currency, tags))
+            try:
+                count = data["toReview"]
+                if ((data["workspace"], data["month"], data["currency"]) != (workspace, month, currency)
+                        or type(count) is not int or count < 0):
+                    raise ValueError
+                return select_currency({
+                    "month": month, "accounts": data["accounts"], "categories": data["categories"],
+                    "categoryGroups": data["categoryGroups"], "currencies": data["currencies"], "toReview": count,
+                    "transactions": [], "periods": [], "budget": [], "summary": {}, "trend": [],
+                }, currency)
+            except (KeyError, TypeError, ValueError, AttributeError):
+                raise StoreError("Storage returned invalid category report metadata.") from None
+
     def _register_selection(self, workspace, month, currency, account_id, account_ids, start_date, end_date):
         self._workspace(workspace)
         if month is not None:
@@ -1209,6 +1238,7 @@ class LedgerService:
             SpendingContributor,
             SpendingMonth,
         )
+        from whab.services.spending_totals import read_spending_totals
 
         self._workspace(workspace)
         _month(start_month)
@@ -1259,27 +1289,39 @@ class LedgerService:
                 return tuple(DailySpendingMonth(month, tuple(values)) for month, values in days.items()), remaining
         seen_ids = set()
 
-        def collect(data):
-            nonlocal remaining
-            remaining -= len(data["transactions"])
-            if remaining < 0:
-                raise InsightRangeTooLarge("More than 30,000 transactions in this range. Choose fewer months.")
-            eligible = {row["id"] for row in data["accounts"] if include_off_budget or is_on_budget(row)}
+        def dimensions(eligible, categories):
             if not selected_accounts <= eligible:
                 raise StoreError("A spending account is unavailable for this budget and currency.")
             eligible = selected_accounts or eligible
-            kinds = {row["id"]: row.get("kind", "expense") for row in data["categories"]}
+            kinds = {row["id"]: row.get("kind", "expense") for row in categories}
             if any(identifier is not None and kinds.get(identifier) != "expense" for identifier in category_ids):
                 raise StoreError("A spending category is unavailable for this budget and currency.")
             group_by_category = {}
             if group_ids:
                 group_by_category = {
                     category["id"]: category.get("parentId") or category_group_id(category["group"])
-                    for category in data["categories"]
+                    for category in categories
                     if category.get("kind", "expense") == "expense"
                 }
                 if not group_ids.issubset(group_by_category.values()):
                     raise StoreError("A spending category group is unavailable for this budget and currency.")
+            return eligible, kinds, group_by_category
+
+        def selected_category(identifier, parents):
+            return ((not category_ids or identifier in category_ids)
+                    and (not group_ids or parents.get(identifier) in group_ids))
+
+        def consume(count):
+            nonlocal remaining
+            remaining -= count
+            if remaining < 0:
+                raise InsightRangeTooLarge("More than 30,000 transactions in this range. Choose fewer months.")
+
+        def collect(data):
+            consume(len(data["transactions"]))
+            eligible, kinds, group_by_category = dimensions(
+                {row["id"] for row in data["accounts"] if include_off_budget or is_on_budget(row)}, data["categories"],
+            )
             for row in data["transactions"]:
                 if row["id"] in seen_ids:
                     raise StoreError("Transaction data changed while reading the report. Refresh Insights.")
@@ -1294,7 +1336,7 @@ class LedgerService:
                 if on_activity is not None:
                     on_activity(row)
                 identifier = row["categoryId"]
-                if (category_ids and identifier not in category_ids) or (group_ids and group_by_category.get(identifier) not in group_ids):
+                if not selected_category(identifier, group_by_category):
                     continue
                 amount = posted_expense_amount(row, kinds.get(identifier, "expense"))
                 if not amount:
@@ -1320,7 +1362,21 @@ class LedgerService:
                         del bucket[MAX_INSIGHT_CONTRIBUTORS:]
 
         with self._lock:
-            if callable(getattr(self._store, "transaction_register_page", None)):
+            # By category requests exact dates and has no per-entry consumer.
+            # Keep oversized account sets on the original broader guard scope.
+            compact = None
+            if (date_bounds and include_off_budget and not through_date and not include_contributors
+                    and on_expense is None and on_activity is None and len(selected_accounts) <= MAX_REGISTER_ACCOUNTS):
+                compact = read_spending_totals(
+                    self._store, workspace, bounds, currency, read_accounts, tag_selection, totals, remaining,
+                )
+            if compact is not None:
+                consume(compact["total"])
+                _, _, parents = dimensions(set(compact["accountIds"]), compact["categories"])
+                for month, identifier, value in compact["amounts"]:
+                    if selected_category(identifier, parents):
+                        totals[month][identifier] = value
+            elif callable(getattr(self._store, "transaction_register_page", None)):
                 size = 1000
                 first = self._transaction_page(workspace, None, currency, account_ids=read_accounts, page_size=size, **bounds)
                 window = first["transactionPage"]

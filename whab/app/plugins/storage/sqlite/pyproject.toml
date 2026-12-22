@@ -1,6 +1,6 @@
 [project]
 name = "whab_plugin_sqlite"
-version = "1.36.0"
+version = "1.37.0"
 description = "SQLite budget storage plugin for WHAB"
 readme = "README.md"
 requires-python = ">=3.15,<3.16"

@@ -122,7 +122,8 @@ class LeasedVisualUI:
             return lease.service("visual").generation
 
     def __getattr__(self, name):
-        if name not in {"budget_months", "lightweight_budget", "lightweight_transactions", "lightweight_accounts", "transaction_page_size", "workspace_pages", "build_context"}:
+        if name not in {"budget_months", "lightweight_budget", "lightweight_transactions", "lightweight_accounts",
+                        "lightweight_category_report", "transaction_page_size", "workspace_pages", "build_context"}:
             raise AttributeError(name)
         if name == "build_context":
             def build(*args, **kwargs):
@@ -153,8 +154,8 @@ class VisualTemplates:
     def __init__(self, runtime, plugins):
         self.runtime, self.plugins = runtime, plugins
         # The out-of-process renderer already reuses compiled templates. Keep the
-        # native register equally bounded without caching requests or responses.
-        self._register_templates = lru_cache(maxsize=1)(_native_templates)
+        # native views equally bounded without caching requests or responses.
+        self._compiled_templates = lru_cache(maxsize=1)(_native_templates)
 
     def TemplateResponse(self, *, request, name, context):
         if name != "base.html":
@@ -179,7 +180,9 @@ class VisualTemplates:
                                                                      workspace_pages=visual.ui.workspace_pages)))
             files = tuple((path, raw) for path, raw in visual.bundle.resources.files.items()
                           if path.startswith("templates/"))
-            build = self._register_templates if context.get("page") == "transactions" else _native_templates
+            category_detail = (context.get("page") == "insights" and visual.ui.lightweight_category_report
+                               and request.query_params.get("insight_report") == "categories")
+            build = self._compiled_templates if context.get("page") == "transactions" or category_detail else _native_templates
             templates = build(visual.generation, files, tuple(extensions.items()))
             return templates.TemplateResponse(request=request, name=name, context=context)
 

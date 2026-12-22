@@ -8,7 +8,7 @@ approved person, budget and role before creating and verifying a new passkey.
 Approval alone grants no session. Existing private codes still work under
 **Set up with a code**.
 
-This version of `whab_plugin_web` requires WHAB 2.120 or newer for register column filters and Tags sorting. Bounded register and account metadata reads require WHAB 2.14 or newer. Its version and dependency compatibility range are defined in [pyproject.toml](pyproject.toml); its dated history belongs in [CHANGELOG.md](CHANGELOG.md). Material changes confined to this plugin update its version and changelog, without an app version or app changelog change.
+This version of `whab_plugin_web` requires WHAB 2.122 or newer for compact By category report inputs. Bounded register and account metadata reads require WHAB 2.14 or newer. Its version and dependency compatibility range are defined in [pyproject.toml](pyproject.toml); its dated history belongs in [CHANGELOG.md](CHANGELOG.md). Material changes confined to this plugin update its version and changelog, without an app version or app changelog change.
 
 `src/whab_plugin_web/` owns the bundled visual descriptor, view models, icons, Jinja templates and browser assets. Keep rendering and presentation tests alongside them in this folder. The host owns HTTPS routes and access guards through the public UI contract. Every request requires TLS; ordinary visual/private routes remain loopback-only, with only bearer-authorized remote protocol and verified bank-webhook routes exempt from local Host/origin checks.
 
@@ -647,6 +647,12 @@ width. Switch to **Treemap** for proportional areas or **Pie** for shares,
 then choose **Groups** or **Categories**. Each view has the same ranked list,
 exact amounts and percentages. Numbers identify pie slices with room for
 labels. The gallery treemap reuses the selected month's on-budget projection.
+
+The detail page asks for account and category choices, the selected month
+and its review count separately from the report totals. Tags still narrow
+that month's review count, even if the report covers a full year. Storage
+without the optional projections keeps the existing workspace or register
+read. The same 30,000-row report limit applies before tags and categories.
 
 **Period** offers this month, the selected month, three or six months ending
 there, the current or prior calendar year and the full selected year. Choose

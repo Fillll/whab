@@ -1,5 +1,11 @@
 # SQLite budget storage plugin changelog
 
+## 1.37.0 — 2026-12-22
+
+PR: [#280](https://github.com/Fillll/whab/pull/280)
+
+- Scan the scoped entries once for By category totals using the core expense calculation. Check the 30,000-row boundary before filtering and read the selected month's tag-aware review count separately.
+
 ## 1.36.0 — 2026-12-22
 
 PR: [#279](https://github.com/Fillll/whab/pull/279)

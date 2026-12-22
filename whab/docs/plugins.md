@@ -570,6 +570,49 @@ The `none` flag rejects every row. Search for literal folded `memo` within
 the folded note. Apply inclusive, nullable `minimum` and `maximum` to signed
 minor units. The nullable `receipts` selection uses the tag selection shape.
 
+#### Category report reads
+
+WHAB 2.122 adds two independent optional local storage protocols. Importing
+them from `whab.plugins`, or setting the new UI option, requires
+`whab>=2.122,<3`. The required storage and remote protocols are unchanged.
+
+`CategorySpendingTotals.category_spending_totals(workspace, start_date, end_date, currency, account_ids, tag_selection, limit)`
+returns monthly net amounts in one read snapshot. Apply the inclusive ISO
+dates, currency and account scope of `TransactionRegisterFiltered`. Count all
+non-deleted rows in scope before tags, category choice or financial
+eligibility. If there are more than `limit` rows, return just
+`{"total": limit + 1}` without any partial totals. The limit is at most 30,000.
+
+For a range that fits, return a dictionary with these fields.
+
+| Field | Contents |
+| --- | --- |
+| `workspace`, `currency`, `total` | Requested scope and exact input count. |
+| `accountIds` | All account IDs in the selected workspace and currency. |
+| `categories` | Children in that scope, each with `id`, `parentId` and `kind`. |
+| `amounts` | Unique nonzero `[month, category_id, signed_minor_units]` rows. Null category means uncategorized outflows. Preserve the first contributing entry order within each month, reading descending date and ID. |
+
+Apply `tag_selection` as in the register and use the core posted-expense
+rule. The host validates category and group choices against the metadata,
+filters the totals and supplies empty months. A store may return `None`
+when it cannot represent the result exactly, for example if a subtotal
+before category filtering exceeds the worker integer range. Missing support
+or an explicit decline keeps the existing register read. Errors and malformed
+responses fail the request. Daily series, contributors, transaction callbacks
+and selections too large for the compact request stay on the original path.
+
+`UserInterface(..., lightweight_category_report=True)` allows only the
+By category detail page to omit envelope history and monthly transactions.
+`CategoryReportMetadata.category_report_metadata(workspace, month, currency, tag_selection)`
+returns the requested `workspace`, `month` and `currency`, the public
+`accounts` and `categories` of an account overview,
+`currencies` including funding and rollover choices, empty `categoryGroups`
+and `toReview`. Count unreviewed, posted, non-deleted rows matching the tags
+in the selected month and currency, independent of the report's date span.
+The host supplies the month and rebuilds the currency-scoped category tree.
+When the UI or backend lacks support, the original workspace view remains
+available. Existing visual generations retain their original flags.
+
 #### Other optional projections
 
 `UserInterface(..., lightweight_accounts=True)` requests account/category metadata, core account totals and the selected month's review count without envelope projections. The default is `False`. Storage may implement `AccountOverview.account_overview(workspace, month, currency)` returning all account/category metadata and `toReview` in one snapshot; the host filters currencies and computes totals. `AccountSettings.account_settings(workspace, account_id)` optionally returns a public `account` and explicit boolean `currencyEditable`; all history, including deleted rows, must lock currency. Existing workspace/export fallbacks remain supported, and missing proof never enables a currency change.
