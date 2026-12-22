@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.102.0 — 2026-12-22
+
+PR: [#280](https://github.com/Fillll/whab/pull/280)
+
+- Request compact inputs for the By category detail page. Keep monthly review counts, links and filter choices while avoiding unrelated budget history.
+
 ## 1.101.0 — 2026-12-20
 
 PR: [#278](https://github.com/Fillll/whab/pull/278)

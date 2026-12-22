@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.122.0 — 2026-12-22
+
+PR: [#280](https://github.com/Fillll/whab/pull/280)
+
+- Support compact monthly totals and navigation metadata for By category. Keep the existing report limits, selections and full register fallback for older storage plugins.
+
 ## 2.121.0 — 2026-12-22
 
 PR: [#279](https://github.com/Fillll/whab/pull/279)
