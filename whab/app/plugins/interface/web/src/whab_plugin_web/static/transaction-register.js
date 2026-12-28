@@ -634,6 +634,8 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
         if (filePending) {
           if ('categoryId' in queued) category.value = queued.categoryId || '';
           if ('reviewed' in queued) reviewed.setAttribute('aria-pressed', String(queued.reviewed));
+          // The popover may have newer input still waiting for its debounce or Done.
+          if ('note' in queued && queued.note !== memo.value) delete queued.note;
           if (memo.value === committed.note) {
             clearTimeout(timers.get(row));
             timers.delete(row);
@@ -835,7 +837,7 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
     });
     return bulkPromise;
   });
-  listen(root.querySelector('[data-transaction-retry]'), 'click', async () => { if (await flush()) feedback.hidden = true; });
+  listen(root.querySelector('[data-transaction-retry]'), 'click', flush);
   listen(discard, 'click', () => {
     if (!canDiscard()) {notify('Wait for active saves or resolve the unconfirmed bulk/transfer request with its original retry before discarding local edits.'); return;}
     editStarted();
@@ -1008,7 +1010,9 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
     if (bulkPromise) await bulkPromise;
     const results = await Promise.all(rows.map(row => row.saveMemo()));
     if (receiptPromise) await receiptPromise;
-    const ok = results.every(Boolean);
+    // A newer draft or validation error can arrive while an earlier save is pending.
+    const ok = results.every(Boolean) && !timers.size &&
+      !rows.some(row => failures.has(row) || editors.get(row).dirty || row.hasDraft());
     if (ok) feedback.hidden = true;
     return ok;
   }

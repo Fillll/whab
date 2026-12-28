@@ -1208,6 +1208,39 @@ test('confirmed memo and detail changes survive overlapping flushes without a re
   s.register.dispose();
 });
 
+for (const last of ['B', 'D']) {
+  test(`memo popover drops queued C when B commits before the final ${last} debounce`, async t => {
+    t.mock.timers.enable({apis:['setTimeout']});
+    const s = harness(1, {paged:true, memoReader:['A']});
+    const row = s.rows[0], button = row.querySelector('[data-memo-preview]');
+    s.root.emit('keydown', {target:button, key:'F2', stopPropagation() {}});
+    const panel = s.root.querySelector('#transaction-memo-reader');
+    const editor = panel.querySelector('textarea');
+    const type = value => { editor.value = value; editor.emit('input'); };
+    type('B');
+    t.mock.timers.tick(450);
+    type('C');
+    t.mock.timers.tick(450);
+    assert.deepEqual(s.requests.map(request => request.body.note), ['B']);
+    type(last);
+    t.mock.timers.tick(449);
+    s.requests[0].reject(filePending()); await tick();
+    assert.deepEqual(s.requests.map(request => request.body.note), ['B']);
+    panel.querySelector('[data-memo-edit]').emit('click');
+    assert.equal(panel.hidden, true);
+    assert.equal(button.textContent, last);
+    if (last !== 'B') {
+      assert.deepEqual(s.requests[1].body, {workspace:'personal', note:last});
+      s.requests[1].resolve({ok:true}); await tick();
+    }
+    t.mock.timers.tick(500);
+    assert.equal(s.register.dirty, false);
+    assert.equal(await s.register.flush(), true);
+    assert.deepEqual(s.requests.map(request => request.body.note), last === 'B' ? ['B'] : ['B', last]);
+    s.register.dispose();
+  });
+}
+
 test('navigation keeps an A to B to A reversal even while the first PATCH is in flight', async () => {
   const s = harness(1, {paged:true, memoReader:['A'], merchantDetails:true});
   const row = s.rows[0], memo = row.controls['[data-transaction-field="note"]'];
@@ -1256,10 +1289,12 @@ test('a committed memo leaves a newer invalid date on the same row visible and e
   const row = s.rows[0], date = row.details[0];
   const memo = row.controls['[data-transaction-field="note"]'];
   memo.value = 'Changed'; memo.emit('change');
+  const during = s.register.flush();
   date.checkValidity = () => Boolean(date.value);
   date.validationMessage = 'Choose a date';
   date.value = ''; date.emit('change');
   s.requests[0].reject(filePending()); await tick();
+  assert.equal(await during, false);
   assert.equal(s.feedback.hidden, false);
   assert.equal(s.feedbackText.textContent, 'Choose a date');
   assert.equal(row.classList.contains('has-error'), true);
@@ -1271,6 +1306,30 @@ test('a committed memo leaves a newer invalid date on the same row visible and e
   s.requests[1].resolve({ok:true}); await tick();
   assert.equal(s.feedback.hidden, true);
   assert.equal(s.register.dirty, false);
+  s.register.dispose();
+});
+
+test('Retry cannot dismiss a date error raised while the memo retry is in flight', async () => {
+  const s = harness(1, {paged:true, details:true});
+  const row = s.rows[0], date = row.details[0];
+  const memo = row.controls['[data-transaction-field="note"]'];
+  memo.value = 'Held'; memo.emit('change');
+  s.requests[0].reject(new Error('Offline')); await tick();
+  const retry = s.controls['[data-transaction-retry]'].emit('click').completed;
+  date.checkValidity = () => Boolean(date.value);
+  date.validationMessage = 'Choose a date';
+  date.value = ''; date.emit('change');
+  s.requests[1].reject(filePending()); await retry;
+  assert.equal(s.feedback.hidden, false);
+  assert.equal(s.feedbackText.textContent, 'Choose a date');
+  assert.equal(s.controls['[data-transaction-discard]'].disabled, false);
+  assert.equal(s.register.dirty, true);
+  assert.equal(await s.register.flush(), false);
+  assert.equal(s.requests.length, 2);
+  date.value = '2026-10-01'; date.emit('change');
+  assert.equal(await s.register.flush(), true);
+  assert.equal(s.feedback.hidden, true);
+  assert.equal(s.requests.length, 2);
   s.register.dispose();
 });
 
