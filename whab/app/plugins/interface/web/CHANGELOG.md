@@ -1,5 +1,11 @@
 # Web interface plugin changelog
 
+## 1.101.1 — 2026-12-28
+
+PR: [#281](https://github.com/Fillll/whab/pull/281)
+
+- Stop Retry save and navigation from resubmitting an edit that WHAB has already applied. Show a separate budget file warning and keep newer drafts and other failed edits available.
+
 ## 1.101.0 — 2026-12-20
 
 PR: [#278](https://github.com/Fillll/whab/pull/278)

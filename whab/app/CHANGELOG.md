@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.121.1 — 2026-12-28
+
+PR: [#281](https://github.com/Fillll/whab/pull/281)
+
+- Tell the Web register when a single transaction edit reached the ledger but the budget file update remains unconfirmed, so the browser can avoid repeating the edit.
+
 ## 2.121.0 — 2026-12-22
 
 PR: [#279](https://github.com/Fillll/whab/pull/279)
