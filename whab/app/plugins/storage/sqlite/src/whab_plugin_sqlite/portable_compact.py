@@ -20,9 +20,9 @@ def _oversize():
     raise StoreError('This SQLite budget exceeds the portable database size limit.')
 
 
-def _history_chunks(history):
-    """Stream UTF-8 with the same compact representation as native transfer JSON."""
-    encoder = json.JSONEncoder(ensure_ascii=False, sort_keys=True, allow_nan=False, separators=(',', ':'))
+def _history_chunks(history, *, legacy=False):
+    """Keep v4's escaped text and field order. V5 uses compact sorted UTF-8."""
+    encoder = json.JSONEncoder(ensure_ascii=legacy, sort_keys=not legacy, allow_nan=False, separators=(',', ':'))
     block = bytearray()
     for part in encoder.iterencode(history):
         block.extend(part.encode('utf-8'))
@@ -30,6 +30,16 @@ def _history_chunks(history):
             yield block
             block = bytearray()
     yield block
+
+
+def legacy_record(history, limit):
+    """Stop before copying a large escaped audit into the temporary database."""
+    output = io.BytesIO()
+    for block in _history_chunks(history, legacy=True):
+        if output.tell() + len(block) > limit:
+            return None
+        output.write(block)
+    return output.getvalue()
 
 
 def _compress(output, parts, decoded_limit, encoded_limit):

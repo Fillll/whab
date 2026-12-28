@@ -1,5 +1,6 @@
 """Fictional, scaled portable capacity cases. No large ledgers or live providers."""
 
+import json
 import random
 import sqlite3
 import zlib
@@ -90,6 +91,56 @@ def test_compact_with_no_history_rebuilds_first_audited_edit(ledger):
     final = store.export_budget_files()
     assert not final[NAME].startswith(raw)
     assert portable.read_files(final) == store.export_budget()
+
+
+def test_escaped_non_ascii_history_is_capped_without_changing_small_v4_text(ledger, monkeypatch):
+    store, tx = ledger
+    store.edit_transaction('personal', tx, note='Café · 冬 🌿')
+    snapshot = store.export_budget()
+    escaped = json.dumps(snapshot['history'], ensure_ascii=True, separators=(',', ':'))
+    files = store.export_budget_files()
+    assert files[NAME].startswith(journal.MAGIC)
+    with closing(sqlite3.connect(':memory:')) as db:
+        db.deserialize(body(files[NAME]))
+        text = db.execute('SELECT record FROM budget_history').fetchone()[0]
+        assert text == escaped
+    assert portable.read_files(files) == snapshot
+    assert compact.legacy_record(snapshot['history'], len(escaped)) == escaped.encode()
+    assert compact.legacy_record(snapshot['history'], len(escaped) - 1) is None
+
+    # A small UTF-8 audit can exceed the v4 ceiling once its emoji are escaped.
+    expanded = {'entries': ['🌿' * 1000] * 30}
+    assert len(json.dumps(expanded, ensure_ascii=False).encode()) < 140000
+    encoder = json.JSONEncoder.iterencode
+    consumed = []
+
+    def track(self, value):
+        for part in encoder(self, value):
+            consumed.append(len(part))
+            yield part
+
+    monkeypatch.setattr(json.JSONEncoder, 'iterencode', track)
+    assert compact.legacy_record(expanded, 140000) is None
+    assert 140000 < sum(consumed) < 220000
+
+
+def test_history_free_image_above_database_limit_stays_pending(ledger, tmp_path, monkeypatch):
+    from whab.budgets.session import BudgetSession
+
+    store, tx = ledger
+    store.db.execute("DELETE FROM budget_history WHERE workspace='personal'")
+    session = BudgetSession.create(tmp_path / 'budget', 'sandbox', 'Paper')
+    session.bind(store)
+    before = session.path.read_bytes()
+    prior = session.files.copy()
+    raw = store.export_budget_files()[NAME]
+    assert 'history' not in portable.read_files({NAME: raw})
+    monkeypatch.setattr(portable, 'MAX_DATABASE_BYTES', len(body(raw)) - 1)
+    session.checkpoint()
+    assert session.status == 'pending' and session.path.read_bytes() == before
+    assert session.files == prior and store.get_receipt('personal', tx) == png()
+    with pytest.raises(StoreError, match='size limit'):
+        store.export_compact_budget_files('personal')
 
 
 def test_appended_frames_consume_both_limits_and_reject_corruption(ledger, monkeypatch):

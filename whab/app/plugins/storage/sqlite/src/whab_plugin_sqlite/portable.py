@@ -1,6 +1,5 @@
 """SQLite-owned portable images, rebuilt from validated ledger data only."""
 
-import json
 import sqlite3
 from collections.abc import Mapping
 
@@ -209,9 +208,9 @@ def _wrap_database(db, snapshot, *, compact):
         # Preserve v4 whenever the complete, vacuumed image fits. Avoid inserting
         # an audit that cannot fit by itself, or serializing an oversized image.
         if history:
-            record = json.dumps(history, ensure_ascii=True, separators=(',', ':'))
-            if len(record) <= limit:
-                db.execute("INSERT INTO budget_history(workspace,record) VALUES('personal',?)", (record,))
+            record = portable_compact.legacy_record(history, limit)
+            if record is not None:
+                db.execute("INSERT INTO budget_history(workspace,record) VALUES('personal',CAST(? AS TEXT))", (record,))
             else:
                 compact = True
             del record
