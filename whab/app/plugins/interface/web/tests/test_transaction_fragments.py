@@ -36,6 +36,8 @@ def test_transaction_fragment_matches_full_register_without_reloading_shell(clie
     register, account_payload = response.text.split('<template data-account-list>', 1)
     full = client.get(path).text
     assert register.strip() in full
+    assert register.count('data-transaction-file-pending hidden role="status"') == 1
+    assert "Don’t repeat the edit" in register
     assert register.count('data-dialog="transaction-help-dialog"') == 1
     assert 'aria-label="Transactions help and shortcuts"' in register
     assert "transaction-grid-help" not in register

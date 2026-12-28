@@ -348,6 +348,13 @@ Background sidebar count refreshes include the active visual generation. A faile
 
 ### Recovering from a failed edit
 
+If WHAB applied a single-row edit but could not confirm the budget file update,
+the register shows a separate warning. **Do not enter the edit again.** Ask the
+installation owner to check the file. Reloading shows the current ledger and
+does not confirm that the file is up to date. Finish any newer drafts before
+leaving. The warning offers no retry of the committed edit. Only newer changes
+and other unresolved edits remain in the normal save queue.
+
 The failed-save banner offers **Retry save** and **Discard local edits & reload**.
 Retry attempts the retained edit. For a permanent rejection, such as changing a
 matched transfer's category, discarding releases the browser navigation guard,

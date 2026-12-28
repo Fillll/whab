@@ -544,7 +544,7 @@
         "Refused while any row, new transaction or receipt save is active.",
         "Refused while a native review cohort, selected-category batch or transfer confirmation is unconfirmed. Resolve that exact request through its original retry before discarding local drafts."
       ],
-      "retry": "Retry save retains the existing save path. Discard local edits & reload instead abandons browser drafts and performs a read-only reload; it never replays a mutation or reverses a saved result.",
+      "retry": "Retry save applies to unresolved edits. A separate warning means WHAB applied the edit but could not confirm the budget file update. Do not enter it again. Ask the installation owner to check the file. Discard local edits & reload abandons browser drafts and performs a read-only reload. It never reverses a saved result.",
       "availability": "Web 1.54+ browser control only. This operation does not add a public HTTP, CLI or SDK ledger command."
     },
     {

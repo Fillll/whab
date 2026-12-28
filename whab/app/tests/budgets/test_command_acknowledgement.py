@@ -29,7 +29,9 @@ from whab.services.ledger import (
     LedgerService,
     RevisionConflict,
 )
+from whab.web.errors import install_error_handlers
 from whab.web.interface_adapter import BoundRemoteInterface, create_remote_router
+from whab.web.routes.ledger import create_router
 
 
 class NativeWorker(FaultWorker):
@@ -136,6 +138,38 @@ def test_pending_save_retries_checkpoint_without_native_reexecution(tmp_path, mo
         assert len(checkpoints) == 3 and proxy.export_budget() == native
     finally:
         proxy.close()
+
+
+@pytest.mark.parametrize("household", [False, True])
+def test_ordinary_patch_identifies_only_a_proven_commit_with_unconfirmed_file(store, household):
+    account = store.add_account("personal", {"name": "Pocket", "type": "depository", "balance": 0})
+    transaction = store.add_transaction("personal", {
+        "accountId": account, "date": "2026-10-02", "merchant": "Bookshop", "amount": 120, "categoryId": None,
+    })
+    confirmations = []
+
+    def unconfirmed(replayed):
+        confirmations.append(replayed)
+        return False
+
+    service = LedgerService(store, confirm_saved=unconfirmed)
+    app = FastAPI()
+    install_error_handlers(app)
+    app.include_router(create_router(service, household=household))
+    with TestClient(app, base_url="https://fictional.invalid") as client:
+        body = {"workspace": "personal", "note": "Private fictional memo"}
+        refused = client.patch("/api/transactions/missing", json=body)
+        assert refused.status_code == 400 and "code" not in refused.json()
+        assert not confirmations
+        response = client.patch(f"/api/transactions/{transaction}", json=body)
+        assert response.status_code == 503
+        assert response.json() == {
+            "code": "transaction_committed_save_pending",
+            "error": "WHAB applied your edit but could not confirm the budget file update. "
+                     "Do not repeat the edit. Ask the installation owner to check the file.",
+        }
+        assert confirmations == [False]
+        assert store.transactions("personal")[0]["note"] == body["note"]
 
 
 def test_acknowledgement_waits_for_durable_and_history_context_exit(store, monkeypatch):

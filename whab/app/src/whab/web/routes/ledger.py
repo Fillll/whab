@@ -12,7 +12,7 @@ from whab.domain.budget import select_currency
 from whab.domain.dates import current_month
 from whab.domain.money import currency_code
 from whab.domain.transactions import UNSET
-from whab.services.ledger import RequestConflict, RevisionConflict
+from whab.services.ledger import CommandSavePending, RequestConflict, RevisionConflict
 from whab.web.csv import safe_cell
 from whab.web.schemas import (
     AccountBody,
@@ -268,14 +268,22 @@ def create_router(store, *, household=False):
         if not body.model_fields_set.intersection({"categoryId", "reviewed", "note", "accountId", "date", "merchant", "amount"}):
             raise HTTPException(400, "No changes provided")
         category = body.categoryId if "categoryId" in body.model_fields_set else UNSET
-        store.edit_transaction(
-            body.workspace, transaction_id, category_id=category, reviewed=body.reviewed,
-            **({'category_agent': body.categoryAgent} if 'categoryAgent' in body.model_fields_set else {}),
-            **({"details": body.model_dump(include=body.model_fields_set & {"accountId", "date", "merchant", "amount"})}
-               if body.model_fields_set & {"accountId", "date", "merchant", "amount"} else {}),
-            **({"suggestion_id": body.suggestionId} if body.suggestionId is not None else {}),
-            **({"note": body.note} if "note" in body.model_fields_set else {}),
-        )
+        try:
+            store.edit_transaction(
+                body.workspace, transaction_id, category_id=category, reviewed=body.reviewed,
+                **({'category_agent': body.categoryAgent} if 'categoryAgent' in body.model_fields_set else {}),
+                **({"details": body.model_dump(include=body.model_fields_set & {"accountId", "date", "merchant", "amount"})}
+                   if body.model_fields_set & {"accountId", "date", "merchant", "amount"} else {}),
+                **({"suggestion_id": body.suggestionId} if body.suggestionId is not None else {}),
+                **({"note": body.note} if "note" in body.model_fields_set else {}),
+            )
+        except CommandSavePending:
+            # This PATCH has no client-held request ID. Repeating it would be a new edit.
+            return JSONResponse({
+                "code": "transaction_committed_save_pending",
+                "error": "WHAB applied your edit but could not confirm the budget file update. "
+                         "Do not repeat the edit. Ask the installation owner to check the file.",
+            }, status_code=503)
         return {"ok": True}
 
     @router.put("/api/transactions/review")

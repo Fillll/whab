@@ -28,8 +28,11 @@ export function updateTransactionAccountMark(root, row, accountId) {
   bindLogos(row);
 }
 
+const FILE_PENDING = Symbol('committed transaction edit');
+
 export function createTransactionWriter(save, {saved = () => {}, state = () => {}, settled = () => {}} = {}) {
   let pending = {};
+  let submitted = null;
   let running = null;
   let failure = null;
   function flush() {
@@ -37,26 +40,44 @@ export function createTransactionWriter(save, {saved = () => {}, state = () => {
     if (!Object.keys(pending).length) return Promise.resolve(!failure);
     running = (async () => {
       state('saving');
+      let filePending = false;
       while (Object.keys(pending).length) {
         const patch = pending;
         pending = {};
+        let result;
         try {
-          await save(patch);
-          saved(patch);
-          failure = null;
+          submitted = patch;
+          result = await save(patch);
         } catch (error) {
           pending = {...patch, ...pending};
           failure = error;
           state('error', error);
           return false;
+        } finally {
+          submitted = null;
         }
+        failure = null;
+        if (result === FILE_PENDING) {
+          // A second flush may already have diffed against the old baseline.
+          // Retire only the values confirmed in this PATCH, keeping later edits.
+          for (const [key, value] of Object.entries(patch)) {
+            if (pending[key] === value) delete pending[key];
+          }
+          filePending = true;
+        }
+        saved(patch, {filePending: result === FILE_PENDING, queued: pending});
       }
-      state('saved');
+      state(filePending ? 'file-pending' : 'saved');
       return true;
     })().finally(() => { running = null; settled(); });
     return running;
   }
   return {
+    // A → B → A while B is in flight is a new edit, even before B is acknowledged.
+    differs(key, value, baseline) {
+      const latest = Object.hasOwn(pending, key) ? pending[key] : submitted?.[key] ?? baseline;
+      return value !== latest;
+    },
     push(patch) { pending = {...pending, ...patch}; return flush(); },
     flush,
     discard() {if (running) return false; pending = {}; failure = null; return true;},
@@ -111,8 +132,9 @@ export function createReviewBatcher({workspace, saveBatch, saveOne}) {
     await confirm(ticket);
     const remaining = {...patch};
     if (remaining.reviewed === ticket.reviewed) delete remaining.reviewed;
-    if (Object.keys(remaining).length) await saveOne(transactionId, remaining);
+    const result = Object.keys(remaining).length ? await saveOne(transactionId, remaining) : undefined;
     if (records.get(transactionId) === ticket) records.delete(transactionId);
+    return result;
   };
   Object.defineProperty(save, 'unconfirmed', {get: () => [...records.values()].some(ticket => !ticket.confirmed)});
   return save;
@@ -207,6 +229,8 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
   const selectAll = root.querySelector('[data-select-all]');
   const selectionBar = root.querySelector('[data-transaction-selection-bar]');
   const feedback = root.querySelector('[data-transaction-feedback]');
+  const failures = new Map();
+  const fileWarning = root.querySelector('[data-transaction-file-pending]');
   const discard = root.querySelector('[data-transaction-discard]');
   const live = root.querySelector('[data-transaction-save-status]');
   const paged = root.dataset.transactionPaged === 'true';
@@ -238,7 +262,14 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
   let selectionAnchor = null;
   const categoryLocks = new Map();
   const nativeBulk = getContext().bulkReview === true;
-  const saveOne = (transactionId, patch) => api(`/transactions/${encodeURIComponent(transactionId)}`, {workspace, ...patch}, 'PATCH');
+  const saveOne = async (transactionId, patch) => {
+    try {
+      await api(`/transactions/${encodeURIComponent(transactionId)}`, {workspace, ...patch}, 'PATCH');
+    } catch (failure) {
+      if (failure?.code === 'transaction_committed_save_pending') return FILE_PENDING;
+      throw failure;
+    }
+  };
   const saveReview = nativeBulk ? createReviewBatcher({workspace, saveOne,
     saveBatch: body => api('/transactions/review', body, 'PUT')}) : null;
   let receiptBusy = false;
@@ -293,10 +324,18 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
       !saveReview?.unconfirmed && [...editors.values()].every(writer => !writer.saving);
   }
   function syncDiscard() {discard.disabled = !canDiscard();}
-  function error(message) {
+  function error(message, owner) {
+    if (feedback.hidden) failures.clear();
+    failures.delete(owner);
+    failures.set(owner, message);
     feedback.querySelector('[data-transaction-feedback-text]').textContent = message;
     feedback.hidden = false;
     syncDiscard();
+  }
+  function clearError(owner) {
+    if (!failures.delete(owner)) return;
+    if (!failures.size) feedback.hidden = true;
+    else feedback.querySelector('[data-transaction-feedback-text]').textContent = [...failures.values()].at(-1);
   }
   function selection() {
     const visible = rows.filter(row => !row.hidden);
@@ -564,8 +603,13 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
       return saveReview ? saveReview(row.dataset.transactionId, prepared, bulkBusy) : saveOne(row.dataset.transactionId, prepared);
     }, {
       settled: syncDiscard,
-      saved(patch) {
-        const kind = category.selectedOptions?.[0]?.dataset.categoryKind || 'expense';
+      saved(patch, {filePending, queued}) {
+        // An older save may finish while the row has a newer validation error.
+        clearError(writer);
+        const choice = filePending && 'categoryId' in queued
+          ? Array.from(category.options || []).find(option => option.value === patch.categoryId)
+          : category.selectedOptions?.[0];
+        const kind = choice?.dataset.categoryKind || 'expense';
         const transfer = row.dataset.transferPairValid === 'true' || (patch.categoryId !== null && kind === 'transfer' || patch.categoryId === null && row.dataset.inferredTransfer === 'true');
         if ('categoryId' in patch && !('reviewed' in patch) && (!categoryAllowsReview(row, committed.categoryId, committed.categoryKind) || !categoryAllowsReview(row, patch.categoryId, kind, transfer))) patch.reviewed = false;
         Object.assign(committed, patch);
@@ -583,26 +627,39 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
         if ('accountId' in patch) row.dataset.account = patch.accountId;
         if ('date' in patch) row.dataset.transactionDate = patch.date;
         if ('amount' in patch) row.dataset.amount = String(patch.amount);
-        if ('categoryId' in patch) row.applyCategory({categoryId:patch.categoryId, isTransfer:transfer, amount:Number(row.dataset.amount)}, category.selectedOptions?.[0]);
+        if ('categoryId' in patch) row.applyCategory({categoryId:patch.categoryId, isTransfer:transfer, amount:Number(row.dataset.amount)}, choice);
         const amountField = detailFields.find(control => control.dataset.transactionDetail === 'amount');
         if (amountField) amountField.closest('td').classList.toggle('inflow', Number(amountField.value) > 0);
         syncReview();
+        if (filePending) {
+          if ('categoryId' in queued) category.value = queued.categoryId || '';
+          if ('reviewed' in queued) reviewed.setAttribute('aria-pressed', String(queued.reviewed));
+          if (memo.value === committed.note) {
+            clearTimeout(timers.get(row));
+            timers.delete(row);
+          }
+          // Keep the notice separate from retryable errors on other rows.
+          clearTimeout(refreshTimer);
+          refreshNeeded = false;
+          live.textContent = '';
+          fileWarning.hidden = false;
+        }
         row.dataset.payee = `${row.dataset.merchant} ${memo.value}`.toLowerCase();
         onMutation();
         retainedEdits = true;
         stream?.mutation(needsRescan(patch));
         if (!paged) selection();
-        else if (!bulkBusy && (refreshNeeded || search.value && 'note' in patch && document.activeElement !== memo || 'reviewed' in patch || detailFields.some(control => control.dataset.transactionDetail in patch))) {
+        else if (!filePending && !bulkBusy && (refreshNeeded || search.value && 'note' in patch && document.activeElement !== memo || 'reviewed' in patch || detailFields.some(control => control.dataset.transactionDetail in patch))) {
           refreshAfterMutation();
         }
       },
       state(value, failure) {
         row.classList.toggle('is-saving', value === 'saving');
         row.classList.toggle('is-saved', value === 'saved');
-        row.classList.toggle('has-error', value === 'error');
+        row.classList.toggle('has-error', value === 'error' || failures.has(row));
         if (value === 'saving') row.setAttribute('aria-busy', 'true');
         else row.removeAttribute('aria-busy');
-        if (value === 'error') error(failure.message || 'The transaction could not be saved.');
+        if (value === 'error') error(failure.message || 'The transaction could not be saved.', writer);
         else if (value === 'saved') {live.textContent = 'Transaction saved.'; stream?.check();}
       },
     });
@@ -665,10 +722,15 @@ export function initTransactionRegister({navigate = async () => false, pendingDe
           control.setCustomValidity('');
           if (!control.checkValidity()) throw new Error(control.validationMessage);
           const value = detailValue(control);
-          if (value !== committed[control.dataset.transactionDetail]) patch[control.dataset.transactionDetail] = value;
+          const field = control.dataset.transactionDetail;
+          if (writer.differs(field, value, committed[field])) patch[field] = value;
         }
-      } catch (failure) {error(failure.message); row.classList.add('has-error'); return Promise.resolve(false);}
-      if (memo.value !== committed.note) patch.note = memo.value;
+      } catch (failure) {error(failure.message, row); row.classList.add('has-error'); return Promise.resolve(false);}
+      if (failures.has(row)) {
+        clearError(row);
+        if (!failures.has(writer)) row.classList.remove('has-error');
+      }
+      if (writer.differs('note', memo.value, committed.note)) patch.note = memo.value;
       return Object.keys(patch).length ? writer.push(patch) : writer.flush();
     };
     row.saveMemo = saveMemo;
