@@ -93,6 +93,7 @@ METHODS = {
     "export_budget": ((), {"workspace": "personal"}),
     "export_budget_file_changes": (("workspace", "previous"), {}),
     "export_budget_files": ((), {"workspace": "personal"}),
+    "export_compact_budget_files": (("workspace",), {}),
     "preview_workspace_import": (("workspace", "plugin_id", "fingerprint"), {}),
     "commit_evidence": ((), {}), "operation_receipt": (("operation_id",), {}),
     "execute_operation": (("operation",), {}),

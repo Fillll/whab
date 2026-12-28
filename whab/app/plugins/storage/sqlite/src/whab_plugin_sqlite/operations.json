@@ -1924,7 +1924,7 @@
     {
       "name": "Storage.export_budget_file_changes",
       "kind": "sdk",
-      "summary": "Return complete sanitized snapshot journals or bounded append/offset patches bound to exact previous and resulting SHA-256 hashes. Portable format 4 includes all acknowledged financial changes and remains readable without a sidecar.",
+      "summary": "Return complete sanitized snapshot journals or bounded append/offset patches bound to exact previous and resulting SHA-256 hashes. Portable formats 4 and 5 include all acknowledged financial changes without a sidecar.",
       "input": {
         "type": "object",
         "description": "Storage-owned SDK arguments for one workspace.",
@@ -1976,6 +1976,43 @@
       ],
       "retry": "Read again after a concurrent change; storage does not replay financial writes.",
       "availability": "Optional SQLite capability from version 1.23 with WHAB 2.72."
+    },
+    {
+      "name": "Storage.export_compact_budget_files",
+      "kind": "sdk",
+      "summary": "Rebuild a bounded format 5 SQLite snapshot when the combined portable archive exceeds its byte limit.",
+      "input": {
+        "type": "object",
+        "description": "One isolated workspace in the addressed budget.",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "enum": ["personal", "demo"],
+            "description": "Workspace whose current financial data and receipts should travel together."
+          }
+        },
+        "required": ["workspace"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "Relative payload name mapped to opaque bytes. The example omits the binary content.",
+        "additionalProperties": true
+      },
+      "examples": [
+        {
+          "input": {"workspace": "personal"},
+          "output": {"budget.sqlite": "<binary>"}
+        }
+      ],
+      "side_effects": "Reads a coherent snapshot and refreshes the disposable export cache. Does not change the ledger or publish a file.",
+      "permissions": "Privileged local storage SDK only.",
+      "scope": "One addressed budget, environment and workspace.",
+      "errors": [
+        "Invalid workspace, inconsistent audit history or unsupported payload size."
+      ],
+      "retry": "The host may request this read once per archive size failure. Preserve the ledger and previous file if it still fails. Do not replay an edit.",
+      "availability": "Optional SQLite capability from version 1.37 with WHAB 2.122."
     },
     {
       "name": "Storage.search_transactions_json",
@@ -4463,7 +4500,7 @@
           }
         }
       ],
-      "side_effects": "One guarded atomic commit/save with complete audit and receipt. Does not create counterparts or delete transactions; undo is refused when it would recreate invalid reviewed/Transfer state. Native Merkle format 7 and portable envelope 4 retain the earlier pair-history fence; compacted bases use raw version 2 or the newer tombstone version 3."
+      "side_effects": "One guarded atomic commit/save with complete audit and receipt. Does not create counterparts or delete transactions; undo is refused when it would recreate invalid reviewed/Transfer state. Native Merkle format 7 and portable envelopes 4 and 5 retain the earlier pair-history fence; compacted bases use raw version 2 or the newer tombstone version 3."
     },
     {
       "kind": "sdk",
@@ -5103,7 +5140,7 @@
           }
         }
       ],
-      "side_effects": "One native atomic commit, one revision, one coherent exact before/after audit entry and one synchronous durable checkpoint. Exact retries return the original receipt without duplicate mutation/history/save, including after restart. User tombstones survive refresh/reimport; later provider removals prevent unvoid. No record deletion, fabricated reversal, new zero record, bank sync or future rule. Guarded history reversals preserve the same financial safety. SQLite uses native Merkle format 7 and envelope 4; compacted tombstone bases retain raw version 3. Warm void/unvoid edits append bounded history and portable changes while preserving archived receipts."
+      "side_effects": "One native atomic commit, one revision, one coherent exact before/after audit entry and one synchronous durable checkpoint. Exact retries return the original receipt without duplicate mutation/history/save, including after restart. User tombstones survive refresh/reimport; later provider removals prevent unvoid. No record deletion, fabricated reversal, new zero record, bank sync or future rule. Guarded history reversals preserve the same financial safety. SQLite uses native Merkle format 7 and envelopes 4 and 5. Compacted tombstone bases retain raw version 3. Warm void/unvoid edits append bounded history and portable changes while preserving archived receipts."
     },
     {
       "kind": "sdk",

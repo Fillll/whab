@@ -507,7 +507,7 @@ def replay_portable_entries(snapshot, entries, *, trusted_base=False, detach_ext
     snapshot = snapshot if trusted_base else validate_portable_budget(snapshot)
     if type(entries) is not list:
         raise StoreError('Portable history additions must be a list.')
-    if not entries:
+    if not entries and not (detach_external_accounts and snapshot.get('history')):
         return snapshot
     baseline = financial({key: list(value) if type(value) is list else value
                           for key, value in snapshot.items() if key != 'history'}, trusted=True)
@@ -520,6 +520,8 @@ def replay_portable_entries(snapshot, entries, *, trusted_base=False, detach_ext
         ]}
         if baseline != projected:
             raise StoreError('Portable financial state does not match its detached audit state.')
+        if not entries:
+            return snapshot
         baseline = audited
     rows = flatten(baseline)
     for entry in entries:

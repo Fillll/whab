@@ -194,12 +194,53 @@ def _retained_images(store, workspace):
     )]
 
 
-def export_files(store, workspace):
+def _image_bytes(db):
+    return db.execute('PRAGMA page_size').fetchone()[0] * db.execute('PRAGMA page_count').fetchone()[0]
+
+
+def _wrap_database(db, snapshot, *, compact):
+    from whab.plugins import replay_portable_entries
+
+    from . import portable_compact, portable_journal
+
+    limit = min(MAX_DATABASE_BYTES, portable_journal.MAX_BYTES) - portable_journal.HEADER_BYTES
+    history = snapshot.get('history')
+    if not compact:
+        # Preserve v4 whenever the complete, vacuumed image fits. Avoid inserting
+        # an audit that cannot fit by itself, or serializing an oversized image.
+        if history:
+            record = json.dumps(history, ensure_ascii=True, separators=(',', ':'))
+            if len(record) <= limit:
+                db.execute("INSERT INTO budget_history(workspace,record) VALUES('personal',?)", (record,))
+            else:
+                compact = True
+            del record
+        if not compact:
+            db.execute('VACUUM')
+            if _image_bytes(db) <= limit:
+                return portable_journal.snapshot(db.serialize())
+            # This is the disposable clean database. The validated audit travels
+            # in full in v5, never in both the database and the side stream.
+            db.execute('DELETE FROM budget_history')
+    db.execute('VACUUM')
+    if _image_bytes(db) > MAX_DATABASE_BYTES:
+        raise StoreError("This SQLite budget exceeds the portable database size limit.")
+    if history:
+        detached = {**snapshot, 'accounts': [
+            {**row, 'stale': row['stale'] or row['source'] not in {'manual', 'demo'}}
+            for row in snapshot['accounts']
+        ]}
+        replay_portable_entries(detached, [], trusted_base=True, detach_external_accounts=True)
+    body = portable_compact.pack(db.serialize(), history, limit=limit)
+    return portable_journal.snapshot(body, magic=portable_compact.MAGIC)
+
+
+def export_files(store, workspace, *, compact=False):
     """Serialize a fresh database that has never contained connection credentials."""
     with store._snapshot():
         stamp = (store.db.total_changes, store.db.execute("PRAGMA data_version").fetchone()[0])
         cached = getattr(store, '_portable_images', {}).get(workspace)
-        if cached is not None:
+        if cached is not None and not compact:
             raw = _incremental_image(store, workspace, cached)
             if raw is not None and len(raw) > MAX_DATABASE_BYTES:
                 raw = None
@@ -218,7 +259,10 @@ def export_files(store, workspace):
             clean.db.execute(f"DROP INDEX {name}")
         # Store.export_budget already validated every record and reference. Use
         # the same private population path as public restore in this fresh DB.
-        clean._mutate("personal", lambda state: clean._restore_validated_snapshot(state, snapshot))
+        # Keep the audit outside the temporary database until the format is
+        # chosen. Native incremental padding is never part of a portable image.
+        ledger = {key: value for key, value in snapshot.items() if key != 'history'}
+        clean._mutate("personal", lambda state: clean._restore_validated_snapshot(state, ledger))
         for transaction_id, image in images:
             receipt_media_type(image)
             clean.db.execute("INSERT INTO transaction_receipts(workspace,transaction_id,image) VALUES('personal',?,?)", (transaction_id, image))
@@ -230,11 +274,6 @@ def export_files(store, workspace):
         # New portable images retain the schema used before bank sync setup.
         clean.db.execute("ALTER TABLE items DROP COLUMN sync_settings")
         clean.db.execute("ALTER TABLE items DROP COLUMN closed_account_cursors")
-        if snapshot.get('history'):
-            # This sanitized base is immutable: later audit entries append to the
-            # outer journal, so native incremental-BLOB padding wastes capacity.
-            clean.db.execute("UPDATE budget_history SET record=? WHERE workspace='personal'",
-                             (json.dumps(snapshot['history'], ensure_ascii=True, separators=(',', ':')),))
         from .transaction_voids import retains_voids
         from .transfer_pairs import retains_pairs
         version = _FORMAT_VERSION if retains_voids(snapshot) else 2 if retains_pairs(snapshot) else 1
@@ -242,13 +281,7 @@ def export_files(store, workspace):
             clean.db.execute("ALTER TABLE transactions DROP COLUMN voided")
             clean.db.execute("ALTER TABLE transactions DROP COLUMN provider_deleted")
         clean.db.execute(f"PRAGMA user_version={version}")
-        clean.db.execute("VACUUM")
-        raw = clean.db.serialize()
-        from .portable_journal import HEADER_BYTES
-        if len(raw) + HEADER_BYTES > MAX_DATABASE_BYTES:
-            raise StoreError("This SQLite budget exceeds the portable database size limit.")
-        from .portable_journal import snapshot as wrap_snapshot
-        raw = wrap_snapshot(raw)
+        raw = _wrap_database(clean.db, snapshot, compact=compact)
         journal = snapshot.get('history')
         head = journal['entries'][-1]['hash'] if journal and journal['entries'] else None
         if not hasattr(store, '_portable_images'):
@@ -257,6 +290,8 @@ def export_files(store, workspace):
         if not hasattr(store, '_portable_history_positions'):
             store._portable_history_positions = {}
         store._portable_history_positions[workspace] = {'frames': 0}
+        store._prepared_portable_changes = None
+        store._portable_file_digest = None
         return {_FILENAME: raw}
     finally:
         clean.close()
@@ -304,19 +339,36 @@ def read_files(files, *, with_receipts=False):
     if not isinstance(files, Mapping) or set(files) != {_FILENAME}:
         raise StoreError("This SQLite budget requires exactly one budget.sqlite payload.")
     raw = files[_FILENAME]
-    from .portable_journal import MAGIC
-    from .portable_journal import read as read_journal
-    if type(raw) is bytes and raw.startswith(MAGIC):
+    from . import portable_compact, portable_journal
+    if type(raw) is bytes and raw.startswith(portable_journal.MAGICS):
         from whab.plugins import replay_portable_entries
-        base, entries = read_journal(raw)
-        snapshot, images = read_files({_FILENAME: base}, with_receipts=True)
-        if entries:
+        base, entries = portable_journal.read(raw)
+        compact = raw.startswith(portable_compact.MAGIC)
+        if compact:
+            journal_bytes = len(raw) - portable_journal.HEADER_BYTES - len(base)
+            image, audit, size = portable_compact.unpack(
+                base, database_limit=MAX_DATABASE_BYTES, journal_bytes=journal_bytes)
+            database_size = len(image)
+            snapshot, images = _read_image(image, compact=True)
+            del image
+            if size:
+                snapshot['history'] = portable_compact.read_history(audit, size)
+        else:
+            snapshot, images = _read_image(base)
+        if entries or compact:
             snapshot = replay_portable_entries(snapshot, entries, trusted_base=True,
                                                detach_external_accounts=True)
+        if compact and 'history' in snapshot:
+            portable_compact.check_final_size(database_size, snapshot['history'])
         retained = {row['id'] for row in snapshot['transactions'] if not row['deleted'] or row.get('voided')}
         if any(identifier not in retained for identifier, _ in images):
             raise StoreError('Receipt images must belong to an active or explicitly voided transaction.')
         return (snapshot, images) if with_receipts else snapshot
+    snapshot, images = _read_image(raw)
+    return (snapshot, images) if with_receipts else snapshot
+
+
+def _read_image(raw, *, compact=False):
     if (
         type(raw) is not bytes or not raw or len(raw) > MAX_DATABASE_BYTES
         or not raw.startswith(b"SQLite format 3\x00")
@@ -390,6 +442,8 @@ def read_files(files, *, with_receipts=False):
             legacy_accounts="on_budget" not in {row["name"] for row in reader.db.execute("PRAGMA table_info(accounts)")},
             legacy_tables=set(_ROW_LIMITS) - {row[1] for row in actual_schema if row[0] == "table"},
         )
+        if compact and reader.db.execute('SELECT 1 FROM budget_history LIMIT 1').fetchone():
+            raise StoreError('A compact SQLite budget must carry history only in its audit stream.')
         snapshot = reader.export_budget()
         images = []
         if any(row[1] == "transaction_receipts" for row in actual_schema):
@@ -399,7 +453,7 @@ def read_files(files, *, with_receipts=False):
                     raise StoreError("Receipt images must belong to an active or explicitly voided transaction.")
                 receipt_media_type(image)
                 images.append((transaction_id, image))
-        return (snapshot, images) if with_receipts else snapshot
+        return snapshot, images
     except sqlite3.Error:
         raise StoreError("This SQLite budget database is invalid or damaged.") from None
     finally:

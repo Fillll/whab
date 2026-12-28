@@ -83,6 +83,34 @@ The container lifecycle calls `prepare_budget_files(workspace, files, existing=F
 
 Cold restoration reuses the image reader's fully validated detached snapshot inside the atomic import, avoiding a second ledger/history validation. An existing cache with a personal account is recognized by an indexed presence query without loading its transaction history. Independent file verification, public JSON restore validation and all empty-workspace guards remain in place.
 
+### When a portable save needs more space
+
+SQLite 1.37 with WHAB 2.122 can write a format 5 snapshot when the rebuilt
+format 4 payload exceeds its limit, or when the full archive needs a smaller
+storage payload. Files that fit keep format 4 on an ordinary rebuild. The
+reader accepts all previous formats. **Keep an independent, verified backup**
+before upgrading or moving a budget. Older readers reject format 5. Use a
+compatible version to open it, and keep the latest file and its native ledger
+safe if you need to return to an older version. A backup made earlier does
+not include subsequent changes.
+
+The single `budget.sqlite` file contains a checksummed base and the existing
+checksummed journal. The format 5 base has two bounded zlib streams, one for
+the sanitized database including receipt images and one for the complete audit
+history when present. The database carries no duplicate history. On restore,
+WHAB checks the declared sizes, stream boundaries, schema, rows and history
+chain, including agreement with the detached financial state before replay.
+The decoded database remains limited to 50 MiB. Database, history and journal
+together have a 128 MiB decoded limit. The 4 MiB and 512-frame journal limits,
+50 MiB storage payload and compressed and expanded archive limits still apply.
+The storage worker transports the encoded payload.
+
+Compression cannot make every budget fit. If a file save remains pending,
+preserve the native ledger and the last known good file. Check the destination
+and capacity before retrying the file save. Avoid repeating an edit that
+already reached the ledger. Verify a separate restored copy, including history,
+receipts and plugin files, before replacing any backup.
+
 ## Planning, accounts and receipts
 
 WHAB 2.7 and SQLite plugin 1.2 add the optional `future_funding` table with one saved amount per target month and currency. From core 2.9 those records represent explicit set-asides from the previous source month, independently of target category assignments. Core includes the incoming amount in the new monthly carry-in breakdown and validates the source pool and actual cash. The schema and public command remain compatible. Reads, writes, reopening, neutral exports and SQLite portable images preserve the records atomically; earlier ledgers without the table remain readable. Funding counts as saved user data, so a workspace containing it cannot receive a replacement import.

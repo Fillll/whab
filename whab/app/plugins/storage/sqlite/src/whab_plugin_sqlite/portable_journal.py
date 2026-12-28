@@ -10,7 +10,10 @@ from hashlib import sha256
 
 from whab.plugins import StoreError
 
+from . import portable_compact
+
 MAGIC = b'WHAB-SQLITE-4\x00\r\n'
+MAGICS = (MAGIC, portable_compact.MAGIC)
 MAX_BYTES = 50 * 1024 * 1024
 MAX_JOURNAL_BYTES = 4 * 1024 * 1024
 MAX_FRAMES = 512
@@ -21,17 +24,16 @@ OPERATIONS = frozenset({'edit_transaction', 'edit_transaction_details', 'update_
                         'void_transactions', 'unvoid_transactions'})
 
 
-def snapshot(raw):
+def snapshot(raw, *, magic=MAGIC):
     """Wrap a validated image; older image-only readers reject the new magic."""
-    result = MAGIC + len(raw).to_bytes(8, 'big') + sha256(raw).digest() + raw
-    if len(result) > MAX_BYTES:
+    if len(raw) + HEADER_BYTES > MAX_BYTES:
         raise StoreError('This SQLite budget exceeds the portable database size limit.')
-    return result
+    return magic + len(raw).to_bytes(8, 'big') + sha256(raw).digest() + raw
 
 
 def append(raw, entries, frames):
     """Return a complete new envelope, or request compaction for large changes."""
-    if not raw.startswith(MAGIC) or frames >= MAX_FRAMES:
+    if not raw.startswith(MAGICS) or frames >= MAX_FRAMES:
         return None
     if not entries or any('snapshot' in entry or entry['operation'] not in OPERATIONS
                           or any(change['path'][0] not in {'accounts', 'transactions'}
@@ -42,7 +44,10 @@ def append(raw, entries, frames):
                          separators=(',', ':'), allow_nan=False).encode()
     frame = len(payload).to_bytes(8, 'big') + sha256(payload).digest() + payload
     base_end = HEADER_BYTES + int.from_bytes(raw[len(MAGIC):len(MAGIC) + 8], 'big')
-    if len(raw) + len(frame) > MAX_BYTES or len(raw) + len(frame) - base_end > MAX_JOURNAL_BYTES:
+    journal_bytes = len(raw) + len(frame) - base_end
+    if len(raw) + len(frame) > MAX_BYTES or journal_bytes > MAX_JOURNAL_BYTES:
+        return None
+    if raw.startswith(portable_compact.MAGIC) and not portable_compact.can_append(raw, HEADER_BYTES, journal_bytes):
         return None
     return raw + frame
 
@@ -59,15 +64,19 @@ def _unique(pairs):
 def read(raw):
     """Authenticate all bytes and framing before treating any record as data."""
     try:
-        if type(raw) is not bytes or not raw.startswith(MAGIC) or not HEADER_BYTES <= len(raw) <= MAX_BYTES:
+        if type(raw) is not bytes or not raw.startswith(MAGICS) or not HEADER_BYTES <= len(raw) <= MAX_BYTES:
             raise ValueError()
         size = int.from_bytes(raw[len(MAGIC):len(MAGIC) + 8], 'big')
         end = HEADER_BYTES + size
-        if size < 100 or end > len(raw) or len(raw) - end > MAX_JOURNAL_BYTES:
+        if end > len(raw) or len(raw) - end > MAX_JOURNAL_BYTES:
             raise ValueError()
-        base = raw[HEADER_BYTES:end]
-        if not base.startswith(b'SQLite format 3\x00') or sha256(base).digest() != raw[len(MAGIC) + 8:HEADER_BYTES]:
+        base = memoryview(raw)[HEADER_BYTES:end]
+        if sha256(base).digest() != raw[len(MAGIC) + 8:HEADER_BYTES]:
             raise ValueError()
+        if raw.startswith(MAGIC):
+            if size < 100 or base[:16] != b'SQLite format 3\x00':
+                raise ValueError()
+            base = bytes(base)
         entries = []
         frames = 0
         while end < len(raw):
