@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.122.0 — 2026-12-28
+
+PR: [#282](https://github.com/Fillll/whab/pull/282)
+
+- Let a storage plugin offer a smaller, complete snapshot when a portable archive exceeds its byte limit. Verify the full archive again while preserving plugin files, metadata and the previous primary file on failure.
+
 ## 2.121.0 — 2026-12-22
 
 PR: [#279](https://github.com/Fillll/whab/pull/279)
