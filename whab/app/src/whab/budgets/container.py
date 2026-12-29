@@ -19,6 +19,10 @@ MAX_CONTAINER_FILES = 1000
 _METADATA = {"settings.json": "settings", "state.json": "state"}
 
 
+class ContainerSizeError(StoreError):
+    """Valid members exceed the combined byte limit before or after ZIP encoding."""
+
+
 @dataclass(frozen=True, slots=True)
 class BudgetContainer:
     manifest: dict = field(repr=False)
@@ -179,8 +183,10 @@ def encode_container(manifest, files, credential_blob=None, *, compression_cache
         if type(credential_blob) is not bytes or not 1 <= len(credential_blob) <= MAX_CREDENTIAL_BYTES:
             raise StoreError("The encrypted remote credential exceeds the supported size.")
         payloads["credentials.enc"] = credential_blob
-    if len(payloads) > MAX_CONTAINER_FILES or sum(map(len, payloads.values())) > MAX_BUNDLE_BYTES:
+    if len(payloads) > MAX_CONTAINER_FILES:
         raise StoreError("This budget exceeds the container size or file count limit.")
+    if sum(map(len, payloads.values())) > MAX_BUNDLE_BYTES:
+        raise ContainerSizeError("This budget exceeds the container size or file count limit.")
     output = io.BytesIO()
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         if compression_cache is not None:
@@ -192,5 +198,5 @@ def encode_container(manifest, files, credential_blob=None, *, compression_cache
                 compression_cache.write(archive, name, payloads[name])
     raw = output.getvalue()
     if len(raw) > MAX_BUNDLE_BYTES:
-        raise StoreError("This budget exceeds the container size limit.")
+        raise ContainerSizeError("This budget exceeds the container size limit.")
     return raw

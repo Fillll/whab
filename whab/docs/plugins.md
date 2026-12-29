@@ -1414,6 +1414,21 @@ bases receive complete files. Old backends continue through
 `export_budget_files()`. This capability changes transport volume while every
 checkpoint still publishes the complete saved container synchronously.
 
+From WHAB 2.122, a storage backend may also implement the read-only
+`export_compact_budget_files(workspace) -> dict[str, bytes]`. When the total
+expanded size or encoded ZIP size exceeds the existing limit, the host may
+request one smaller representation of the same ledger. This uses the same
+local worker boundary and the same relative paths as the ordinary export.
+Retain every record, history entry and receipt. The host preserves other
+members and plugin metadata, verifies any original patch before retrying,
+and checks all archive limits again. Invalid metadata, excessive file counts
+and failed integrity checks never request this fallback. A direct plugin
+file write can also request compaction before its atomic write, outside
+an active or failed namespace update and only for known storage paths.
+If the backend lacks this method or the compact export still cannot fit,
+the direct write fails before publication. A checkpoint of an already
+committed change stays pending. Both preserve the previous primary file.
+
 Storage may additionally supply `search_transactions_json(workspace, filters)`
 with the same selection as bounded UTF-8 JSON bytes. The host validates those
 bytes and applies the same public-field filtering. This avoids expanding every

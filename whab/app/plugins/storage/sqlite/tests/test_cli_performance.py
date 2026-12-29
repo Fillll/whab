@@ -599,7 +599,7 @@ def test_preparation_discards_unchanged_and_oversized_images(ledger, monkeypatch
 
 
 def test_compact_portable_image_still_enforces_header_inclusive_limit(ledger, monkeypatch):
-    from whab_plugin_sqlite import portable_journal
+    from whab_plugin_sqlite import portable_compact, portable_journal
 
     store, _ = ledger
     original = store.export_budget_files()['budget.sqlite']
@@ -610,7 +610,25 @@ def test_compact_portable_image_still_enforces_header_inclusive_limit(ledger, mo
     monkeypatch.setattr(portable, 'MAX_DATABASE_BYTES', limit)
     monkeypatch.setattr(portable_journal, 'MAX_BYTES', limit)
     with pytest.raises(StoreError, match='size limit'):
-        store.export_budget_files()
+        portable_journal.snapshot(base)
+    # The v4 envelope is one byte too large. A smaller v5 representation of
+    # the same records must still count its own header in the encoded limit.
+    packed = store.export_budget_files()
+    raw = packed['budget.sqlite']
+    assert raw.startswith(portable_compact.MAGIC) and len(raw) < limit
+    assert portable.read_files(packed) == store.export_budget()
+    # A direct rebuild can have different SQLite page counters than the
+    # fallback after a v4 attempt. Measure that path against its own size.
+    rebuilt = store.export_compact_budget_files('personal')
+    size = len(rebuilt['budget.sqlite'])
+    monkeypatch.setattr(portable_journal, 'MAX_BYTES', size)
+    assert store.export_compact_budget_files('personal') == rebuilt
+    assert portable.read_files(rebuilt) == store.export_budget()
+    monkeypatch.setattr(portable_journal, 'MAX_BYTES', size - 1)
+    with pytest.raises(StoreError, match='size limit'):
+        store.export_compact_budget_files('personal')
+    with pytest.raises(StoreError, match='invalid or damaged'):
+        portable.read_files(rebuilt)
     assert store.commit_evidence() == before
 
 

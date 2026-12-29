@@ -1,5 +1,11 @@
 # SQLite budget storage plugin changelog
 
+## 1.37.0 — 2026-12-28
+
+PR: [#282](https://github.com/Fillll/whab/pull/282)
+
+- Write bounded format 5 snapshots for large audited budgets and tight archives, retaining all history, receipts and journal checks. Ordinary snapshots keep format 4. Keep an independent backup and use a compatible reader for format 5.
+
 ## 1.36.0 — 2026-12-22
 
 PR: [#279](https://github.com/Fillll/whab/pull/279)

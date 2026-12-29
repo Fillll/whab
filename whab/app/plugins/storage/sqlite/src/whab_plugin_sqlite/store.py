@@ -646,6 +646,12 @@ class Store(Authority):
 
         return export_files(self, workspace)
 
+    def export_compact_budget_files(self, workspace: str) -> dict[str, bytes]:
+        """Rebuild a complete snapshot when the other container members need space."""
+        from .portable import export_files
+
+        return export_files(self, workspace, compact=True)
+
     def restore_budget_files(self, workspace: str, files: Mapping[str, bytes]) -> None:
         """Validate a SQLite image as data before an empty-ledger atomic restore."""
         from .portable import read_files
