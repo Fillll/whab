@@ -1422,9 +1422,12 @@ local worker boundary and the same relative paths as the ordinary export.
 Retain every record, history entry and receipt. The host preserves other
 members and plugin metadata, verifies any original patch before retrying,
 and checks all archive limits again. Invalid metadata, excessive file counts
-and failed integrity checks never request this fallback. If the backend
-lacks this method or the compact export still cannot fit, the save remains
-pending and the previous primary file stays intact.
+and failed integrity checks never request this fallback. A direct plugin
+file write can also request compaction before its atomic write, outside
+an active or failed namespace update and only for known storage paths.
+If the backend lacks this method or the compact export still cannot fit,
+the direct write fails before publication. A checkpoint of an already
+committed change stays pending. Both preserve the previous primary file.
 
 Storage may additionally supply `search_transactions_json(workspace, filters)`
 with the same selection as bounded UTF-8 JSON bytes. The host validates those

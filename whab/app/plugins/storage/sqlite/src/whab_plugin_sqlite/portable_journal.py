@@ -18,6 +18,7 @@ MAX_BYTES = 50 * 1024 * 1024
 MAX_JOURNAL_BYTES = 4 * 1024 * 1024
 MAX_FRAMES = 512
 HEADER_BYTES = len(MAGIC) + 8 + 32
+FRAME_HEADER_BYTES = 8 + 32
 OPERATIONS = frozenset({'edit_transaction', 'edit_transaction_details', 'update_account',
                         'edit_transactions', 'classify_accounts', 'change_transactions',
                         'review_transactions', 'append_transaction_note', 'match_transfers',
@@ -31,7 +32,7 @@ def snapshot(raw, *, magic=MAGIC):
     return magic + len(raw).to_bytes(8, 'big') + sha256(raw).digest() + raw
 
 
-def append(raw, entries, frames):
+def append(raw, entries, frames, *, limit=MAX_BYTES):
     """Return a complete new envelope, or request compaction for large changes."""
     if not raw.startswith(MAGICS) or frames >= MAX_FRAMES:
         return None
@@ -40,16 +41,17 @@ def append(raw, entries, frames):
                                  or change['before'] is None or change['after'] is None
                                  for change in entry['changes']) for entry in entries):
         return None
-    payload = json.dumps(entries, ensure_ascii=True, sort_keys=True,
-                         separators=(',', ':'), allow_nan=False).encode()
-    frame = len(payload).to_bytes(8, 'big') + sha256(payload).digest() + payload
     base_end = HEADER_BYTES + int.from_bytes(raw[len(MAGIC):len(MAGIC) + 8], 'big')
-    journal_bytes = len(raw) + len(frame) - base_end
-    if len(raw) + len(frame) > MAX_BYTES or journal_bytes > MAX_JOURNAL_BYTES:
+    journal_bytes = len(raw) - base_end
+    room = min(min(limit, MAX_BYTES) - len(raw), MAX_JOURNAL_BYTES - journal_bytes)
+    if raw.startswith(portable_compact.MAGIC):
+        room = min(room, portable_compact.remaining(raw, HEADER_BYTES, journal_bytes))
+    if room <= FRAME_HEADER_BYTES:
         return None
-    if raw.startswith(portable_compact.MAGIC) and not portable_compact.can_append(raw, HEADER_BYTES, journal_bytes):
+    payload = portable_compact.bounded_ascii(entries, room - FRAME_HEADER_BYTES, sort_keys=True)
+    if payload is None:
         return None
-    return raw + frame
+    return b''.join((raw, len(payload).to_bytes(8, 'big'), sha256(payload).digest(), payload))
 
 
 def _unique(pairs):
@@ -80,11 +82,11 @@ def read(raw):
         entries = []
         frames = 0
         while end < len(raw):
-            if len(raw) - end < 40 or frames >= MAX_FRAMES:
+            if len(raw) - end < FRAME_HEADER_BYTES or frames >= MAX_FRAMES:
                 raise ValueError()
             size = int.from_bytes(raw[end:end + 8], 'big')
-            expected = raw[end + 8:end + 40]
-            end += 40
+            expected = raw[end + 8:end + FRAME_HEADER_BYTES]
+            end += FRAME_HEADER_BYTES
             if not 1 <= size <= MAX_JOURNAL_BYTES or end + size > len(raw):
                 raise ValueError()
             payload = raw[end:end + size]

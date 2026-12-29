@@ -441,8 +441,30 @@ class BudgetSession:
         with self.lock:
             return self.files.get(self._file_key(plugin_id, name))
 
+    def _compact_storage(self, files, paths):
+        """Replace only known storage members in a private candidate. Never publish here."""
+        if self._namespace_depth or self._namespace_failed or not paths:
+            return None
+        prefix = f"plugins/{self.manifest['storage']}/"
+        if any(prefix + name not in files for name in paths):
+            return None
+        compact = getattr(self.store, "export_compact_budget_files", None)
+        if not callable(compact):
+            return None
+        replacement = compact("personal")
+        if type(replacement) is not dict or replacement.keys() != set(paths):
+            raise StoreError("The compact storage export must retain every payload path.")
+        return {**files, **{prefix + name: data for name, data in replacement.items()}}
+
     def _save_files(self, files):
-        raw = encode_container(self.manifest, files)
+        try:
+            raw = encode_container(self.manifest, files)
+        except ContainerSizeError:
+            candidate = self._compact_storage(files, self.storage_payload_paths)
+            if candidate is None:
+                raise
+            raw = encode_container(self.manifest, candidate)
+            files = candidate
         try:
             atomic_write(self.storage_home / "plugin-data.whab", raw)
         except OSError:
@@ -539,13 +561,10 @@ class BudgetSession:
                     else:
                         raw = encode()
                 except ContainerSizeError:
-                    compact = getattr(self.store, "export_compact_budget_files", None)
-                    if not callable(compact):
+                    candidate = self._compact_storage(files, payload.keys())
+                    if candidate is None:
                         raise
-                    replacement = compact("personal")
-                    if type(replacement) is not dict or replacement.keys() != payload.keys():
-                        raise StoreError("The compact storage export must retain every payload path.")
-                    files.update({prefix + name: data for name, data in replacement.items()})
+                    files = candidate
                     raw = encode()
                 self._validated_bundle = (raw, BudgetContainer(validate_manifest(self.manifest), files, credential_blob=blob))
                 self.files = files

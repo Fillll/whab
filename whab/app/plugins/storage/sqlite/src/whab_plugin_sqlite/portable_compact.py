@@ -20,9 +20,9 @@ def _oversize():
     raise StoreError('This SQLite budget exceeds the portable database size limit.')
 
 
-def _history_chunks(history, *, legacy=False):
-    """Keep v4's escaped text and field order. V5 uses compact sorted UTF-8."""
-    encoder = json.JSONEncoder(ensure_ascii=legacy, sort_keys=not legacy, allow_nan=False, separators=(',', ':'))
+def _history_chunks(history):
+    """Stream compact sorted UTF-8 without a full second JSON string."""
+    encoder = json.JSONEncoder(ensure_ascii=False, sort_keys=True, allow_nan=False, separators=(',', ':'))
     block = bytearray()
     for part in encoder.iterencode(history):
         block.extend(part.encode('utf-8'))
@@ -32,13 +32,14 @@ def _history_chunks(history, *, legacy=False):
     yield block
 
 
-def legacy_record(history, limit):
-    """Stop before copying a large escaped audit into the temporary database."""
+def bounded_ascii(value, limit, *, sort_keys=False):
+    """Preserve v4 text and sorted journal bytes. Reject before buffering excess."""
+    encoder = json.JSONEncoder(ensure_ascii=True, sort_keys=sort_keys, allow_nan=False, separators=(',', ':'))
     output = io.BytesIO()
-    for block in _history_chunks(history, legacy=True):
-        if output.tell() + len(block) > limit:
+    for part in encoder.iterencode(value):
+        if output.tell() + len(part) > limit:
             return None
-        output.write(block)
+        output.write(part.encode('ascii'))
     return output.getvalue()
 
 
@@ -72,11 +73,11 @@ def pack(database, history, *, limit):
     return output.getvalue()
 
 
-def can_append(raw, offset, journal_bytes):
+def remaining(raw, offset, journal_bytes):
     database, audit, _ = LENGTHS.unpack_from(raw, offset)
     # A first edit needs a real baseline. Rebuild to measure it, rather than
     # implicitly constructing an uncounted copy of all rows during replay.
-    return audit > 0 and database + audit + journal_bytes <= MAX_DECODED_BYTES
+    return MAX_DECODED_BYTES - database - audit - journal_bytes if audit else 0
 
 
 def _inflate(data, size):

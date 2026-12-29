@@ -5,6 +5,7 @@ import random
 import sqlite3
 import zlib
 from contextlib import closing
+from hashlib import sha256
 
 import pytest
 from whab_plugin_sqlite import Store, portable
@@ -105,8 +106,8 @@ def test_escaped_non_ascii_history_is_capped_without_changing_small_v4_text(ledg
         text = db.execute('SELECT record FROM budget_history').fetchone()[0]
         assert text == escaped
     assert portable.read_files(files) == snapshot
-    assert compact.legacy_record(snapshot['history'], len(escaped)) == escaped.encode()
-    assert compact.legacy_record(snapshot['history'], len(escaped) - 1) is None
+    assert compact.bounded_ascii(snapshot['history'], len(escaped)) == escaped.encode()
+    assert compact.bounded_ascii(snapshot['history'], len(escaped) - 1) is None
 
     # A small UTF-8 audit can exceed the v4 ceiling once its emoji are escaped.
     expanded = {'entries': ['🌿' * 1000] * 30}
@@ -120,8 +121,38 @@ def test_escaped_non_ascii_history_is_capped_without_changing_small_v4_text(ledg
             yield part
 
     monkeypatch.setattr(json.JSONEncoder, 'iterencode', track)
-    assert compact.legacy_record(expanded, 140000) is None
+    assert compact.bounded_ascii(expanded, 140000) is None
     assert 140000 < sum(consumed) < 220000
+
+
+@pytest.mark.parametrize('which', ['encoded', 'journal', 'decoded'])
+def test_appended_payload_stops_early_at_each_remaining_bound(ledger, monkeypatch, which):
+    store, tx = ledger
+    raw = store.export_compact_budget_files('personal')[NAME]
+    database, audit, _ = compact.LENGTHS.unpack_from(body(raw))
+    store.edit_transaction('personal', tx, note='First frame')
+    first = store.export_budget_files()[NAME]
+    store.edit_transaction('personal', tx, note='Café 🌿')
+    second = store.export_budget_files()[NAME]
+    entries = journal.read(second)[1][-1:]
+    plain = json.dumps(entries, sort_keys=True, ensure_ascii=True, separators=(',', ':')).encode()
+    frame = len(plain).to_bytes(8, 'big') + sha256(plain).digest() + plain
+    assert second == first + frame
+    owner, attribute, bound = {
+        'encoded': (journal, 'MAX_BYTES', len(second)),
+        'journal': (journal, 'MAX_JOURNAL_BYTES', len(second) - len(raw)),
+        'decoded': (compact, 'MAX_DECODED_BYTES', database + audit + len(second) - len(raw)),
+    }[which]
+    monkeypatch.setattr(owner, attribute, bound)
+    assert journal.append(first, entries, 1) == second
+    monkeypatch.setattr(owner, attribute, bound - 1)
+    assert journal.append(first, entries, 1) is None
+    # Touching the last entry during JSON encoding would be an error. The
+    # preceding eligible entries alone already exceed the remaining bytes.
+    last = {**entries[0], 'unencodable': object()}
+    assert journal.append(first, entries * 10 + [last], 1) is None
+    monkeypatch.setattr(owner, attribute, bound - len(plain))
+    assert journal.append(first, [last], 1) is None
 
 
 def test_history_free_image_above_database_limit_stays_pending(ledger, tmp_path, monkeypatch):
@@ -204,6 +235,24 @@ def test_exact_stream_lengths_trailers_and_checksums(ledger):
         portable.read_files(envelope(data[:-1]))
     with pytest.raises(StoreError):
         compact.read_history(zlib.compress(b'{"a":1,"a":2}'), 13)
+
+
+def test_imported_last_id_named_baseline_cannot_select_the_initial_state(ledger):
+    from whab.domain.history import digest, snapshot_at, validate_history
+
+    store, tx = ledger
+    store.edit_transaction('personal', tx, note='Latest')
+    snapshot = store.export_budget()
+    audit = snapshot['history']
+    last = audit['entries'][-1]
+    last['id'] = 'baseline'
+    last['hash'] = digest({k: v for k, v in last.items() if k != 'hash'})
+    assert validate_history(audit, final_snapshot=snapshot) == audit
+    assert snapshot_at(audit, 'baseline') == audit['baseline']
+    data = body(store.export_compact_budget_files('personal')[NAME])
+    image, _, _ = compact.unpack(data, database_limit=portable.MAX_DATABASE_BYTES, journal_bytes=0)
+    files = envelope(compact.pack(image, audit, limit=journal.MAX_BYTES))
+    assert portable.read_files(files, with_receipts=True) == (snapshot, [(tx, png())])
 
 
 def test_reject_dual_history_or_a_valid_history_for_another_ledger(ledger):

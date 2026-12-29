@@ -303,15 +303,21 @@ def listing(journal, *, limit=50, before=None):
 
 def snapshot_at(journal, target):
     if target == 'baseline':
-        return deepcopy(journal['baseline'])
-    entries = journal['entries']
-    ids = [e['id'] for e in entries]
+        return _snapshot_through(journal, 0)
+    ids = [e['id'] for e in journal['entries']]
     if target not in ids:
         raise StoreError('History entry not found.')
-    endpoint = ids.index(target)
-    start = max((i for i in range(endpoint + 1) if 'snapshot' in entries[i]), default=-1)
+    return _snapshot_through(journal, ids.index(target) + 1)
+
+
+def _snapshot_through(journal, count):
+    """Use a position internally. An imported entry may itself be named 'baseline'."""
+    if not count:
+        return deepcopy(journal['baseline'])
+    entries = journal['entries']
+    start = max((i for i in range(count) if 'snapshot' in entries[i]), default=-1)
     rows = flatten(entries[start]['snapshot'] if start >= 0 else journal['baseline'])
-    for entry in entries[start + 1:endpoint + 1]:
+    for entry in entries[start + 1:count]:
         _apply(rows, entry['changes'], inverse=False)
     return unflatten(rows)
 
@@ -460,7 +466,7 @@ def record_financial(journal, before, after, metadata=None, *, digest_snapshot=N
         previous_version = last.get('digestVersion', 1) if last else 1
         comparison = old_digest if previous_version == digest_version else state_digest(old, previous_version)
         if comparison != expected:
-            previous = snapshot_at(journal, last['id'] if last else 'baseline')
+            previous = _snapshot_through(journal, len(journal['entries']))
             journal = append(journal, previous, old, {'actor': 'System', 'actorKind': 'system', 'operation': 'import_workspace'}, digest_version=digest_version)
     return append(journal, old, new, info, trusted=True, before_digest=old_digest, after_digest=digest_snapshot(new), changes=changes, digest_version=digest_version)
 
@@ -513,7 +519,7 @@ def replay_portable_entries(snapshot, entries, *, trusted_base=False, detach_ext
                           for key, value in snapshot.items() if key != 'history'}, trusted=True)
     journal = snapshot.get('history') or {'formatVersion': 1, 'baseline': baseline, 'entries': []}
     if detach_external_accounts and snapshot.get('history'):
-        audited = snapshot_at(journal, journal['entries'][-1]['id'] if journal['entries'] else 'baseline')
+        audited = _snapshot_through(journal, len(journal['entries']))
         projected = {**audited, 'accounts': [
             {**row, 'stale': row['stale'] or row['source'] not in {'manual', 'demo'}}
             for row in audited['accounts']

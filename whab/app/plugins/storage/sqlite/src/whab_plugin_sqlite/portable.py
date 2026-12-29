@@ -75,7 +75,7 @@ def _build_image(raw, previous, journal, hints):
     if len(positions) != 1:
         return None
     frames = hints.get('frames', 0)
-    result = append(raw, entries[positions[0] + 1:], frames)
+    result = append(raw, entries[positions[0] + 1:], frames, limit=MAX_DATABASE_BYTES)
     if result is None:
         return None
     return result, {'frames': frames + 1}
@@ -208,7 +208,7 @@ def _wrap_database(db, snapshot, *, compact):
         # Preserve v4 whenever the complete, vacuumed image fits. Avoid inserting
         # an audit that cannot fit by itself, or serializing an oversized image.
         if history:
-            record = portable_compact.legacy_record(history, limit)
+            record = portable_compact.bounded_ascii(history, limit)
             if record is not None:
                 db.execute("INSERT INTO budget_history(workspace,record) VALUES('personal',CAST(? AS TEXT))", (record,))
             else:

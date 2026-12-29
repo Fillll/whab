@@ -12,6 +12,7 @@ import pytest
 from tests.plugins.test_storage_proxy_outcomes import FaultWorker
 from tests.receipt_images import png
 from whab.budgets import container
+from whab.budgets import session as session_module
 from whab.budgets.session import BudgetSession
 from whab.plugins import StorageContext, StoreError, load_plugins
 from whab.plugins.storage_proxy import StorageWorkerProxy
@@ -128,6 +129,44 @@ def test_incompressible_archive_stays_pending_and_preserves_all_prior_bytes(tmp_
         session.checkpoint()
         assert proxy.worker.compactions == 1 and session.status == "pending"
         assert session.path.read_bytes() == prior and session.files[ATTACHMENT] == opaque
+
+
+def test_direct_plugin_file_uses_compact_storage_only_on_safe_atomic_write(tmp_path, monkeypatch):
+    session = BudgetSession.create(tmp_path, "sandbox", "Paper", ("legacy-fixture",))
+    with closing(storage(session)) as proxy:
+        session.bind(proxy)
+        session.files["plugins/sqlite/future.bin"] = b"unknown but retained"
+        session.checkpoint()
+        prior = session.path.read_bytes()
+        local = session.storage_home / "plugin-data.whab"
+        original_local = local.read_bytes()
+        files = session.files.copy()
+        before = proxy.commit_evidence()
+        attachment = b"%PDF-1.4\n" + b"paper" * 700 + b"%%EOF"
+        monkeypatch.setattr(container, "MAX_BUNDLE_BYTES", expanded(prior) + 1)
+        for guard, value in (("_namespace_depth", 1), ("_namespace_failed", True),
+                             ("storage_payload_paths", ()), ("storage_payload_paths", ("missing",))):
+            with monkeypatch.context() as patch:
+                patch.setattr(session, guard, value)
+                with pytest.raises(container.ContainerSizeError):
+                    session.write_file("legacy-fixture", "proof.pdf", attachment)
+        assert not proxy.worker.compactions
+        with monkeypatch.context() as patch:
+            def fail(*args):
+                raise OSError("Fictional write failure")
+
+            patch.setattr(session_module, "atomic_write", fail)
+            with pytest.raises(StoreError, match="previous contents"):
+                session.write_file("legacy-fixture", "proof.pdf", attachment)
+        assert session.files == files and local.read_bytes() == original_local
+        assert session.path.read_bytes() == prior
+        session.write_file("legacy-fixture", "proof.pdf", attachment)
+        assert session.status == "saved" and proxy.commit_evidence() == before
+        assert len(session.files[PAYLOAD]) < len(files[PAYLOAD])
+        for path in (session.path, local):
+            saved = container.decode_container(path.read_bytes())
+            assert saved.files == {**files, PAYLOAD: session.files[PAYLOAD], ATTACHMENT: attachment}
+        assert session.read_file("legacy-fixture", "proof.pdf") == attachment
 
 
 def test_compaction_never_bypasses_verification_or_drops_payloads(tmp_path, monkeypatch):
